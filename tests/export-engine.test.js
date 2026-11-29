@@ -127,3 +127,33 @@ test("MediaRecorder MIME selection respects audio tracks", () => {
     assert.equal(Engine.chooseMime(environment, true), "video/webm;codecs=vp8,opus");
     assert.equal(Engine.chooseMime(environment, false), "");
 });
+
+test("fast MP4 uses length-prefixed H.264 so Windows players can open it", () => {
+    const plan = Plan.create({ width: 1080, height: 1920, fps: 30, start: 0, end: 1 });
+    const config = Engine.videoConfig(plan);
+    // Annex B leaves the MP4 avcC box empty: Windows rejects the file (0xC00D36C4).
+    assert.equal(config.avc.format, "avc");
+    assert.deepEqual(Engine.avcCodecCandidates(plan), ["avc1.640028", "avc1.4d4028", "avc1.42e028"]);
+});
+
+test("H.264 level grows with resolution and frame rate", () => {
+    assert.equal(Engine.avcLevel(720, 1280, 30), 0x1f);
+    assert.equal(Engine.avcLevel(1080, 1920, 30), 0x28);
+    assert.equal(Engine.avcLevel(1080, 1920, 60), 0x2a);
+    assert.equal(Engine.avcLevel(2160, 3840, 30), 0x33);
+});
+
+test("probe falls back from High to Baseline and returns the chosen config", async () => {
+    const plan = Plan.create({ width: 1080, height: 1920, fps: 30, start: 0, end: 1 });
+    const tried = [];
+    class VideoEncoder {
+        static async isConfigSupported(config) {
+            tried.push(config.codec);
+            return { supported: config.codec.startsWith("avc1.42") };
+        }
+    }
+    const result = await Engine.probe({ plan, environment: { VideoEncoder, VideoFrame: class {} }, loadMuxer: async () => ({}) });
+    assert.equal(result.fast, true);
+    assert.equal(result.videoConfig.codec, "avc1.42e028");
+    assert.deepEqual(tried, ["avc1.640028", "avc1.4d4028", "avc1.42e028"]);
+});

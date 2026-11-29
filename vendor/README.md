@@ -11,6 +11,8 @@ https://github.com/nodeca/js-yaml/tree/4.1.1/dist.
 
 Brat Animator uses it only for the optional fast video-only MP4 export path with WebCodecs. Audio exports still use MediaRecorder real-time recording.
 
+WebCodecs must be configured with `avc: { format: "avc" }` (length-prefixed NAL units). With `annexb` the muxer writes an empty `avcC` box: Chrome and VLC still play the file, but Windows players reject it with error 0xC00D36C4.
+
 `mp4-muxer` is MIT licensed and deprecated upstream in favor of Mediabunny, but this app keeps the existing `Muxer` / `ArrayBufferTarget` integration for the 3.0 release.
 
 `vendor/fflate.min.js` is the pinned UMD build of `fflate@0.8.2`, used for complete

@@ -13,6 +13,49 @@
     const aborted = signal => { if (signal?.aborted) throw new DOMException("Export cancelled", "AbortError"); };
     const hasAudio = clips => clips.some(clip => clip && clip.buffer && !clip.muted && clip.volume !== 0);
 
+    // H.264 levels: [level_idc, max macroblocks per frame, max macroblocks per second].
+    const AVC_LEVELS = [
+        [0x1e, 1620, 40500], [0x1f, 3600, 108000], [0x20, 5120, 216000],
+        [0x28, 8192, 245760], [0x2a, 8704, 522240], [0x32, 22080, 589824],
+        [0x33, 36864, 983040], [0x34, 36864, 2073600], [0x3c, 139264, 4177920],
+        [0x3d, 139264, 8355840], [0x3e, 139264, 16711680]
+    ];
+    // High first (best quality per bit), then Main and Constrained Baseline for
+    // software-only encoders. Every profile here plays in Windows, macOS, iOS and Android.
+    const AVC_PROFILES = ["6400", "4d40", "42e0"];
+
+    function avcLevel(width, height, fps) {
+        const mbs = Math.ceil(width / 16) * Math.ceil(height / 16);
+        const maxSide = Math.max(Math.ceil(width / 16), Math.ceil(height / 16));
+        const level = AVC_LEVELS.find(([, maxFs, maxMbps]) =>
+            mbs <= maxFs && mbs * fps <= maxMbps && maxSide * maxSide <= maxFs * 8);
+        return (level || AVC_LEVELS[AVC_LEVELS.length - 1])[0];
+    }
+
+    function avcCodecCandidates(plan) {
+        const level = avcLevel(plan.width, plan.height, plan.fps).toString(16).padStart(2, "0");
+        return AVC_PROFILES.map(profile => "avc1." + profile + level);
+    }
+
+    // MP4 requires length-prefixed ("avc") samples plus an avcC record. Annex B
+    // output leaves avcC empty: Chrome and VLC tolerate that, Windows players reject
+    // the file with 0xC00D36C4, and so do many phones and upload pipelines.
+    function videoConfig(plan, codec = avcCodecCandidates(plan)[0]) {
+        return { codec, width: plan.width, height: plan.height, bitrate: plan.bitrate,
+            bitrateMode: "variable", framerate: plan.fps, latencyMode: "quality", avc: { format: "avc" } };
+    }
+
+    async function pickVideoConfig(plan, environment = scope) {
+        for (const codec of avcCodecCandidates(plan)) {
+            const config = videoConfig(plan, codec);
+            try {
+                const support = await environment.VideoEncoder.isConfigSupported(config);
+                if (support?.supported) return config;
+            } catch (_) { /* try the next profile */ }
+        }
+        return null;
+    }
+
     async function probe({ plan, audioClips = [], loadMuxer, environment = scope }) {
         const audio = hasAudio(audioClips);
         const fallback = typeof environment.MediaRecorder === "function";
@@ -20,11 +63,8 @@
             return { fast: false, fallback, reason: "WebCodecs video or MP4 muxer unavailable" };
         }
         try {
-            const video = await environment.VideoEncoder.isConfigSupported({
-                codec: "avc1.42001f", width: plan.width, height: plan.height,
-                bitrate: plan.bitrate, framerate: plan.fps, bitrateMode: "variable", avc: { format: "annexb" }
-            });
-            if (!video?.supported) return { fast: false, fallback, reason: "H.264 encoder unavailable" };
+            const video = await pickVideoConfig(plan, environment);
+            if (!video) return { fast: false, fallback, reason: "H.264 encoder unavailable" };
             if (audio) {
                 if (typeof environment.AudioEncoder !== "function" || typeof environment.AudioData !== "function" ||
                     typeof environment.OfflineAudioContext !== "function") {
@@ -36,10 +76,30 @@
                 if (!supported?.supported) return { fast: false, fallback, reason: "AAC encoding unsupported" };
             }
             await loadMuxer();
-            return { fast: true, fallback, reason: null };
+            return { fast: true, fallback, reason: null, videoConfig: video };
         } catch (error) {
             return { fast: false, fallback, reason: error?.message || "Codec probe failed" };
         }
+    }
+
+    // Backpressure without flush(): flush() drains the whole encoder pipeline and
+    // stalls the GPU/hardware encoder every few frames. Waiting for "dequeue" keeps
+    // it busy while bounding memory (each queued VideoFrame holds a full bitmap).
+    function drainBelow(encoder, limit, getFailure) {
+        if (encoder.encodeQueueSize <= limit) return Promise.resolve();
+        if (typeof encoder.addEventListener !== "function") return encoder.flush();
+        return new Promise(resolve => {
+            const check = () => {
+                if (encoder.encodeQueueSize <= limit || getFailure() || encoder.state === "closed") {
+                    encoder.removeEventListener("dequeue", check);
+                    clearInterval(timer);
+                    resolve();
+                }
+            };
+            // Safety net for engines that update encodeQueueSize without firing "dequeue".
+            const timer = setInterval(check, 50);
+            encoder.addEventListener("dequeue", check);
+        });
     }
 
     function gainAt(clip, t) {
@@ -85,11 +145,6 @@
         return context.startRendering();
     }
 
-    function videoConfig(plan) {
-        return { codec: "avc1.42001f", width: plan.width, height: plan.height, bitrate: plan.bitrate,
-            bitrateMode: "variable", framerate: plan.fps, avc: { format: "annexb" } };
-    }
-
     async function encodeAudio(muxer, audioBuffer, environment, signal) {
         let failure = null;
         const encoder = new environment.AudioEncoder({
@@ -114,7 +169,7 @@
                     numberOfChannels: 2, timestamp: Math.round(offset / audioBuffer.sampleRate * 1_000_000), data: pcm
                 });
                 try { encoder.encode(frame); } finally { frame.close(); }
-                if (encoder.encodeQueueSize > 16) await encoder.flush();
+                await drainBelow(encoder, 32, () => failure);
             }
             await encoder.flush();
             if (failure) throw failure;
@@ -124,13 +179,14 @@
     }
 
     async function renderFast({ plan, canvas, context, renderFrame, prepareFrame, audioClips,
-        loadMuxer, onProgress = () => {}, signal, environment = scope }) {
+        loadMuxer, onProgress = () => {}, signal, environment = scope, videoConfig: chosenConfig }) {
         const { Muxer, ArrayBufferTarget } = await loadMuxer();
         const withAudio = hasAudio(audioClips);
+        const config = chosenConfig || await pickVideoConfig(plan, environment) || videoConfig(plan);
         const target = new ArrayBufferTarget();
         const muxerOptions = {
             target, fastStart: "in-memory", firstTimestampBehavior: "offset",
-            video: { codec: "avc", width: plan.width, height: plan.height }
+            video: { codec: "avc", width: plan.width, height: plan.height, frameRate: plan.fps }
         };
         if (withAudio) muxerOptions.audio = { codec: "aac", sampleRate: 48000, numberOfChannels: 2 };
         const muxer = new Muxer(muxerOptions);
@@ -147,7 +203,7 @@
             error(error) { failure = error; }
         });
         try {
-            encoder.configure(videoConfig(plan));
+            encoder.configure(config);
             for (let index = 0; index < plan.totalFrames; index++) {
                 aborted(signal);
                 if (failure) throw failure;
@@ -160,7 +216,7 @@
                 try {
                     encoder.encode(frame, { keyFrame: index === 0 || index % Math.max(plan.fps * 2, 1) === 0 });
                 } finally { frame.close(); }
-                if (encoder.encodeQueueSize > 12) await encoder.flush();
+                await drainBelow(encoder, 6, () => failure);
                 if (index % Math.max(1, Math.floor(plan.fps / 2)) === 0 || index === plan.totalFrames - 1) {
                     onProgress({ mode: "fast", stage: "encoding-video", percent: (index + 1) / plan.totalFrames * 100 });
                     await wait(0);
@@ -276,7 +332,7 @@
         }
         const capability = await probe({ plan, audioClips, loadMuxer: options.loadMuxer, environment });
         if (capability.fast) {
-            try { return await renderFast(options); }
+            try { return await renderFast({ ...options, videoConfig: capability.videoConfig }); }
             catch (error) {
                 if (error?.name === "AbortError" || !capability.fallback) throw error;
                 onWarning("Fast MP4 export failed; falling back to real-time recording: " + error.message);
@@ -288,6 +344,6 @@
         return renderRealtime(options);
     }
 
-    return Object.freeze({ probe, gainAt, scheduleAudio, mixOffline, chooseMime,
+    return Object.freeze({ probe, avcLevel, avcCodecCandidates, videoConfig, pickVideoConfig, gainAt, scheduleAudio, mixOffline, chooseMime,
         renderFast, renderRealtime, exportTimeline });
 });

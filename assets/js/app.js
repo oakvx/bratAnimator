@@ -2951,14 +2951,14 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
 
             try {
                 const support = await VideoEncoder.isConfigSupported({
-                    codec: "avc1.42001f",
+                    codec: "avc1.42e028",
                     width: safeWidth,
                     height: safeHeight,
                     bitrate: Math.max(4_000_000, Math.round(safeWidth * safeHeight * Math.max(24, fps) * 0.09)),
                     bitrateMode: "variable",
                     framerate: fps,
                     avc: {
-                        format: "annexb"
+                        format: "avc"
                     }
                 });
 

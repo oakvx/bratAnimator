@@ -36,16 +36,25 @@
         const safeHeight = Math.max(16, Math.round(Number(height) / 2) * 2);
         const safeFps = Number(fps) || 30;
 
+        const engine = scope.BratExportEngine;
+        const plans = scope.BratExportPlan;
+        if (engine?.pickVideoConfig && plans?.create) {
+            try {
+                const plan = plans.create({ width: safeWidth, height: safeHeight, fps: Math.round(safeFps), start: 0, end: 1 });
+                return Boolean(await engine.pickVideoConfig(plan, scope));
+            } catch (_) { /* fall through to the single-profile check */ }
+        }
+
         try {
             const support = await scope.VideoEncoder.isConfigSupported({
-                codec: "avc1.42001f",
+                codec: "avc1.42e028",
                 width: safeWidth,
                 height: safeHeight,
                 bitrate: Math.max(4_000_000, Math.round(safeWidth * safeHeight * Math.max(24, safeFps) * 0.09)),
                 bitrateMode: "variable",
                 framerate: safeFps,
                 avc: {
-                    format: "annexb"
+                    format: "avc"
                 }
             });
 
