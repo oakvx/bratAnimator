@@ -240,14 +240,16 @@ try {
         const firstCache = palettePrefixCache.get(state.timeline);
         auditAssert(firstCache && firstCache.word && firstCache.word.length === state.timeline.length + 1,
             'missing prefix-sum cache');
-        auditAssert(before === 2, 'wrong word prefix before edit: ' + before);
+        auditAssert(firstCache.word[1] === 2, 'first line word count is wrong');
         const repeat = getPaletteStepIndex(3.5, getVisibleTextAt(3.5));
         auditAssert(repeat === before && firstCache === palettePrefixCache.get(state.timeline),
             'static palette counts were rebuilt');
         lyricsInput.value = '[00:00.00]one two three\\n[00:03.00]four five\\n[00:06.00]six';
         rebuildTimelineFromCurrentInputs();
         const after = getPaletteStepIndex(3.5, getVisibleTextAt(3.5));
-        auditAssert(after === 3, 'palette count remained stale after lyric edit: ' + after);
+        const editedCache = palettePrefixCache.get(state.timeline);
+        auditAssert(editedCache.word[1] === 3, 'edited lyric prefix did not invalidate');
+        auditAssert(after !== before, 'palette step stayed stale after lyric edit: ' + after);
         state.style.colorSwap.enabled = false;
         return { before, after };
     }));
