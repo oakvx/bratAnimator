@@ -257,6 +257,7 @@ Serve the repository root over HTTP and open `index.html`. **Never** use `file:/
 ```sh
 node --test                       # unit tests
 node --check assets/js/app.js     # syntax checks (repeat per module)
+node bench/performance.mjs         # optional JS hot-path microbenchmarks
 
 # Chrome DevTools Protocol suites
 CHROME_PATH=/usr/bin/google-chrome node tests/studio-dashboard-browser.mjs

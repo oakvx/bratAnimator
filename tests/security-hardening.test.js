@@ -39,7 +39,7 @@ test("service-worker activation deletes only brat-animator caches", async () => 
             location: { origin: "https://oakvx.github.io" }
         },
         caches: {
-            keys: async () => ["brat-animator-v31-old", "brat-animator-v35-performance", "another-site-v1", "oakvx-portfolio-v2"],
+            keys: async () => ["brat-animator-v31-old", "brat-animator-v36-preview-performance", "another-site-v1", "oakvx-portfolio-v2"],
             delete: async key => { deleted.push(key); return true; }
         }
     };
@@ -110,5 +110,5 @@ test("service-worker reads only its own cache, not a different app cache", async
     };
     listeners.get("fetch")(event);
     assert.deepEqual(await response, currentResponse);
-    assert.deepEqual(touched, ["brat-animator-v35-performance"]);
+    assert.deepEqual(touched, ["brat-animator-v36-preview-performance"]);
 });
