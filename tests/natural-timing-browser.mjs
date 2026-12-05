@@ -155,7 +155,7 @@ try {
         return results;
     }));
     await test('overlapping lyrics prefer the more recent active phrase', () => evaluate(() => {
-        auditSetLyrics('[00:00.00] old voice\\n[00:02.00] new voice\\n[00:10.00] later', 'line');
+        auditSetLyrics('[00:00.00] old voice\n[00:02.00] new voice\n[00:10.00] later', 'line');
         const old = state.timeline[0], newer = state.timeline[1];
         old.displayEnd = 5;
         newer.displayEnd = 5;
