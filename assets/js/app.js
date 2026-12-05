@@ -13,6 +13,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         const BratMedia = window.BratMedia || {};
         const BratExport = window.BratExport || {};
         const BratMotion = window.BratMotion;
+        const BratVideoSecurity = window.BratVideoSecurity;
         const BratKinetic = window.BratKinetic;
         const BratTracks = window.BratTracks;
         const BratComposer = window.BratComposer;
@@ -2328,10 +2329,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         }
 
         function escapeHtml(text) {
-            return String(text)
-                .replaceAll("&", "&amp;")
-                .replaceAll("<", "&lt;")
-                .replaceAll(">", "&gt;");
+            return BratVideoSecurity.escapeHtml(text);
         }
 
         function updateLyricsSourceCredit() {
@@ -2482,7 +2480,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 data
             } = await fetchFromInvidious(`/api/v1/search?${params.toString()}`);
             const items = Array.isArray(data) ?
-                data.filter((item) => item && item.type === "video").slice(0, 8) : [];
+                data.filter(item => item && item.type === "video" && BratVideoSecurity.id(item.videoId)).slice(0, 8) : [];
 
             return {
                 base,
@@ -2491,14 +2489,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         }
 
         function getBestThumb(video) {
-            if (!Array.isArray(video.videoThumbnails)) return "";
-            const preferred =
-                video.videoThumbnails.find((x) => x.quality === "maxres") ||
-                video.videoThumbnails.find((x) => x.quality === "high") ||
-                video.videoThumbnails.find((x) => x.quality === "medium") ||
-                video.videoThumbnails[0];
-
-            return preferred?.url || "";
+            return BratVideoSecurity.thumbnail(video, INVIDIOUS_BASES);
         }
 
         function renderYouTubeResults(items, instanceBase) {
@@ -2512,7 +2503,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             }
 
             youtubeResults.innerHTML = items.map((item) => {
-                const videoId = item.videoId || "";
+                const videoId = BratVideoSecurity.id(item.videoId);
+                if (!videoId) return "";
                 const title = escapeHtml(item.title || "video");
                 const channel = escapeHtml(item.author || "canale");
                 const thumb = getBestThumb(item);
@@ -2520,13 +2512,13 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
 
                 return `
           <div class="yt-item" data-video-id="${videoId}">
-            <img src="${thumb}" alt="">
+            <img src="${escapeHtml(thumb)}" alt="" referrerpolicy="no-referrer">
             <div>
               <div class="yt-title">${title}</div>
               <div class="yt-channel">${channel}</div>
               <div class="badge-row" style="margin-top:8px;">
                 <span class="badge">${duration}</span>
-                <span class="badge">via ${instanceBase}</span>
+                <span class="badge">via ${escapeHtml(instanceBase)}</span>
               </div>
             </div>
           </div>
@@ -2580,6 +2572,11 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         }
 
         function loadInvidiousPlayer(videoId) {
+            videoId = BratVideoSecurity.id(videoId);
+            if (!videoId) {
+                youtubeStatus.textContent = "Invalid YouTube video ID.";
+                return;
+            }
             state.selectedVideoId = videoId;
 
             playerWrap.classList.remove("hidden");

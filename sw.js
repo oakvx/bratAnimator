@@ -1,4 +1,4 @@
-const CACHE_NAME = "brat-animator-v32-stable-words";
+const CACHE_NAME = "brat-animator-v33-video-security";
 const APP_ASSETS = [
   "./",
   "./index.html",
@@ -32,6 +32,7 @@ const APP_ASSETS = [
 "./assets/js/app.js",
   "./assets/js/multitrack-ui.js",
   "./assets/js/motion.js",
+  "./assets/js/video-security.js",
   "./assets/js/kinetic.js",
   "./assets/js/lyrics-case.js",
   "./assets/js/project-assets.js",
@@ -81,7 +82,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith("brat-animator-") && key !== CACHE_NAME).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
