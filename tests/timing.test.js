@@ -390,3 +390,50 @@ test("pure timing visibility chooses the newest overlapping line", () => {
     assert.equal(timing.getVisibleTextAt(timeline, 6, "line").text, "");
     assert.equal(timing.getVisibleTextAt([], 1).text, "brat");
 });
+
+// Keep a deliberately allocation-heavy reference here to guard every
+// animation mode against subtle differences in reveal order.
+test("visible text fast path matches the previous array-filter semantics", () => {
+    const source = "[00:00.00]<00:00.10>hello <00:01.20>world\n[00:02.30]<00:02.30>second <00:03.10>line\n[00:04.20]final";
+    const lines = timing.buildTimeline(core.parseLRC(source));
+    const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
+    const legacy = (timeline, timeSec, mode, letterChunkSize) => {
+        if (!timeline.length) return { text: "brat", active: false, alpha: 1, progress: 0 };
+        const line = timeline.findLast(item => timeSec >= item.displayStart && timeSec < item.displayEnd);
+        if (!line) return { text: "", active: false, alpha: 1, progress: 0 };
+        const vocalEnd = line.vocalEnd ?? line.displayEnd;
+        const lineProgress = clamp((timeSec - line.displayStart) / Math.max(0.001, vocalEnd - line.displayStart), 0, 1);
+        const block = line.blocks.find(item => timeSec >= item.displayStart && timeSec < item.displayEnd);
+        const progress = block ? clamp((timeSec - block.displayStart) / Math.max(0.001, block.displayEnd - block.displayStart), 0, 1) : lineProgress;
+        const singing = line.timedWords.some(word => timeSec >= word.start && timeSec < word.end);
+        const result = { active: singing, holding: timeSec >= vocalEnd, line, block, progress, alpha: 1 };
+        if (["line", "fade", "pulse"].includes(mode))
+            return { ...result, text: line.text, progress: lineProgress, alpha: mode === "fade" ? clamp(lineProgress * 5, 0, 1) : 1 };
+        let revealUntil = -1;
+        if (mode === "phrase" || mode === "jitter") {
+            revealUntil = line.blocks.filter(item => timeSec >= item.displayStart).at(-1)?.endChar ?? -1;
+        } else if (mode === "word") {
+            revealUntil = line.timedWords.filter(item => timeSec >= item.start).at(-1)?.endChar ?? -1;
+        } else {
+            const visible = line.chars.filter(item => timeSec >= item.timestamp);
+            revealUntil = visible.at(-1)?.endChar ?? -1;
+            if (mode === "letter-chunks" && visible.length) {
+                const last = visible.at(-1);
+                const wordChars = line.chars.filter(item => item.wordIndex === last.wordIndex);
+                const count = wordChars.filter(item => timeSec >= item.timestamp).length;
+                const chunkSize = clamp(Math.round(letterChunkSize), 1, 12);
+                const chunkEnd = Math.min(wordChars.length, Math.ceil(count / chunkSize) * chunkSize) - 1;
+                revealUntil = wordChars[chunkEnd]?.endChar ?? revealUntil;
+            }
+        }
+        return { ...result, text: timing.getSegmentAwareText(line, timeSec, revealUntil, mode) };
+    };
+    for (const mode of ["line","fade","pulse","phrase","jitter","word","typewriter","letter-chunks"]) {
+        for (let n = -10; n < 180; n++) {
+            const t = n / 30;
+            const expected = legacy(lines, t, mode, 3);
+            const actual = timing.getVisibleTextAt(lines, t, mode, 3);
+            assert.deepEqual(actual, expected, `mode=${mode} t=${t}`);
+        }
+    }
+});
