@@ -1,4 +1,4 @@
-const CACHE_NAME = "brat-animator-v33-video-security";
+const CACHE_NAME = "brat-animator-v34-isolated-cache";
 const APP_ASSETS = [
   "./",
   "./index.html",
@@ -108,10 +108,10 @@ self.addEventListener("fetch", (event) => {
         }
         return response;
       }).catch(async () => {
-        const cached = await caches.match(event.request);
+        const cached = await caches.open(CACHE_NAME).then(cache => cache.match(event.request));
         if (cached) return cached;
         if (event.request.mode === "navigate") {
-          return caches.match(new URL("./index.html", self.registration.scope).href);
+          return caches.open(CACHE_NAME).then(cache => cache.match(new URL("./index.html", self.registration.scope).href));
         }
         return Response.error();
       })
@@ -120,7 +120,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   event.respondWith(
-    caches.match(event.request)
+    caches.open(CACHE_NAME).then(cache => cache.match(event.request))
       .then((cached) => cached || fetch(event.request).then((response) => {
         if (response.ok) {
           const copy = response.clone();

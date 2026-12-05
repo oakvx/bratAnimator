@@ -39,7 +39,7 @@ test("service-worker activation deletes only brat-animator caches", async () => 
             location: { origin: "https://oakvx.github.io" }
         },
         caches: {
-            keys: async () => ["brat-animator-v31-old", "brat-animator-v33-video-security", "another-site-v1", "oakvx-portfolio-v2"],
+            keys: async () => ["brat-animator-v31-old", "brat-animator-v34-isolated-cache", "another-site-v1", "oakvx-portfolio-v2"],
             delete: async key => { deleted.push(key); return true; }
         }
     };
@@ -80,4 +80,35 @@ test("Invidious requests stop waiting on a stalled first instance", async () => 
     assert.equal(aborted, true);
     assert.equal(result.base, "https://backup.example");
     assert.equal(result.data.recovered, true);
+});
+
+test("service-worker reads only its own cache, not a different app cache", async () => {
+    const listeners = new Map(), touched = [];
+    const currentResponse = { source: "brat" };
+    const scope = {
+        URL, Promise,
+        self: {
+            addEventListener(name, callback) { listeners.set(name, callback); },
+            registration: { scope: "https://oakvx.github.io/bratAnimator/" },
+            location: { origin: "https://oakvx.github.io" }
+        },
+        caches: {
+            match() { throw new Error("Global cache lookup is unsafe"); },
+            open: async name => {
+                touched.push(name);
+                return { match: async () => currentResponse };
+            }
+        },
+        fetch() { throw new Error("Should serve current cache"); }
+    };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../sw.js"), "utf8"), scope);
+    let response;
+    const event = {
+        request: { url: "https://oakvx.github.io/bratAnimator/assets/js/app.js", method: "GET", mode: "cors" },
+        respondWith(promise) { response = promise; },
+        waitUntil() {}
+    };
+    listeners.get("fetch")(event);
+    assert.deepEqual(await response, currentResponse);
+    assert.deepEqual(touched, ["brat-animator-v34-isolated-cache"]);
 });
