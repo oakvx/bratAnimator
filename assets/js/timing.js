@@ -438,5 +438,39 @@
         return text + "-";
     }
 
-    return { graphemes, tokenize, wordWeight, analyzeAudioEnergy, buildTimeline, getTimedWordTokens, getSegmentAwareText };
+        function getVisibleTextAt(timeline, timeSec, mode = "typewriter", letterChunkSize = 2) {
+            if (!timeline.length) return { text: "brat", active: false, alpha: 1, progress: 0 };
+            // Match Kinetic Collage: newer overlapping lyrics win.
+            const line = timeline.findLast(item => timeSec >= item.displayStart && timeSec < item.displayEnd);
+            if (!line) return { text: "", active: false, alpha: 1, progress: 0 };
+            const vocalEnd = line.vocalEnd ?? line.displayEnd;
+            const lineProgress = clamp((timeSec - line.displayStart) / Math.max(0.001, vocalEnd - line.displayStart), 0, 1);
+            const block = line.blocks.find(item => timeSec >= item.displayStart && timeSec < item.displayEnd);
+            const progress = block ? clamp((timeSec - block.displayStart) / Math.max(0.001, block.displayEnd - block.displayStart), 0, 1) : lineProgress;
+            const singing = line.timedWords.some(word => timeSec >= word.start && timeSec < word.end);
+            const result = { active: singing, holding: timeSec >= vocalEnd, line, block, progress, alpha: 1 };
+            if (["line", "fade", "pulse"].includes(mode)) {
+                return { ...result, text: line.text, progress: lineProgress, alpha: mode === "fade" ? clamp(lineProgress * 5, 0, 1) : 1 };
+            }
+            let revealUntil = -1;
+            if (mode === "phrase" || mode === "jitter") {
+                revealUntil = line.blocks.filter(item => timeSec >= item.displayStart).at(-1)?.endChar ?? -1;
+            } else if (mode === "word") {
+                revealUntil = line.timedWords.filter(item => timeSec >= item.start).at(-1)?.endChar ?? -1;
+            } else {
+                const visible = line.chars.filter(item => timeSec >= item.timestamp);
+                revealUntil = visible.at(-1)?.endChar ?? -1;
+                if (mode === "letter-chunks" && visible.length) {
+                    const last = visible.at(-1);
+                    const wordChars = line.chars.filter(item => item.wordIndex === last.wordIndex);
+                    const count = wordChars.filter(item => timeSec >= item.timestamp).length;
+                    const chunkSize = clamp(Math.round(letterChunkSize), 1, 12);
+                    const chunkEnd = Math.min(wordChars.length, Math.ceil(count / chunkSize) * chunkSize) - 1;
+                    revealUntil = wordChars[chunkEnd]?.endChar ?? revealUntil;
+                }
+            }
+            return { ...result, text: getSegmentAwareText(line, timeSec, revealUntil, mode) };
+        }
+
+    return { graphemes, tokenize, wordWeight, analyzeAudioEnergy, buildTimeline, getTimedWordTokens, getSegmentAwareText, getVisibleTextAt };
 });

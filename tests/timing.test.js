@@ -376,3 +376,17 @@ test("invalid terminal markers are bounded and produce a warning", () => {
     close(backwards.vocalEnd, 1);
     assert.ok(backwards.analysis.warnings.some(warning => warning.includes("before its last word")));
 });
+
+test("pure timing visibility chooses the newest overlapping line", () => {
+    const timeline = [
+        { text: "old", displayStart: 0, displayEnd: 5, vocalEnd: 2, blocks: [], timedWords: [], chars: [] },
+        { text: "new", displayStart: 2, displayEnd: 6, vocalEnd: 4, blocks: [], timedWords: [], chars: [] }
+    ];
+    const earlier = timing.getVisibleTextAt(timeline, 1, "line");
+    const overlapping = timing.getVisibleTextAt(timeline, 3, "line");
+    assert.equal(earlier.text, "old");
+    assert.equal(overlapping.text, "new");
+    assert.equal(overlapping.line, timeline[1]);
+    assert.equal(timing.getVisibleTextAt(timeline, 6, "line").text, "");
+    assert.equal(timing.getVisibleTextAt([], 1).text, "brat");
+});
