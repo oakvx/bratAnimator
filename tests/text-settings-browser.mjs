@@ -187,7 +187,7 @@ try {
                 state.style.fontScale = scale;
                 const actual = BratMotion.createLayout(ctx, text, width, height, state.style);
                 auditAssert(Math.abs(actual.fontSize / baseline.fontSize - scale) < 1e-8, JSON.stringify({ scale, actual, baseline }));
-                auditAssert(JSON.stringify(actual.rows) === JSON.stringify(baseline.rows), 'shrinking changed wrapping');
+                auditAssert(JSON.stringify(actual.rows.map(row => row.text)) === JSON.stringify(baseline.rows.map(row => row.text)), 'shrinking changed wrapping');
             }
             state.style.fontScale = 1;
             auditAssert(JSON.stringify(BratMotion.createLayout(ctx, text, width, height, state.style)) === JSON.stringify(baseline), '100% layout drifted');
