@@ -75,7 +75,7 @@ try {
     await cdp('Page.navigate', { url: origin });
     let ready = false;
     for (let retry = 0; retry < 100; retry += 1) {
-        ready = await evaluate(() => typeof fitTextLayout === 'function' && document.readyState === 'complete');
+        ready = await evaluate(() => typeof cachedBratLayout === 'function' && typeof drawScene === 'function' && document.readyState === 'complete');
         if (ready) break;
         await new Promise(resolve => setTimeout(resolve, 100));
     }
