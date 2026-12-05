@@ -138,3 +138,30 @@ test("trusted composer graph paths produce the same result as validated ones", (
     assert.equal(Composer.hasVisualClipsNormalized(graph), Composer.hasVisualClips(graph));
     assert.equal(Composer.hasVisualClipsNormalized(Tracks.empty()), false);
 });
+
+test("trusted export preparation reuses loaded media across successive frames and invalidates on graph edits", async () => {
+    let calls = 0;
+    class Image {
+        naturalWidth = 32; naturalHeight = 24;
+        set src(value) { this._src = value; }
+        decode() { return Promise.resolve(); }
+    }
+    const urls = { createObjectURL: () => "blob:local", revokeObjectURL() {} };
+    const composer = Composer.createController({
+        loadAsset: async () => { calls++; return { blob: { size: 12 } }; },
+        environment: { Image, URL: urls }
+    });
+    let graph = Tracks.apply(Tracks.empty(), "add-clip", {
+        trackId: "main-overlay", clip: { kind: "image", start: 0, duration: 10,
+            source: { assetId: "fixed-image" } }
+    });
+    await composer.prepareTrusted(graph, 0);
+    await composer.prepareTrusted(graph, 0.2);
+    await composer.prepareTrusted(graph, 0.4);
+    assert.equal(calls, 1, "media should not reload for each exported frame");
+    assert.equal(composer.loaded(), 1);
+    graph = Tracks.apply(graph, "remove-clip", { clipId: graph.selectedClipId });
+    await composer.prepareTrusted(graph, 0.6);
+    assert.equal(composer.loaded(), 0, "editing project must remove stale media");
+    composer.dispose();
+});

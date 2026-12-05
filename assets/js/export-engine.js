@@ -20,11 +20,21 @@
             return { fast: false, fallback, reason: "WebCodecs video or MP4 muxer unavailable" };
         }
         try {
-            const video = await environment.VideoEncoder.isConfigSupported({
-                codec: "avc1.42001f", width: plan.width, height: plan.height,
-                bitrate: plan.bitrate, framerate: plan.fps, bitrateMode: "variable", avc: { format: "annexb" }
-            });
-            if (!video?.supported) return { fast: false, fallback, reason: "H.264 encoder unavailable" };
+            // Prefer a supported hardware path for expensive full-video exports,
+            // but preserve normal software encoding on browsers/GPUs that reject it.
+            const standardConfig = videoConfig(plan);
+            const hardwareConfig = { ...standardConfig, hardwareAcceleration: "prefer-hardware" };
+            let videoConfigSupported = standardConfig;
+            let hardwareSupported = false;
+            try {
+                const hardware = await environment.VideoEncoder.isConfigSupported(hardwareConfig);
+                hardwareSupported = Boolean(hardware?.supported);
+            } catch (_) { /* Unsupported hint: retry without it. */ }
+            if (hardwareSupported) videoConfigSupported = hardwareConfig;
+            else {
+                const software = await environment.VideoEncoder.isConfigSupported(standardConfig);
+                if (!software?.supported) return { fast: false, fallback, reason: "H.264 encoder unavailable" };
+            }
             if (audio) {
                 if (typeof environment.AudioEncoder !== "function" || typeof environment.AudioData !== "function" ||
                     typeof environment.OfflineAudioContext !== "function") {
@@ -36,7 +46,7 @@
                 if (!supported?.supported) return { fast: false, fallback, reason: "AAC encoding unsupported" };
             }
             await loadMuxer();
-            return { fast: true, fallback, reason: null };
+            return { fast: true, fallback, reason: null, videoConfig: videoConfigSupported };
         } catch (error) {
             return { fast: false, fallback, reason: error?.message || "Codec probe failed" };
         }
@@ -131,7 +141,7 @@
     }
 
     async function renderFast({ plan, canvas, context, renderFrame, prepareFrame, audioClips,
-        loadMuxer, onProgress = () => {}, signal, environment = scope }) {
+        loadMuxer, onProgress = () => {}, signal, environment = scope, videoEncoderConfig = null }) {
         const { Muxer, ArrayBufferTarget } = await loadMuxer();
         const withAudio = hasAudio(audioClips);
         const target = new ArrayBufferTarget();
@@ -154,7 +164,7 @@
             error(error) { failure = error; }
         });
         try {
-            encoder.configure(videoConfig(plan));
+            encoder.configure(videoEncoderConfig || videoConfig(plan));
             for (let index = 0; index < plan.totalFrames; index++) {
                 aborted(signal);
                 if (failure) throw failure;
@@ -283,7 +293,7 @@
         }
         const capability = await probe({ plan, audioClips, loadMuxer: options.loadMuxer, environment });
         if (capability.fast) {
-            try { return await renderFast(options); }
+            try { return await renderFast({ ...options, videoEncoderConfig: capability.videoConfig }); }
             catch (error) {
                 if (error?.name === "AbortError" || !capability.fallback) throw error;
                 onWarning("Fast MP4 export failed; falling back to real-time recording: " + error.message);

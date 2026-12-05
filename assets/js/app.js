@@ -2136,7 +2136,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         async function prepareComposerFrame(timeSec) {
             await prepareBackgroundFrame(timeSec);
             if (BratComposer.hasVisualClipsNormalized(state.multitrack)) {
-                await visualComposer.prepare(state.multitrack, timeSec);
+                await visualComposer.prepareTrusted(state.multitrack, timeSec);
             }
         }
         function renderPreviewAt(timeSec = 0) {

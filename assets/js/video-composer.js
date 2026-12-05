@@ -111,6 +111,9 @@
         const urls = environment.URL || URL;
         let generation = 0;
         let discarded = false;
+        // The application replaces the canonical graph on every edit. Reuse
+        // loaded media while it retains the same graph identity during export.
+        let preparedGraph = null;
 
         function release(entry) {
             entry.cancelled = true;
@@ -178,6 +181,7 @@
 
         function sync(graph) {
             if (discarded) return Promise.reject(new Error("Compositor has been disposed."));
+            preparedGraph = null; // Public sync must still honor in-place edits.
             const desired = new Map();
             const data = Tracks.normalize(graph);
             for (const track of data.tracks) {
@@ -235,7 +239,22 @@
 
         async function prepare(graph, time) {
             await sync(graph);
-            for (const item of visualClips(graph, time)) {
+            return prepareMedia(visualClips(graph, time));
+        }
+
+        // Export-only optimized path for canonical immutable app graphs. Media
+        // are synchronized once per graph revision, not on every output frame.
+        async function prepareTrusted(graph, time) {
+            if (discarded) throw new Error("Compositor has been disposed.");
+            if (preparedGraph !== graph) {
+                await sync(graph);
+                preparedGraph = graph;
+            }
+            return prepareMedia(partitionVisualClipsNormalized(graph, time).all);
+        }
+
+        async function prepareMedia(active) {
+            for (const item of active) {
                 if (!["image", "video"].includes(item.clip.kind)) continue;
                 const entry = entryFor(item.clip);
                 if (!entry || entry.error || !entry.media || entry.cancelled) {
@@ -244,7 +263,7 @@
                 if (item.clip.kind === "video") await seek(entry, item.sourceTime);
             }
             // Reject missing references explicitly instead of exporting empty frames.
-            for (const item of visualClips(graph, time)) {
+            for (const item of active) {
                 if (item.clip.kind !== "text" && !item.clip.source?.assetId) {
                     throw new Error("Visual clip has no local media: " + item.clip.name);
                 }
@@ -298,9 +317,10 @@
             discarded = true;
             for (const entry of items.values()) release(entry);
             items.clear();
+            preparedGraph = null;
         }
 
-        return Object.freeze({ sync, prepare, preview, draw, dispose, loaded: () => items.size, get: key => items.get(key) });
+        return Object.freeze({ sync, prepare, prepareTrusted, preview, draw, dispose, loaded: () => items.size, get: key => items.get(key) });
     }
 
     return Object.freeze({ visualClips, partitionVisualClips, partitionVisualClipsNormalized,

@@ -136,3 +136,31 @@ test("offline PCM memory guard prevents unsafe large audio allocation", async ()
         /512 MiB/
     );
 });
+
+test("export prefers supported GPU encoding but falls back to standard H264 config", async () => {
+    const plan = Plan.create({ width: 720, height: 720, fps: 30, start: 0, end: 1 });
+    const requested = [];
+    class Hardware {
+        static async isConfigSupported(config) {
+            requested.push(config);
+            return { supported: true };
+        }
+    }
+    const hardware = await Engine.probe({ plan, environment: {
+        VideoEncoder: Hardware, VideoFrame: class {}
+    }, loadMuxer: async () => ({}) });
+    assert.equal(hardware.fast, true);
+    assert.equal(hardware.videoConfig.hardwareAcceleration, "prefer-hardware");
+    assert.equal(requested[0].hardwareAcceleration, "prefer-hardware");
+    class Software {
+        static async isConfigSupported(config) {
+            if (config.hardwareAcceleration) throw new TypeError("not supported here");
+            return { supported: true };
+        }
+    }
+    const software = await Engine.probe({ plan, environment: {
+        VideoEncoder: Software, VideoFrame: class {}
+    }, loadMuxer: async () => ({}) });
+    assert.equal(software.fast, true);
+    assert.equal(software.videoConfig.hardwareAcceleration, undefined);
+});
