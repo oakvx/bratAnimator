@@ -111,3 +111,18 @@ test("missing local files fail the preflight instead of silently vanishing from 
     await assert.rejects(() => composer.prepare(graph, 2), /Media asset missing/);
     composer.dispose();
 });
+
+test("partitioned visual frames match above/below selection for playback and export", () => {
+    let graph = Tracks.empty();
+    graph = Tracks.apply(graph, "add-clip", { trackId: "main-video", clip: { kind: "video", duration: 4 } });
+    graph = Tracks.apply(graph, "add-clip", { trackId: "main-overlay", clip: { kind: "text", name: "under", duration: 4 } });
+    graph = Tracks.apply(graph, "add-track", { kind: "overlay", name: "Front" });
+    graph = Tracks.apply(graph, "add-clip", { trackId: graph.selectedTrackId,
+        clip: { kind: "image", name: "above", duration: 4 } });
+    for (const t of [-1, 0, 1, 4, 20]) {
+        const frame = Composer.partitionVisualClips(graph, t);
+        assert.deepEqual(frame.below.map(x => x.clip.id), Composer.visualClips(graph, t, "below").map(x => x.clip.id));
+        assert.deepEqual(frame.above.map(x => x.clip.id), Composer.visualClips(graph, t, "above").map(x => x.clip.id));
+        assert.deepEqual([...frame.below, ...frame.above].map(x => x.clip.id), frame.all.map(x => x.clip.id));
+    }
+});

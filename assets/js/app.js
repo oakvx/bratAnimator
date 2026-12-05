@@ -2097,8 +2097,9 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 if (state.background.target !== "text") drawBackgroundMedia(ctx, width, height, timeSec);
                 ctx.restore();
             }
-            const underneath = BratComposer.visualClips(state.multitrack, timeSec, "below");
-            visualComposer.draw(ctx, width, height, state.multitrack, timeSec, "below");
+            const visualFrame = BratComposer.partitionVisualClips(state.multitrack, timeSec);
+            const underneath = visualFrame.below;
+            visualComposer.draw(ctx, width, height, state.multitrack, timeSec, "below", visualFrame.below);
             if (underneath.length && hasLyrics) {
                 if (lyricOverlayCanvas.width !== width || lyricOverlayCanvas.height !== height) {
                     lyricOverlayCanvas.width = width;
@@ -2107,7 +2108,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 drawSceneContent(lyricOverlayCtx, width, height, timeSec, { textOnly: true, guides: false });
                 ctx.drawImage(lyricOverlayCanvas, 0, 0);
             }
-            visualComposer.draw(ctx, width, height, state.multitrack, timeSec, "above");
+            visualComposer.draw(ctx, width, height, state.multitrack, timeSec, "above", visualFrame.above);
             if (options.guides) drawSafeZones(ctx, width, height);
         }
         async function prepareComposerFrame(timeSec) {

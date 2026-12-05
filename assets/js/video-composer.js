@@ -13,14 +13,24 @@
     const VISUAL_KINDS = new Set(["video", "image", "text"]);
     const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 
-    function visualClips(graph, time, position = "all") {
-        if (!Tracks) return [];
+    function partitionVisualClips(graph, time) {
+        if (!Tracks) return { all: [], below: [], above: [] };
         const normalized = Tracks.normalize(graph);
         const lyricsIndex = normalized.tracks.findIndex(track => track.kind === "lyrics");
-        const items = Tracks.activeAt(normalized, time).filter(item => VISUAL_KINDS.has(item.clip.kind));
-        if (position === "below") return items.filter(item => lyricsIndex < 0 || item.order < lyricsIndex);
-        if (position === "above") return items.filter(item => lyricsIndex >= 0 && item.order >= lyricsIndex);
-        return items;
+        // Already normalized. Do not copy every clip a second time.
+        const all = Tracks.activeAtNormalized(normalized, time)
+            .filter(item => VISUAL_KINDS.has(item.clip.kind));
+        const below = [], above = [];
+        for (const item of all) {
+            if (lyricsIndex < 0 || item.order < lyricsIndex) below.push(item);
+            else above.push(item);
+        }
+        return { all, below, above };
+    }
+
+    function visualClips(graph, time, position = "all") {
+        const groups = partitionVisualClips(graph, time);
+        return groups[position] || groups.all;
     }
 
     function hasVisualClips(graph) {
@@ -261,8 +271,9 @@
             }
         }
 
-        function draw(ctx, width, height, graph, time, position = "all") {
-            for (const item of visualClips(graph, time, position)) {
+        function draw(ctx, width, height, graph, time, position = "all", preparedItems = null) {
+            // Callers drawing both layers can reuse the same normalized frame.
+            for (const item of preparedItems || visualClips(graph, time, position)) {
                 if (item.clip.kind === "text") {
                     drawText(ctx, item.clip, width, height);
                     continue;
@@ -283,5 +294,5 @@
         return Object.freeze({ sync, prepare, preview, draw, dispose, loaded: () => items.size, get: key => items.get(key) });
     }
 
-    return Object.freeze({ visualClips, hasVisualClips, rectangle, drawMedia, drawText, createController });
+    return Object.freeze({ visualClips, partitionVisualClips, hasVisualClips, rectangle, drawMedia, drawText, createController });
 });

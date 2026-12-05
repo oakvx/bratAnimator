@@ -306,8 +306,8 @@
         return normalize(graph);
     }
 
-    function activeAt(input, time, type = null) {
-        const graph = normalize(input);
+    // Internal rendering fast path: caller must pass a normalized graph.
+    function activeAtNormalized(graph, time, type = null) {
         if (!Number.isFinite(time) || time < 0) return [];
         return graph.tracks.flatMap((track, order) => {
             if (!track.visible) return [];
@@ -318,10 +318,14 @@
         });
     }
 
+    function activeAt(input, time, type = null) {
+        return activeAtNormalized(normalize(input), time, type);
+    }
+
     function endTime(input) {
         return Math.max(0, ...normalize(input).tracks.flatMap(t => t.clips.map(c => c.start + c.duration)));
     }
 
     return Object.freeze({ VERSION, TRACK_TYPES, CLIP_TYPES, MAX_TRACKS, MAX_CLIPS,
-        empty, normalize, normalizeTransform, normalizeClip, accepts, apply, activeAt, endTime });
+        empty, normalize, normalizeTransform, normalizeClip, accepts, apply, activeAt, activeAtNormalized, endTime });
 });

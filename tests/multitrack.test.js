@@ -117,3 +117,14 @@ test("clip media references survive portable .brat.zip export/import without dup
     assert.equal(restored.assets.length, 1);
     assert.deepEqual(restored.payload.multitrack.tracks[3].clips.map(c => c.source.assetId), ["sound-1", "sound-1"]);
 });
+
+test("trusted active-clip traversal matches the public validated API", () => {
+    let graph = Tracks.empty();
+    graph = createClip(graph, "main-video", "video", { sourceIn: 4, playbackRate: 1.5 });
+    graph = createClip(graph, "main-audio", "audio", { start: 5, duration: 1 });
+    for (const t of [-2, 0, 2, 5, 6, 10, 100]) {
+        const canonical = Tracks.normalize(graph);
+        assert.deepEqual(Tracks.activeAtNormalized(canonical, t), Tracks.activeAt(graph, t));
+        assert.deepEqual(Tracks.activeAtNormalized(canonical, t, "audio"), Tracks.activeAt(graph, t, "audio"));
+    }
+});
