@@ -34,5 +34,36 @@
         }
         return fallback;
     }
-    return Object.freeze({ id, escapeHtml, thumbnail });
+    // Every third-party instance receives a bounded request. A stalled or
+    // invalid response must not block switching to the next provider.
+    async function fetchJSONFromInstances(path, instances, fetcher = (...args) => fetch(...args), timeoutMs = 8000) {
+        if (typeof path !== "string" || !path.startsWith("/api/v1/")) throw new TypeError("Invalid Invidious API path.");
+        let lastError = null;
+        const timeout = Math.min(15000, Math.max(1, Number(timeoutMs) || 8000));
+        for (const instance of instances) {
+            let origin;
+            try {
+                const url = new URL(instance);
+                if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) continue;
+                origin = url.origin;
+            } catch (_) { continue; }
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeout);
+            try {
+                const response = await fetcher(origin + path, {
+                    method: "GET", mode: "cors", signal: controller.signal,
+                    headers: { Accept: "application/json" }
+                });
+                if (!response.ok) throw new Error(origin + " HTTP " + response.status);
+                return { base: origin, data: await response.json() };
+            } catch (error) {
+                lastError = error;
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+        throw lastError || new Error("No usable Invidious instance available.");
+    }
+
+    return Object.freeze({ id, escapeHtml, thumbnail, fetchJSONFromInstances });
 });

@@ -49,3 +49,35 @@ test("service-worker activation deletes only brat-animator caches", async () => 
     await operation;
     assert.deepEqual(deleted, ["brat-animator-v31-old"]);
 });
+
+test("Invidious fallback skips failed instances and rejects insecure hosts", async () => {
+    const calls = [];
+    const result = await video.fetchJSONFromInstances("/api/v1/search?q=test",
+        ["http://insecure.example", "https://first.example", "https://second.example"],
+        async url => {
+            calls.push(url);
+            if (url.includes("first")) throw new Error("offline");
+            return { ok: true, json: async () => [{ type: "video", videoId: "dQw4w9WgXcQ" }] };
+        }, 20);
+    assert.deepEqual(calls, [
+        "https://first.example/api/v1/search?q=test",
+        "https://second.example/api/v1/search?q=test"
+    ]);
+    assert.equal(result.base, "https://second.example");
+    assert.equal(result.data[0].videoId, "dQw4w9WgXcQ");
+    await assert.rejects(video.fetchJSONFromInstances("javascript:alert(1)", [], async () => {}), /Invalid Invidious API path/);
+});
+
+test("Invidious requests stop waiting on a stalled first instance", async () => {
+    let aborted = false;
+    const result = await video.fetchJSONFromInstances("/api/v1/search", ["https://stalled.example", "https://backup.example"],
+        (url, { signal }) => {
+            if (url.includes("stalled")) return new Promise((resolve, reject) => {
+                signal.addEventListener("abort", () => { aborted = true; reject(new Error("timed out")); }, { once: true });
+            });
+            return Promise.resolve({ ok: true, json: async () => ({ recovered: true }) });
+        }, 5);
+    assert.equal(aborted, true);
+    assert.equal(result.base, "https://backup.example");
+    assert.equal(result.data.recovered, true);
+});

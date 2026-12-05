@@ -2409,34 +2409,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         }
 
         async function fetchFromInvidious(path) {
-            let lastError = null;
-
-            for (const base of INVIDIOUS_BASES) {
-                try {
-                    const res = await fetch(`${base}${path}`, {
-                        method: "GET",
-                        mode: "cors",
-                        headers: {
-                            "Accept": "application/json"
-                        }
-                    });
-
-                    if (!res.ok) {
-                        lastError = new Error(`istanza ${base} -> HTTP ${res.status}`);
-                        continue;
-                    }
-
-                    const data = await res.json();
-                    return {
-                        base,
-                        data
-                    };
-                } catch (error) {
-                    lastError = error;
-                }
-            }
-
-            throw lastError || new Error("no Invidious instance available");
+            return BratVideoSecurity.fetchJSONFromInstances(path, INVIDIOUS_BASES);
         }
 
         async function searchUnofficialYouTubeVideos(query) {
