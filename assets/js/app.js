@@ -3457,11 +3457,11 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         }
 
 
-        function drawLyricMarkers(ctx, width, height, duration) {
+        function drawLyricMarkers(ctx, width, height, duration, targetCanvas = ctx.canvas) {
             const rows = getLrcLineObjects();
             const selected = new Set(getSelectedRowIndexes());
             rows.forEach((row, index) => {
-                const x = clamp((row.time + getTimingCanvasShift(ctx.canvas)) / duration, 0, 1) * width;
+                const x = clamp((row.time + getTimingCanvasShift(targetCanvas)) / duration, 0, 1) * width;
                 ctx.save();
                 ctx.strokeStyle = selected.has(index) ? "#8ACE00" : "rgba(18,19,15,.48)";
                 ctx.lineWidth = selected.has(index) ? 3 : 1;
@@ -3473,35 +3473,66 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             });
         }
 
+        // Cache only the static timing artwork. The playhead still moves on
+        // every frame, while lyric parsing, RMS scanning and marker drawing
+        // run only when the underlying data or canvas geometry changes.
+        const timingBackdropCache = new WeakMap();
+        function cachedTimingBackdrop(canvas, duration, paint) {
+            const width = canvas.width, height = canvas.height;
+            const lyrics = lyricsInput.value;
+            const selection = getSelectedRowIndexes().join(",");
+            const timeline = state.timeline;
+            const frames = state.audioAnalysis?.frames;
+            const audioOffset = getAudioTimelineOffset();
+            const cached = timingBackdropCache.get(canvas);
+            if (cached && cached.width === width && cached.height === height &&
+                cached.lyrics === lyrics && cached.selection === selection &&
+                cached.timeline === timeline && cached.frames === frames &&
+                cached.duration === duration && cached.audioOffset === audioOffset) {
+                return cached.layer;
+            }
+            const layer = cached?.layer || document.createElement("canvas");
+            if (layer.width !== width || layer.height !== height) {
+                layer.width = width;
+                layer.height = height;
+            }
+            const ctx = layer.getContext("2d");
+            ctx.clearRect(0, 0, width, height);
+            paint(ctx, width, height);
+            timingBackdropCache.set(canvas, { layer, width, height, lyrics, selection,
+                timeline, frames, duration, audioOffset });
+            return layer;
+        }
+
         function drawWaveform() {
             if (!waveformCanvas) return;
             const ctx = waveformCanvas.getContext("2d");
-            const width = waveformCanvas.width;
-            const height = waveformCanvas.height;
-            ctx.clearRect(0, 0, width, height);
-            ctx.fillStyle = "rgba(255,255,255,.75)";
-            ctx.fillRect(0, 0, width, height);
-            ctx.fillStyle = "rgba(0,0,0,.12)";
-            ctx.fillRect(0, height / 2 - 1, width, 2);
-
-            if (state.audioAnalysis?.frames?.length) {
-                const frames = state.audioAnalysis.frames;
-                const max = frames.reduce((peak, frame) => Math.max(peak, frame.rms), 0.001);
-                ctx.fillStyle = "rgba(0,0,0,.68)";
-                for (let x = 0; x < width; x += 1) {
-                    const index = Math.floor((x / width) * frames.length);
-                    const rms = frames[index]?.rms || 0;
-                    const amp = (rms / max) * (height * 0.46);
-                    ctx.fillRect(x, height / 2 - amp, 1, Math.max(1, amp * 2));
-                }
-            } else {
-                ctx.fillStyle = "rgba(0,0,0,.52)";
-                ctx.font = "13px Arial, sans-serif";
-                ctx.fillText("waveform appears after audio upload", 14, 25);
-            }
-
+            const width = waveformCanvas.width, height = waveformCanvas.height;
             const duration = state.audioAnalysis?.duration || getTimelineDuration() || 1;
-            drawLyricMarkers(ctx, width, height, duration);
+            const backdrop = cachedTimingBackdrop(waveformCanvas, duration, (layerCtx) => {
+                layerCtx.fillStyle = "rgba(255,255,255,.75)";
+                layerCtx.fillRect(0, 0, width, height);
+                layerCtx.fillStyle = "rgba(0,0,0,.12)";
+                layerCtx.fillRect(0, height / 2 - 1, width, 2);
+                if (state.audioAnalysis?.frames?.length) {
+                    const frames = state.audioAnalysis.frames;
+                    const max = frames.reduce((peak, frame) => Math.max(peak, frame.rms), 0.001);
+                    layerCtx.fillStyle = "rgba(0,0,0,.68)";
+                    for (let x = 0; x < width; x += 1) {
+                        const index = Math.floor((x / width) * frames.length);
+                        const rms = frames[index]?.rms || 0;
+                        const amp = (rms / max) * (height * 0.46);
+                        layerCtx.fillRect(x, height / 2 - amp, 1, Math.max(1, amp * 2));
+                    }
+                } else {
+                    layerCtx.fillStyle = "rgba(0,0,0,.52)";
+                    layerCtx.font = "13px Arial, sans-serif";
+                    layerCtx.fillText("waveform appears after audio upload", 14, 25);
+                }
+                drawLyricMarkers(layerCtx, width, height, duration, waveformCanvas);
+            });
+            ctx.clearRect(0, 0, width, height);
+            ctx.drawImage(backdrop, 0, 0);
             const sourceTime = (state.isPlaying ? getElapsedSeconds() : state.pausedElapsedSec) + getAudioTimelineOffset();
             const playhead = clamp(sourceTime / duration, 0, 1) * width;
             ctx.fillStyle = "rgba(0,0,0,.95)";
@@ -3511,28 +3542,30 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         function renderTimeline() {
             if (!timelineCanvas) return;
             const ctx = timelineCanvas.getContext("2d");
-            const width = timelineCanvas.width;
-            const height = timelineCanvas.height;
-            ctx.clearRect(0, 0, width, height);
-            ctx.fillStyle = "rgba(255,255,255,.75)";
-            ctx.fillRect(0, 0, width, height);
+            const width = timelineCanvas.width, height = timelineCanvas.height;
             const duration = Math.max(getTimelineDuration(), 1);
-            ctx.font = "11px Arial, sans-serif";
-            state.timeline.forEach((line, i) => {
-                const x = (line.displayStart / duration) * width;
-                const w = Math.max(3, ((line.displayEnd - line.displayStart) / duration) * width);
-                ctx.fillStyle = "rgba(0,0,0,.10)";
-                ctx.fillRect(x, 18, w, 28);
-                const vocalWidth = Math.max(1, (((line.vocalEnd ?? line.displayEnd) - line.displayStart) / duration) * width);
-                ctx.fillStyle = i % 2 ? "rgba(0,0,0,.42)" : "rgba(0,0,0,.64)";
-                ctx.fillRect(x, 18, Math.min(w, vocalWidth), 28);
+            const backdrop = cachedTimingBackdrop(timelineCanvas, duration, (layerCtx) => {
+                layerCtx.fillStyle = "rgba(255,255,255,.75)";
+                layerCtx.fillRect(0, 0, width, height);
+                layerCtx.font = "11px Arial, sans-serif";
+                state.timeline.forEach((line, i) => {
+                    const x = (line.displayStart / duration) * width;
+                    const w = Math.max(3, ((line.displayEnd - line.displayStart) / duration) * width);
+                    layerCtx.fillStyle = "rgba(0,0,0,.10)";
+                    layerCtx.fillRect(x, 18, w, 28);
+                    const vocalWidth = Math.max(1, (((line.vocalEnd ?? line.displayEnd) - line.displayStart) / duration) * width);
+                    layerCtx.fillStyle = i % 2 ? "rgba(0,0,0,.42)" : "rgba(0,0,0,.64)";
+                    layerCtx.fillRect(x, 18, Math.min(w, vocalWidth), 28);
+                });
+                drawLyricMarkers(layerCtx, width, height, duration, timelineCanvas);
+                layerCtx.fillStyle = "rgba(0,0,0,.62)";
+                layerCtx.fillText(`${state.timeline.length} lines - ${formatClock(duration)}`, 10, 13);
             });
-            drawLyricMarkers(ctx, width, height, duration);
+            ctx.clearRect(0, 0, width, height);
+            ctx.drawImage(backdrop, 0, 0);
             const playhead = clamp((state.isPlaying ? getElapsedSeconds() : state.pausedElapsedSec) / duration, 0, 1) * width;
             ctx.fillStyle = "rgba(0,0,0,.96)";
             ctx.fillRect(playhead, 0, 2, height);
-            ctx.fillStyle = "rgba(0,0,0,.62)";
-            ctx.fillText(`${state.timeline.length} lines - ${formatClock(duration)}`, 10, 13);
         }
 
         function canvasTimeFromPointer(event, canvas, duration) {

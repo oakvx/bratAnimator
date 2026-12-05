@@ -154,6 +154,25 @@ try {
         state.style.entrance = { mode: 'none' };
         return results;
     }));
+    await test('timing backdrops reuse static drawing until lyrics or geometry change', () => evaluate(() => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 300; canvas.height = 60;
+        let paints = 0;
+        const paint = () => { paints += 1; };
+        const a = cachedTimingBackdrop(canvas, 8, paint);
+        const b = cachedTimingBackdrop(canvas, 8, paint);
+        auditAssert(a === b && paints === 1, "static timing art was repainted without a change");
+        const original = lyricsInput.value;
+        try {
+            lyricsInput.value += "\\n[00:30.00] cache invalidation";
+            cachedTimingBackdrop(canvas, 8, paint);
+            auditAssert(paints === 2, "edited lyrics did not invalidate timing art");
+            canvas.width = 301;
+            cachedTimingBackdrop(canvas, 8, paint);
+            auditAssert(paints === 3, "canvas resize did not invalidate timing art");
+        } finally { lyricsInput.value = original; }
+        return { staticPaints: paints };
+    }));
     await test('overlapping lyrics prefer the more recent active phrase', () => evaluate(() => {
         auditSetLyrics('[00:00.00] old voice\n[00:02.00] new voice\n[00:10.00] later', 'line');
         const old = state.timeline[0], newer = state.timeline[1];
