@@ -1,8 +1,12 @@
 name: Deploy static site to GitHub Pages
 
+# Deploy only after the full verification workflow succeeds on main.
+# Manual workflow_dispatch is an explicit maintainer override.
 on:
-  push:
-    branches: ["main", "master"]
+  workflow_run:
+    workflows: ["Verify pull requests"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -16,6 +20,9 @@ concurrency:
 
 jobs:
   validate-and-deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -23,13 +30,30 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Skip superseded main commits
+        id: freshness
+        shell: bash
+        run: |
+          CURRENT="$(git ls-remote origin refs/heads/main | cut -f1)"
+          TARGET="$(git rev-parse HEAD)"
+          if [ "$CURRENT" = "$TARGET" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping stale deployment: $TARGET is not main ($CURRENT)."
+          fi
 
       - name: Setup Node
+        if: steps.freshness.outputs.current == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
       - name: Basic static checks
+        if: steps.freshness.outputs.current == 'true'
         run: |
           test -f index.html
           test -f assets/css/style.css
@@ -44,6 +68,7 @@ jobs:
           test -f robots.txt
 
       - name: JavaScript syntax checks
+        if: steps.freshness.outputs.current == 'true'
         run: |
           node --check assets/js/core.js
           node --check assets/js/media.js
@@ -53,16 +78,20 @@ jobs:
           node --check sw.js
 
       - name: Core tests
+        if: steps.freshness.outputs.current == 'true'
         run: node --test
 
       - name: Setup Pages
+        if: steps.freshness.outputs.current == 'true'
         uses: actions/configure-pages@v5
 
       - name: Upload artifact
+        if: steps.freshness.outputs.current == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: "."
 
       - name: Deploy to GitHub Pages
+        if: steps.freshness.outputs.current == 'true'
         id: deployment
         uses: actions/deploy-pages@v4

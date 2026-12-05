@@ -51,3 +51,13 @@ test("missing, partial and server-only Supabase configurations stay disabled", (
         assert.equal(sandbox.module.exports.configured(),false);
     }
 });
+
+test("Pages deploy is gated by CI and does not deploy outdated commits", () => {
+    const pages = read(".github/workflows/pages.yml");
+    assert.match(pages, /workflow_run:\s*\n\s*workflows: \["Verify pull requests"\]/);
+    assert.doesNotMatch(pages, /on:\s*\n\s*push:/);
+    assert.match(pages, /workflow_run\.conclusion == 'success'/);
+    assert.match(pages, /workflow_run\.head_branch == 'main'/);
+    assert.match(pages, /git ls-remote origin refs\/heads\/main/);
+    assert.match(pages, /steps\.freshness\.outputs\.current == 'true'/);
+});

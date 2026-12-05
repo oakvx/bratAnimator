@@ -200,8 +200,10 @@ Yes, the UI is a Windows 7 desktop. It's not a joke, and it's not a skin: it's t
 
 > [!WARNING]
 > **Browser storage is not a backup.** IndexedDB data can be evicted, and cleared
-> site data cannot be prevented. Export a `.brat.zip` regularly. Browser-held data
-> is not encrypted by the app.
+> site data cannot be prevented. Export a `.brat.zip` regularly, particularly before
+> browser cleanup, reinstalling or moving devices. Plain JSON does **not** contain
+> the referenced audio, video, images and fonts. Keep at least one ZIP copy outside
+> the browser profile; browser-held data is not encrypted by the app.
 
 ## Input formats
 
@@ -210,7 +212,7 @@ Yes, the UI is a Windows 7 desktop. It's not a joke, and it's not a skin: it's t
 
 ## PWA & offline behavior
 
-`sw.js` precaches the application shell under a versioned cache name (`CACHE_NAME`); older caches are deleted on `activate`.
+`sw.js` precaches the application shell under a versioned cache name (`CACHE_NAME`); only older **`brat-animator-`** caches are deleted on `activate`, never caches belonging to other applications on the same origin.
 
 | Request | Strategy |
 | --- | --- |
@@ -262,7 +264,7 @@ CHROME_PATH=/usr/bin/google-chrome node tests/editor-v5-browser.mjs
 CHROME_PATH=/usr/bin/google-chrome node tests/export-format-browser.mjs
 ```
 
-CI requires all nine Chrome suites, the Node unit and syntax checks, TypeScript validation and Deno typing of the Edge Function. Real IndexedDB assertions live in the browser suites. A green pipeline does not replace manual Safari iOS / Firefox media tests or real provider OAuth tests.
+CI requires all nine Chrome suites, Node unit and syntax checks, TypeScript validation and Deno checks of the Edge Function. Real IndexedDB assertions live in the browser suites. **The custom Pages workflow runs after successful verification on main**, and skips superseded commits. GitHub Pages must use **Settings → Pages → Build and deployment → GitHub Actions** as its source; branch-based Pages publishing, if still enabled, is an independent deploy path that the workflow cannot gate. `workflow_dispatch` is a deliberate maintainer override. A green pipeline does not replace manual Safari iOS / Firefox media tests or real provider OAuth tests.
 
 ## Repository layout
 
