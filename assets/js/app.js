@@ -12,6 +12,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         const BratTiming = window.BratTiming;
         const BratMedia = window.BratMedia || {};
         const BratExport = window.BratExport || {};
+        const BratMotion = window.BratMotion;
         const BratKinetic = window.BratKinetic;
         const BratTracks = window.BratTracks;
         const BratComposer = window.BratComposer;
@@ -942,80 +943,6 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 }
             }
             return { ...result, text: BratTiming.getSegmentAwareText(line, timeSec, revealUntil, mode) };
-        }
-
-        function measureWrappedLines(ctx, text, maxWidth) {
-            const words = String(text || "").trim().split(/\s+/).filter(Boolean);
-            if (!words.length) return [""];
-
-            const lines = [];
-            let current = words[0];
-
-            for (let i = 1; i < words.length; i += 1) {
-                const candidate = current + " " + words[i];
-                if (ctx.measureText(candidate).width <= maxWidth) {
-                    current = candidate;
-                } else {
-                    lines.push(current);
-                    current = words[i];
-                }
-            }
-
-            if (current) lines.push(current);
-
-            if (lines.length <= 4) return lines;
-
-            const compact = [];
-            let bucket = "";
-
-            for (const line of lines) {
-                const candidate = bucket ? bucket + " " + line : line;
-                if (!bucket || ctx.measureText(candidate).width <= maxWidth * 1.05) {
-                    bucket = candidate;
-                } else {
-                    compact.push(bucket);
-                    bucket = line;
-                }
-            }
-
-            if (bucket) compact.push(bucket);
-            return compact;
-        }
-
-        function fitTextLayout(ctx, text, width, height) {
-            const maxWidth = width * 0.76;
-            const maxHeight = height * 0.48;
-            const family = state.style.fontFamily || "Arial Narrow, Arial, Helvetica Neue Condensed, sans-serif";
-            const requestedScale = Number(state.style.fontScale ?? 1);
-            const scale = Number.isFinite(requestedScale) ? clamp(requestedScale, 0.1, 2) : 1;
-            const lineSpacing = state.style.lineSpacing || 0.92;
-            let finalSize = Math.max(1, Math.floor(width * 0.118));
-            let finalLines = [""];
-            let widest = 0;
-
-            ctx.save();
-            for (let size = finalSize; ; size = Math.max(1, size - 2)) {
-                ctx.font = `400 ${size}px ${family}`;
-                const lines = measureWrappedLines(ctx, text, maxWidth);
-                const lineHeight = size * lineSpacing;
-                widest = Math.max(...lines.map(line => ctx.measureText(line).width), 0);
-                const totalHeight = lines.length * lineHeight;
-                finalSize = size;
-                finalLines = lines;
-
-                if ((widest <= maxWidth && totalHeight <= maxHeight) || size === 1) break;
-            }
-            ctx.restore();
-
-            // Scale the fitted layout so smaller text keeps its wrapping and shrinks proportionally.
-            const availableScale = Math.min(
-                widest > 0 ? maxWidth / widest : Infinity,
-                maxHeight / (finalLines.length * finalSize * lineSpacing)
-            );
-            const baselineFit = Math.min(1, availableScale);
-            finalSize *= baselineFit * Math.min(scale, availableScale / baselineFit);
-
-            return { fontSize: finalSize, lines: finalLines, lineHeight: finalSize * lineSpacing, maxWidth };
         }
 
         function getThemeColors() {
@@ -2045,6 +1972,25 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             if (options.guides) drawSafeZones(ctx, width, height);
         }
 
+        // One immutable typographic composition per full lyric and style.
+        // Used for every preview/export frame; word visibility is time-dependent,
+        // never the size or position of the canvas layout.
+        const bratLayoutCache = new Map();
+        function cachedBratLayout(ctx, text, width, height, line) {
+            const style = state.style;
+            const geometry = [style.fontFamily, style.fontScale, style.stretch, style.stretchY,
+                style.letterSpacing, style.lineSpacing, style.positionX, style.verticalPosition];
+            const key = JSON.stringify([text, width, height, geometry, state.seed, line?.sourceRowId]);
+            if (bratLayoutCache.has(key)) return bratLayoutCache.get(key);
+            const layout = BratMotion.createLayout(ctx, text, width, height, style, {
+                seed: state.seed, lineId: line?.sourceRowId || "brat"
+            });
+            if (bratLayoutCache.size >= 64) bratLayoutCache.delete(bratLayoutCache.keys().next().value);
+            bratLayoutCache.set(key, layout);
+            return layout;
+        }
+        document.fonts?.addEventListener?.("loadingdone", () => bratLayoutCache.clear());
+
         function drawSceneContent(ctx, width, height, timeSec, options = {}) {
             if (state.style.lyricsMode === "music" || state.style.lyricsMode === "beautiful") {
                 drawMusicSyncedScene(ctx, width, height, timeSec, options);
@@ -2065,21 +2011,16 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 if (state.background.target !== "text") drawBackgroundMedia(ctx, width, height, timeSec);
             }
 
-            const layout = fitTextLayout(ctx, displayText, width, height);
-            const centerX = width / 2;
-            const centerY = height / 2 + height * (state.style.verticalPosition || 0);
-            const totalHeight = layout.lines.length * layout.lineHeight;
-            const startY = centerY - totalHeight / 2 + layout.lineHeight * 0.82;
+            const fullText = visible.line?.text ?? displayText;
+            const layout = cachedBratLayout(ctx, fullText, width, height, visible.line);
 
-            ctx.translate(centerX, 0);
-            ctx.scale(state.style.stretch || 0.94, 1);
-
-            ctx.textAlign = "center";
-            ctx.textBaseline = "alphabetic";
+            ctx.textAlign = "left";
+            ctx.textBaseline = "middle";
             ctx.fillStyle = theme.text;
             ctx.globalAlpha = visible.alpha ?? 1;
             ctx.filter = `blur(${state.style.blur || 0}px)`;
-            try { ctx.letterSpacing = `${state.style.letterSpacing || 0}px`; } catch (error) {}
+            ctx.font = `400 ${layout.fontSize}px ${layout.fontFamily}`;
+            try { ctx.letterSpacing = `${layout.letterSpacing}px`; } catch (error) {}
 
             let jitterX = 0;
             let jitterY = 0;
@@ -2090,12 +2031,14 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             }
             if (state.animationMode === "pulse" && visible.active) {
                 pulseScale = 1 + Math.sin((visible.progress || 0) * Math.PI) * 0.035;
-                ctx.scale(pulseScale, pulseScale);
             }
 
-            layout.lines.forEach((line, index) => {
-                ctx.font = `400 ${layout.fontSize}px ${state.style.fontFamily || "Arial Narrow, Arial, Helvetica Neue Condensed, sans-serif"}`;
-                ctx.fillText(line, jitterX, startY + jitterY + index * layout.lineHeight);
+            layout.rows.forEach(row => {
+                ctx.save();
+                ctx.translate(row.x + jitterX, row.y + jitterY);
+                ctx.scale(layout.stretchX * pulseScale, layout.stretchY * pulseScale);
+                BratMotion.drawVisibleWords(ctx, row, fullText, displayText);
+                ctx.restore();
             });
 
             ctx.filter = "none";

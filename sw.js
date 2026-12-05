@@ -1,4 +1,4 @@
-const CACHE_NAME = "brat-animator-v31-win7-editor";
+const CACHE_NAME = "brat-animator-v32-stable-words";
 const APP_ASSETS = [
   "./",
   "./index.html",

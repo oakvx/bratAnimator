@@ -121,6 +121,39 @@ try {
             return hash >>> 0;
         };
     });
+    await test('BRAT preview and export keep word coordinates while the sentence fills', () => evaluate(() => {
+        auditSetLyrics('[00:00.00]<00:00.05>I <00:01.00>WILL <00:02.00>ALWAYS <00:03.00>NEED <00:04.00>YOU<00:05.00>', 'word');
+        state.beatEffects.enabled = false;
+        const results = [];
+        for (const entrance of [{ mode: 'none' }, { mode: 'elastic', duration: 320, intensity: 0.15 }]) {
+            state.style.entrance = entrance;
+            const capture = time => {
+                const canvas = document.createElement('canvas');
+                canvas.width = previewCanvas.width;
+                canvas.height = previewCanvas.height;
+                const ctx = canvas.getContext('2d');
+                const original = ctx.fillText.bind(ctx);
+                const matches = [];
+                ctx.fillText = (value, x, y, ...rest) => {
+                    if (value === 'I') {
+                        const point = ctx.getTransform().transformPoint(new DOMPoint(x, y));
+                        matches.push({ x: point.x, y: point.y, font: ctx.font });
+                    }
+                    return original(value, x, y, ...rest);
+                };
+                drawScene(ctx, canvas.width, canvas.height, time, { guides: false });
+                return matches[0];
+            };
+            const first = capture(0.7);
+            const later = capture(3.5);
+            auditAssert(first && later, 'missing already revealed word');
+            auditAssert(Math.abs(first.x - later.x) < 0.01 && Math.abs(first.y - later.y) < 0.01
+                && first.font === later.font, JSON.stringify({ entrance, first, later }));
+            results.push({ mode: entrance.mode, first, later });
+        }
+        state.style.entrance = { mode: 'none' };
+        return results;
+    }));
     await test('short phrase leaves a stable pause and next onset intact', () => evaluate(() => {
         auditSetLyrics('[00:00.00] Ciao\n[00:10.00] Torno');
         const line = state.timeline[0];

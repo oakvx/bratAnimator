@@ -227,3 +227,46 @@ test("export range rejects zero/negative duration, empty and out-of-bounds inter
     }
     assert.throws(() => motion.resolveExportRange({ enabled: true, start: "bad", end: 5 }, 12), { code: "export-range-invalid" });
 });
+
+test("each word reserves its final position before any of the lyrics appear", () => {
+    const ctx = context(true);
+    const text = "I WILL ALWAYS NEED YOU";
+    const layout = motion.createLayout(ctx, text, 280, 240);
+    const allWords = layout.rows.flatMap(row => row.words.map(word => ({
+        ...word, y: row.y, rowX: row.x
+    })));
+    assert.deepEqual(allWords.map(word => word.text), ["I", "WILL", "ALWAYS", "NEED", "YOU"]);
+    for (const visible of ["I", "I WILL", "I WILL ALWAYS", text]) {
+        const drawn = layout.rows.flatMap(row =>
+            motion.getRevealedWords(row, text, visible).map(word => ({ ...word, y: row.y, rowX: row.x }))
+        );
+        assert.deepEqual(drawn.map(word => word.text), visible.split(" "));
+        for (const word of drawn) {
+            const expected = allWords.find(item => item.startChar === word.startChar);
+            assert.equal(word.x, expected.x, word.text + " x shifted");
+            assert.equal(word.y, expected.y, word.text + " y shifted");
+            assert.equal(word.rowX, expected.rowX, word.text + " row x shifted");
+        }
+    }
+});
+
+test("word slots stay stable across wrapping, partial syllables and unicode", () => {
+    const ctx = context();
+    const text = "ciao 👩🏽‍🚀 mondo lungo";
+    const layout = motion.createLayout(ctx, text, 150, 260);
+    assert.ok(layout.rows.length > 1);
+    const allWords = layout.rows.flatMap(row => row.words);
+    assert.deepEqual(allWords.map(word => word.text), ["ciao", "👩🏽‍🚀", "mondo", "lungo"]);
+    const early = layout.rows.flatMap(row => motion.getRevealedWords(row, text, "ciao 👩🏽‍🚀 mon-"));
+    assert.deepEqual(early.map(word => word.text), ["ciao", "👩🏽‍🚀", "mon-"]);
+    for (const word of early) {
+        const reserved = allWords.find(item => item.startChar === word.startChar);
+        assert.equal(word.x, reserved.x);
+        assert.equal(word.width, reserved.width);
+    }
+    const written = [];
+    ctx.fillText = (value, x, y) => written.push({ value, x, y });
+    const row = layout.rows.find(item => item.words.some(word => word.text === "mondo"));
+    motion.drawVisibleWords(ctx, row, text, "ciao 👩🏽‍🚀 mon-");
+    assert.ok(written.some(item => item.value === "mon-"));
+});

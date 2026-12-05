@@ -345,21 +345,19 @@
         const fullText = visible.line?.text ?? visible.text;
         const translation = row?.translation ? { text: row.translation, ...(state.style.translation || {}), fontFamily: state.style.translation?.fontFamily || state.style.fontFamily } : null;
         const layout = cachedLayout(ctx, fullText, width, height, state.style, { seed: state.seed, lineId: row?.id || 'placeholder', translation, beatPulseMax: state.beatEffects.enabled && state.beatEffects.textPulse ? state.beatEffects.pulse : 0 });
-        const revealed = Array.from(visible.text).length;
         const pulse = state.beatEffects.enabled && state.beatEffects.textPulse ? 1 + getBeatEnvelope(time) * state.beatEffects.pulse : 1;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = theme.text; ctx.globalAlpha = visible.alpha ?? 1;
         ctx.font = `400 ${layout.fontSize}px ${layout.fontFamily}`; ctx.filter = `blur(${state.style.blur || 0}px)`;
         try { ctx.letterSpacing = `${layout.letterSpacing}px`; } catch (_) {}
         layout.rows.forEach((visual, index) => {
-            const text = Array.from(fullText).slice(visual.startChar, Math.min(visual.endChar + 1, revealed)).join('');
-            if (!text) return;
+            if (!Motion.getRevealedWords(visual, fullText, visible.text).length) return;
             const firstChar = visible.line?.chars?.find(char => char.endChar >= visual.startChar);
             const start = ['typewriter','word','letter-chunks','phrase'].includes(state.animationMode) ? Math.max(visible.line?.displayStart || 0, firstChar?.timestamp || 0) : visible.line?.displayStart || 0;
             const duration = Math.max(0.001, (visible.line?.vocalEnd ?? visible.line?.displayEnd ?? 1) - start);
             const transform = Motion.getRowTransform(entrance, time - start, duration, index, visual.angle);
             ctx.save(); ctx.translate(visual.x, visual.y); ctx.rotate(transform.rotation); ctx.scale(layout.stretchX * transform.scaleX * pulse, layout.stretchY * transform.scaleY * pulse); ctx.globalAlpha *= transform.alpha ?? 1;
-            // Left-align the revealed prefix within the full row, keeping glyph positions stable.
-            ctx.textAlign = 'left'; ctx.fillText(text, -visual.width / 2, 0); ctx.restore();
+            // Draw each word at its reserved position, even during partial/syllable reveal.
+            ctx.textAlign = 'left'; Motion.drawVisibleWords(ctx, visual, fullText, visible.text); ctx.restore();
         });
         ctx.filter = 'none'; ctx.globalAlpha = 1;
         if (translation && visible.text) {

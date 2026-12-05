@@ -60,6 +60,46 @@
         return Math.max(0, measured + (nativeSpacing ? 0 : Math.max(0, graphemeRecords(text).length - 1) * spacing));
     }
 
+    // Measure every word against its COMPLETE row. Reveal timing must never
+    // change wrapping, font size or the position of previously shown glyphs.
+    function measureWordSlots(ctx, row, spacing, nativeSpacing) {
+        return Array.from(row.text.matchAll(/\S+/gu), match => {
+            const prefix = row.text.slice(0, match.index);
+            const startChar = row.startChar + codepoints(prefix).length;
+            return {
+                text: match[0],
+                startChar,
+                endChar: startChar + codepoints(match[0]).length - 1,
+                x: -row.width / 2 + measure(ctx, prefix, spacing, nativeSpacing),
+                width: measure(ctx, match[0], spacing, nativeSpacing)
+            };
+        });
+    }
+
+    // BratTiming can append a temporary hyphen for a sustained syllable.
+    // Keep that decoration on the current word without counting it as a new
+    // character of the complete lyric or shifting any other word.
+    function getRevealedWords(row, source, visible) {
+        const full = codepoints(source);
+        const shown = codepoints(visible);
+        let count = 0;
+        while (count < full.length && count < shown.length && full[count] === shown[count]) count += 1;
+        const marker = shown.slice(count).join("") === "-" ? "-" : "";
+        return (row.words || []).flatMap(word => {
+            const length = clamp(count - word.startChar, 0, word.endChar - word.startChar + 1);
+            if (!length) return [];
+            let text = codepoints(word.text).slice(0, length).join("");
+            if (marker && word.startChar + length === count) text += marker;
+            return [{ ...word, text }];
+        });
+    }
+
+    // The caller supplies the cached layout and applies the row transform.
+    // Positions are relative to the center of the original, fully measured row.
+    function drawVisibleWords(ctx, row, source, visible) {
+        for (const word of getRevealedWords(row, source, visible)) ctx.fillText(word.text, word.x, 0);
+    }
+
     // All indices are inclusive Unicode code-point indices, matching BratTiming's reveal indices.
     function wrapText(ctx, text, maxWidth, spacing, nativeSpacing) {
         const records = graphemeRecords(text);
@@ -202,10 +242,16 @@
             const centerY = clamp(height * (0.5 + clamp(finite(style.verticalPosition, 0), -0.45, 0.45)), height * 0.05 + fitted.height / 2, height * 0.95 - fitted.height / 2);
             const top = centerY - fitted.height / 2;
             let rowTop = top;
+            ctx.font = `400 ${fontSize}px ${family}`;
+            if (nativeSpacing) ctx.letterSpacing = `${fitted.effectiveSpacing}px`;
             const rows = fitted.rows.map(row => {
                 const y = rowTop + row.maxHeight / 2;
                 rowTop += row.maxHeight + fitted.gap;
-                return { ...row, x: centerX, y, maxBounds: { x: centerX - row.maxWidth / 2, y: y - row.maxHeight / 2, width: row.maxWidth, height: row.maxHeight } };
+                return {
+                    ...row, x: centerX, y,
+                    words: measureWordSlots(ctx, row, fitted.effectiveSpacing, nativeSpacing),
+                    maxBounds: { x: centerX - row.maxWidth / 2, y: y - row.maxHeight / 2, width: row.maxWidth, height: row.maxHeight }
+                };
             });
             const translationTop = top + fitted.originalHeight + fitted.translationGap;
             const translationRows = fitted.translationRows.map((row, index) => ({
@@ -312,5 +358,5 @@
         return { start, end, duration: end - start };
     }
 
-    return { createLayout, getRowTransform, seededAngle, estimateBeats, beatEnvelope, resolveExportRange };
+    return { createLayout, getRevealedWords, drawVisibleWords, getRowTransform, seededAngle, estimateBeats, beatEnvelope, resolveExportRange };
 });
