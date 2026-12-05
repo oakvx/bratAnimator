@@ -182,16 +182,16 @@ try {
         const results = [];
         for (const [width, height] of [[512, 512], [1080, 1920], [1920, 1080]]) {
             state.style.fontScale = 1;
-            const baseline = fitTextLayout(ctx, text, width, height);
+            const baseline = BratMotion.createLayout(ctx, text, width, height, state.style);
             for (const scale of [0.1, 0.25, 0.5]) {
                 state.style.fontScale = scale;
-                const actual = fitTextLayout(ctx, text, width, height);
+                const actual = BratMotion.createLayout(ctx, text, width, height, state.style);
                 auditAssert(Math.abs(actual.fontSize / baseline.fontSize - scale) < 1e-8, JSON.stringify({ scale, actual, baseline }));
-                auditAssert(JSON.stringify(actual.lines) === JSON.stringify(baseline.lines), 'shrinking changed wrapping');
+                auditAssert(JSON.stringify(actual.rows) === JSON.stringify(baseline.rows), 'shrinking changed wrapping');
             }
             state.style.fontScale = 1;
-            auditAssert(JSON.stringify(fitTextLayout(ctx, text, width, height)) === JSON.stringify(baseline), '100% layout drifted');
-            results.push({ width, height, size: baseline.fontSize, lines: baseline.lines.length });
+            auditAssert(JSON.stringify(BratMotion.createLayout(ctx, text, width, height, state.style)) === JSON.stringify(baseline), '100% layout drifted');
+            results.push({ width, height, size: baseline.fontSize, lines: baseline.rows.length });
         }
         auditInput('fontScaleInput', 100);
         const baselineFrame = auditHash(previewCanvas);

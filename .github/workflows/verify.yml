@@ -93,7 +93,7 @@ jobs:
             if node "tests/${{ matrix.suite }}-browser.mjs" 2>&1 | tee "/tmp/brat-browser-log-${{ matrix.suite }}.txt"; then
               exit 0
             fi
-            if [ "$attempt" = 2 ] || ! grep -Eq 'Chrome DevTools did not start|Chrome failed to start|Chrome did not start' "/tmp/brat-browser-log-${{ matrix.suite }}.txt"; then
+            if [ "$attempt" = 2 ] || ! grep -Eq 'Chrome DevTools did not start|Headless Chrome could not start|Chrome failed to start|Chrome did not start' "/tmp/brat-browser-log-${{ matrix.suite }}.txt"; then
               exit 1
             fi
             echo "::warning::Chrome failed to start on hosted runner. Retrying browser launch once."
