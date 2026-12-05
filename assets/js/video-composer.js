@@ -13,9 +13,9 @@
     const VISUAL_KINDS = new Set(["video", "image", "text"]);
     const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 
-    function partitionVisualClips(graph, time) {
+    // Trusted fast path, for graph values already returned by BratTracks.
+    function partitionVisualClipsNormalized(normalized, time) {
         if (!Tracks) return { all: [], below: [], above: [] };
-        const normalized = Tracks.normalize(graph);
         const lyricsIndex = normalized.tracks.findIndex(track => track.kind === "lyrics");
         // Already normalized. Do not copy every clip a second time.
         const all = Tracks.activeAtNormalized(normalized, time)
@@ -28,14 +28,23 @@
         return { all, below, above };
     }
 
+    function partitionVisualClips(graph, time) {
+        if (!Tracks) return { all: [], below: [], above: [] };
+        return partitionVisualClipsNormalized(Tracks.normalize(graph), time);
+    }
+
     function visualClips(graph, time, position = "all") {
         const groups = partitionVisualClips(graph, time);
         return groups[position] || groups.all;
     }
 
-    function hasVisualClips(graph) {
-        return Boolean(Tracks?.normalize(graph).tracks.some(track =>
+    function hasVisualClipsNormalized(graph) {
+        return Boolean(graph?.tracks?.some(track =>
             track.clips.some(clip => VISUAL_KINDS.has(clip.kind))));
+    }
+
+    function hasVisualClips(graph) {
+        return Boolean(Tracks && hasVisualClipsNormalized(Tracks.normalize(graph)));
     }
 
     function rectangle(transform, width, height) {
@@ -242,10 +251,10 @@
             }
         }
 
-        function preview(graph, time, playing = false) {
-            // Never await these seeks in requestAnimationFrame. Only the export path
-            // prepares exact frames; preview is best-effort and fires a repaint on seeked.
-            const current = visualClips(graph, time);
+        function preview(graph, time, playing = false, preparedItems = null) {
+            // Never await seeks in requestAnimationFrame. A prepared frame also
+            // avoids normalizing the graph a second time for the video preview.
+            const current = preparedItems || visualClips(graph, time);
             const active = new Set();
             for (const item of current) {
                 if (item.clip.kind !== "video") continue;
@@ -294,5 +303,6 @@
         return Object.freeze({ sync, prepare, preview, draw, dispose, loaded: () => items.size, get: key => items.get(key) });
     }
 
-    return Object.freeze({ visualClips, partitionVisualClips, hasVisualClips, rectangle, drawMedia, drawText, createController });
+    return Object.freeze({ visualClips, partitionVisualClips, partitionVisualClipsNormalized,
+        hasVisualClips, hasVisualClipsNormalized, rectangle, drawMedia, drawText, createController });
 });

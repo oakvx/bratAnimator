@@ -126,3 +126,15 @@ test("partitioned visual frames match above/below selection for playback and exp
         assert.deepEqual([...frame.below, ...frame.above].map(x => x.clip.id), frame.all.map(x => x.clip.id));
     }
 });
+
+test("trusted composer graph paths produce the same result as validated ones", () => {
+    let graph = Tracks.empty();
+    graph = Tracks.apply(graph, "add-clip", { trackId: "main-overlay",
+        clip: { kind: "image", start: 0.5, duration: 4, name: "overlay" } });
+    for (const time of [-1, 0, 0.5, 2, 5, 30]) {
+        assert.deepEqual(Composer.partitionVisualClipsNormalized(graph, time),
+            Composer.partitionVisualClips(graph, time));
+    }
+    assert.equal(Composer.hasVisualClipsNormalized(graph), Composer.hasVisualClips(graph));
+    assert.equal(Composer.hasVisualClipsNormalized(Tracks.empty()), false);
+});

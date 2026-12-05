@@ -322,10 +322,19 @@
         return activeAtNormalized(normalize(input), time, type);
     }
 
+    // Internal hot path for graphs produced by empty/normalize/apply.
+    function endTimeNormalized(graph) {
+        let end = 0;
+        for (const track of graph.tracks) {
+            for (const clip of track.clips) end = Math.max(end, clip.start + clip.duration);
+        }
+        return end;
+    }
+
     function endTime(input) {
-        return Math.max(0, ...normalize(input).tracks.flatMap(t => t.clips.map(c => c.start + c.duration)));
+        return endTimeNormalized(normalize(input));
     }
 
     return Object.freeze({ VERSION, TRACK_TYPES, CLIP_TYPES, MAX_TRACKS, MAX_CLIPS,
-        empty, normalize, normalizeTransform, normalizeClip, accepts, apply, activeAt, activeAtNormalized, endTime });
+        empty, normalize, normalizeTransform, normalizeClip, accepts, apply, activeAt, activeAtNormalized, endTime, endTimeNormalized });
 });

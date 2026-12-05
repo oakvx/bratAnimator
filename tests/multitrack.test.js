@@ -128,3 +128,12 @@ test("trusted active-clip traversal matches the public validated API", () => {
         assert.deepEqual(Tracks.activeAtNormalized(canonical, t, "audio"), Tracks.activeAt(graph, t, "audio"));
     }
 });
+
+test("trusted end-time traversal agrees with normalized public API", () => {
+    let graph = Tracks.empty();
+    graph = createClip(graph, "main-video", "video", { start: 7, duration: 5 });
+    graph = createClip(graph, "main-overlay", "text", { start: 2, duration: 3 });
+    assert.equal(Tracks.endTimeNormalized(graph), Tracks.endTime(graph));
+    assert.equal(Tracks.endTimeNormalized(graph), 12);
+    assert.equal(Tracks.endTimeNormalized(Tracks.empty()), 0);
+});

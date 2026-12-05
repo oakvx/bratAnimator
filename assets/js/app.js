@@ -909,7 +909,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
 
         function getPlaybackDuration() {
             const mediaDuration = state.audioBuffer?.duration || state.audioAnalysis?.duration || (Number.isFinite(syncAudio?.duration) ? syncAudio.duration : 0);
-            return Math.max(getTimelineDuration(), mediaDuration - getAudioTimelineOffset(), BratTracks.endTime(state.multitrack), 0);
+            return Math.max(getTimelineDuration(), mediaDuration - getAudioTimelineOffset(), BratTracks.endTimeNormalized(state.multitrack), 0);
         }
 
         function getVisibleTextAt(timeSec) {
@@ -2105,7 +2105,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         const lyricOverlayCanvas = document.createElement("canvas");
         const lyricOverlayCtx = lyricOverlayCanvas.getContext("2d");
         function drawScene(ctx, width, height, timeSec, options = {}) {
-            if (!BratComposer.hasVisualClips(state.multitrack)) {
+            if (!BratComposer.hasVisualClipsNormalized(state.multitrack)) {
                 drawLegacyScene(ctx, width, height, timeSec, options);
                 return;
             }
@@ -2119,7 +2119,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 if (state.background.target !== "text") drawBackgroundMedia(ctx, width, height, timeSec);
                 ctx.restore();
             }
-            const visualFrame = BratComposer.partitionVisualClips(state.multitrack, timeSec);
+            const visualFrame = options.visualFrame || BratComposer.partitionVisualClipsNormalized(state.multitrack, timeSec);
             const underneath = visualFrame.below;
             visualComposer.draw(ctx, width, height, state.multitrack, timeSec, "below", visualFrame.below);
             if (underneath.length && hasLyrics) {
@@ -2135,15 +2135,19 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         }
         async function prepareComposerFrame(timeSec) {
             await prepareBackgroundFrame(timeSec);
-            if (BratComposer.hasVisualClips(state.multitrack)) {
+            if (BratComposer.hasVisualClipsNormalized(state.multitrack)) {
                 await visualComposer.prepare(state.multitrack, timeSec);
             }
         }
         function renderPreviewAt(timeSec = 0) {
-            if (!state.exportInProgress && BratComposer.hasVisualClips(state.multitrack)) {
-                visualComposer.preview(state.multitrack, timeSec, state.isPlaying);
+            const hasVisual = BratComposer.hasVisualClipsNormalized(state.multitrack);
+            const visualFrame = hasVisual
+                ? BratComposer.partitionVisualClipsNormalized(state.multitrack, timeSec) : null;
+            if (!state.exportInProgress && hasVisual) {
+                visualComposer.preview(state.multitrack, timeSec, state.isPlaying, visualFrame.all);
             }
-            drawScene(previewCtx, previewCanvas.width, previewCanvas.height, timeSec, { guides: true });
+            drawScene(previewCtx, previewCanvas.width, previewCanvas.height, timeSec,
+                { guides: true, visualFrame });
             drawWaveform();
             renderTimeline();
         }
@@ -2159,7 +2163,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             renderPreviewAt(now);
 
             const audioEnd = Number.isFinite(syncAudio?.duration) ? Math.max(0, syncAudio.duration - getAudioTimelineOffset()) : 0;
-            const endTime = Math.max(getTimelineDuration() + 0.08, audioEnd, BratTracks.endTime(state.multitrack));
+            const endTime = Math.max(getTimelineDuration() + 0.08, audioEnd, BratTracks.endTimeNormalized(state.multitrack));
 
             if (now > endTime) {
                 stopPlayback(false);
@@ -2171,7 +2175,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         }
 
         function startFromBeginning() {
-            if (!state.timeline.length && !BratComposer.hasVisualClips(state.multitrack)) return;
+            if (!state.timeline.length && !BratComposer.hasVisualClipsNormalized(state.multitrack)) return;
 
             cancelAnimation();
             state.pausedElapsedSec = 0;
@@ -4674,7 +4678,7 @@ async function updateExportEstimate() {
                 getActiveAudioAnalysis()
             );
 
-            if (!parsed.length && !BratComposer.hasVisualClips(state.multitrack)) {
+            if (!parsed.length && !BratComposer.hasVisualClipsNormalized(state.multitrack)) {
                 exportEstimate.textContent = "estimated export time: n/a";
                 return;
             }
@@ -4684,7 +4688,7 @@ async function updateExportEstimate() {
             const fps = Number(exportFpsSelect.value) || 30;
             const includeAudio = shouldIncludeAudioInExport();
             const baseDuration = Math.max(1, parsed.reduce((end, line) => Math.max(end, line.displayEnd), 0) + 0.6);
-            const duration = Math.max(baseDuration, BratTracks.endTime(state.multitrack), includeAudio ? getAudioExportDuration(parsed) : 0);
+            const duration = Math.max(baseDuration, BratTracks.endTimeNormalized(state.multitrack), includeAudio ? getAudioExportDuration(parsed) : 0);
 
             let fast = false;
             try {
@@ -4708,7 +4712,7 @@ async function updateExportEstimate() {
 
         async function exportVideo() {
             if (state.exportInProgress) return;
-            if (window.BratEditor && (lyricsInput.value.trim() || !BratComposer.hasVisualClips(state.multitrack)) && !await window.BratEditor.prepareExport()) return;
+            if (window.BratEditor && (lyricsInput.value.trim() || !BratComposer.hasVisualClipsNormalized(state.multitrack)) && !await window.BratEditor.prepareExport()) return;
 
             const parsed = parseLRC(
                 lyricsInput.value,
@@ -4716,7 +4720,7 @@ async function updateExportEstimate() {
                 getActiveAudioAnalysis()
             );
 
-            if (!lyricsInput.value.trim() && !BratComposer.hasVisualClips(state.multitrack)) {
+            if (!lyricsInput.value.trim() && !BratComposer.hasVisualClipsNormalized(state.multitrack)) {
                 alert("Paste LRC lyrics or add a visual clip first.");
                 return;
             }
@@ -4742,7 +4746,7 @@ async function updateExportEstimate() {
             const dims = getExportDimensions();
             const size = Math.max(dims.width, dims.height);
             const fps = Number(exportFpsSelect.value) || 30;
-            const baseDuration = Math.max(1, getTimelineDuration() + 0.6, BratTracks.endTime(state.multitrack));
+            const baseDuration = Math.max(1, getTimelineDuration() + 0.6, BratTracks.endTimeNormalized(state.multitrack));
             const fullDuration = includeAudio ? Math.max(baseDuration, getAudioExportDuration(parsed)) : baseDuration;
             let exportWindow;
             try {
@@ -4839,7 +4843,7 @@ async function updateExportEstimate() {
         }
 
         async function exportCurrentFramePng() {
-            if (window.BratEditor && (lyricsInput.value.trim() || !BratComposer.hasVisualClips(state.multitrack)) && !await window.BratEditor.prepareExport(false)) return;
+            if (window.BratEditor && (lyricsInput.value.trim() || !BratComposer.hasVisualClipsNormalized(state.multitrack)) && !await window.BratEditor.prepareExport(false)) return;
             const dims = getExportDimensions();
             const frameCanvas = document.createElement("canvas");
             frameCanvas.width = dims.width;
@@ -4992,7 +4996,7 @@ async function updateExportEstimate() {
         });
 
         playPauseBtn.addEventListener("click", () => {
-            if (!state.timeline.length && !BratComposer.hasVisualClips(state.multitrack)) return;
+            if (!state.timeline.length && !BratComposer.hasVisualClipsNormalized(state.multitrack)) return;
 
             if (state.isPlaying) {
                 stopPlayback(true);
@@ -6391,7 +6395,7 @@ async function updateExportEstimate() {
     }
 
     function ensureTimeline() {
-        if (state.timeline.length || BratComposer.hasVisualClips(state.multitrack)) return true;
+        if (state.timeline.length || BratComposer.hasVisualClipsNormalized(state.multitrack)) return true;
         if (!lyricsInput?.value.trim()) return false;
         rebuildTimelineFromCurrentInputs();
         return state.timeline.length > 0;
