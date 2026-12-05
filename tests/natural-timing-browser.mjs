@@ -231,6 +231,26 @@ try {
         }
         return hashes;
     }));
+    await test('palette prefix offsets are stable across frames and invalidated by edits', () => evaluate(() => {
+        auditSetLyrics('[00:00.00]one two\\n[00:03.00]three four\\n[00:06.00]five six', 'word');
+        state.style.lyricsMode = 'brat';
+        state.animationMode = 'word';
+        state.style.colorSwap = { enabled: true, unit: 'word', interval: 1 };
+        const before = getPaletteStepIndex(3.5, getVisibleTextAt(3.5));
+        const firstCache = palettePrefixCache.get(state.timeline);
+        auditAssert(firstCache && firstCache.word && firstCache.word.length === state.timeline.length + 1,
+            'missing prefix-sum cache');
+        auditAssert(before === 2, 'wrong word prefix before edit: ' + before);
+        const repeat = getPaletteStepIndex(3.5, getVisibleTextAt(3.5));
+        auditAssert(repeat === before && firstCache === palettePrefixCache.get(state.timeline),
+            'static palette counts were rebuilt');
+        lyricsInput.value = '[00:00.00]one two three\\n[00:03.00]four five\\n[00:06.00]six';
+        rebuildTimelineFromCurrentInputs();
+        const after = getPaletteStepIndex(3.5, getVisibleTextAt(3.5));
+        auditAssert(after === 3, 'palette count remained stale after lyric edit: ' + after);
+        state.style.colorSwap.enabled = false;
+        return { before, after };
+    }));
     await test('palette is held during pauses and explicit blank rows', () => evaluate(() => {
         const result = {};
         for (const unit of ['line', 'word', 'letter']) {

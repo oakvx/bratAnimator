@@ -934,6 +934,28 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             return BratTiming.graphemes(text).filter(item => /\S/u.test(item.char)).length;
         }
 
+        // Per-lyric prefix sums: switching palette by word/letter no longer
+        // re-tokenizes all preceding lines on every playback frame.
+        const palettePrefixCache = new WeakMap();
+        function paletteOffset(timeline, unit, index) {
+            let item = palettePrefixCache.get(timeline);
+            const source = lyricsInput.value;
+            if (!item || item.source !== source) {
+                item = { source, word: null, letter: null };
+                palettePrefixCache.set(timeline, item);
+            }
+            if (!item[unit]) {
+                const offsets = [0];
+                for (const line of timeline) {
+                    const count = unit === "word" ? countWords(line?.text) : countVisibleLetters(line?.text);
+                    offsets.push(offsets[offsets.length - 1] + Math.max(1, count));
+                }
+                item[unit] = offsets;
+            }
+            const last = item[unit].length - 1;
+            return item[unit][Math.min(index, last)] + Math.max(0, index - last);
+        }
+
         function getPaletteStepIndex(timeSec, visible = null) {
             const swap = state.style.colorSwap || {};
             let unit = swap.unit || "line";
@@ -948,23 +970,20 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             if (state.style.lyricsMode === "kinetic") return 0;
             if (unit === "line") return lineIndex;
 
-            let previousUnits = 0;
-            for (let index = 0; index < lineIndex; index += 1) {
-                previousUnits += unit === "word"
-                    ? Math.max(1, countWords(state.timeline[index]?.text))
-                    : Math.max(1, countVisibleLetters(state.timeline[index]?.text));
-            }
+            const previousUnits = paletteOffset(state.timeline, unit, lineIndex);
 
             if (unit === "letter") {
                 const line = state.timeline[lineIndex];
-                const revealed = line?.chars.filter(char => timeSec >= char.timestamp).length || 0;
+                let revealed = 0;
+                for (const char of line?.chars || []) if (timeSec >= char.timestamp) revealed += 1;
                 return previousUnits + Math.max(0, revealed - 1);
             }
 
             const line = state.timeline[lineIndex];
-            const words = getTimedWordTokens(line, lineIndex, timeSec).filter(token => !token.isSpace);
+            const words = getTimedWordTokens(line, lineIndex, timeSec);
             let currentWordIndex = 0;
             for (const token of words) {
+                if (token.isSpace) continue;
                 if (timeSec >= token.start) currentWordIndex = token.wordIndex;
                 else break;
             }
@@ -974,10 +993,13 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         function getFrameTheme(timeSec, visible = null) {
             const base = getThemeColors();
             const swap = state.style.colorSwap || {};
-            const stepIndex = getPaletteStepIndex(timeSec, visible);
-            const swapped = state.style.lyricsMode !== "kinetic" && (BratCore.shouldSwapPalette
+            // The common case is a static palette. Avoid scanning the lyric
+            // timeline and tokenizing previous lines when color swap is off.
+            const canSwap = swap.enabled === true && state.style.lyricsMode !== "kinetic";
+            const stepIndex = canSwap ? getPaletteStepIndex(timeSec, visible) : 0;
+            const swapped = canSwap && (BratCore.shouldSwapPalette
                 ? BratCore.shouldSwapPalette(swap, stepIndex)
-                : Boolean(swap.enabled && Math.floor(stepIndex / Math.max(1, swap.interval || 1)) % 2 === 1));
+                : Math.floor(stepIndex / Math.max(1, swap.interval || 1)) % 2 === 1);
             return {
                 ...base,
                 stage: swapped ? base.text : base.stage,
