@@ -232,7 +232,7 @@ try {
         return hashes;
     }));
     await test('palette prefix offsets are stable across frames and invalidated by edits', () => evaluate(() => {
-        auditSetLyrics('[00:00.00]one two\\n[00:03.00]three four\\n[00:06.00]five six', 'word');
+        auditSetLyrics('[00:00.00]one two\n[00:03.00]three four\n[00:06.00]five six', 'word');
         state.style.lyricsMode = 'brat';
         state.animationMode = 'word';
         state.style.colorSwap = { enabled: true, unit: 'word', interval: 1 };
@@ -244,7 +244,7 @@ try {
         const repeat = getPaletteStepIndex(3.5, getVisibleTextAt(3.5));
         auditAssert(repeat === before && firstCache === palettePrefixCache.get(state.timeline),
             'static palette counts were rebuilt');
-        lyricsInput.value = '[00:00.00]one two three\\n[00:03.00]four five\\n[00:06.00]six';
+        lyricsInput.value = '[00:00.00]one two three\n[00:03.00]four five\n[00:06.00]six';
         rebuildTimelineFromCurrentInputs();
         const after = getPaletteStepIndex(3.5, getVisibleTextAt(3.5));
         const editedCache = palettePrefixCache.get(state.timeline);
