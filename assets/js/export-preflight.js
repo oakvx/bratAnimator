@@ -55,6 +55,10 @@
         } else {
             checks.push({ status: "ok", text: "Standard resolution and frame-rate settings." });
         }
+        const deviceMemoryGB = Number(settings.deviceMemoryGB);
+        if (Number.isFinite(deviceMemoryGB) && deviceMemoryGB > 0 && deviceMemoryGB <= 4 && Number.isFinite(size) && size >= 1080) {
+            checks.push({ status: "warning", text: "Low-memory device detected. For more reliable export, try 720p or shorter clips and close other tabs." });
+        }
         const errors = checks.filter(check => check.status === "error").length;
         const warnings = checks.filter(check => check.status === "warning").length;
         return Object.freeze({ state: errors ? "blocked" : warnings ? "warning" : "ready", errors, warnings, count, checks });
@@ -80,7 +84,8 @@
                 audioSelected: Boolean($("includeAudioInExportCheckbox")?.checked),
                 audioLoaded: Boolean($("includeAudioInExportCheckbox") && !$("includeAudioInExportCheckbox").disabled),
                 size: $("exportSizeSelect")?.value || "1080",
-                fps: $("exportFpsSelect")?.value || "30"
+                fps: $("exportFpsSelect")?.value || "30",
+                deviceMemoryGB: win.navigator?.deviceMemory
             };
         }
 

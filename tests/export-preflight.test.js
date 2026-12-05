@@ -84,3 +84,12 @@ test("parser failure stays safe and there are no network or project writes", () 
     const source = fs.readFileSync(path.join(__dirname, "../assets/js/export-preflight.js"), "utf8");
     assert.doesNotMatch(source, /\bfetch\s*\(|XMLHttpRequest|indexedDB|localStorage|\.saveProject\s*\(/);
 });
+
+test("low-memory devices get an actionable warning without blocking export", () => {
+    const constrained = assess({ ...base, deviceMemoryGB: 2, size: 1080 }, parse);
+    assert.equal(constrained.state, "warning");
+    assert.equal(constrained.errors, 0);
+    assert.ok(constrained.checks.some(check => check.text.includes("Low-memory")));
+    const normal = assess({ ...base, deviceMemoryGB: 8, size: 1080 }, parse);
+    assert.equal(normal.warnings, 0);
+});

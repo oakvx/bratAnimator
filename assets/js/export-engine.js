@@ -80,6 +80,13 @@
     async function mixOffline({ plan, audioClips, environment = scope, sampleRate = 48000 }) {
         const frames = Math.ceil(plan.duration * sampleRate);
         if (frames > sampleRate * 60 * 60) throw new RangeError("Offline audio export is limited to 60 minutes.");
+        // WebAudio allocates a stereo Float32 PCM buffer up front. Avoid an
+        // expensive allocation that will crash constrained devices; exportTimeline
+        // will fall back to MediaRecorder when that capability is available.
+        const pcmBytes = frames * 2 * Float32Array.BYTES_PER_ELEMENT;
+        if (pcmBytes > 512 * 1024 * 1024) {
+            throw new RangeError("Offline audio requires over 512 MiB of raw PCM memory; use real-time recording.");
+        }
         const context = new environment.OfflineAudioContext(2, Math.max(1, frames), sampleRate);
         scheduleAudio(context, context.destination, audioClips, plan);
         return context.startRendering();

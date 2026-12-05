@@ -127,3 +127,12 @@ test("MediaRecorder MIME selection respects audio tracks", () => {
     assert.equal(Engine.chooseMime(environment, true), "video/webm;codecs=vp8,opus");
     assert.equal(Engine.chooseMime(environment, false), "");
 });
+
+test("offline PCM memory guard prevents unsafe large audio allocation", async () => {
+    const engine = require("../assets/js/export-engine.js");
+    const environment = { OfflineAudioContext: class { constructor() { throw new Error("should not allocate"); } } };
+    await assert.rejects(
+        engine.mixOffline({ plan: { duration: 3600 }, audioClips: [], environment }),
+        /512 MiB/
+    );
+});
