@@ -267,3 +267,10 @@ test("autosave writes and discards the temporary slot without affecting the curr
     assert.equal(await store.getProject("guest", "temporary"), null);
     assert.equal((await store.getActive("guest")).payload.lyrics, "keep me");
 });
+
+test("project size limit counts encoded UTF-8 bytes, not UTF-16 characters", () => {
+    const unicode = { lyrics: "漢".repeat(2 * 1024 * 1024) };
+    assert.ok(JSON.stringify(unicode).length < 5 * 1024 * 1024);
+    assert.throws(() => Workspace.copyPayload(unicode), { code: "PROJECT_TOO_LARGE" });
+    assert.equal(Workspace.copyPayload({ lyrics: "漢".repeat(100) }).lyrics.length, 100);
+});

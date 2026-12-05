@@ -39,7 +39,13 @@
         try { serialized = JSON.stringify(payload); }
         catch (_) { throw errorWithCode("Project contains data that cannot be saved.", "INVALID_PROJECT"); }
         if (!serialized) throw errorWithCode("Project data is empty.", "INVALID_PROJECT");
+        // JSON string.length counts UTF-16 code units, not bytes. Multi-byte
+        // lyrics/metadata must obey the same 5 MiB limit as ASCII projects.
         if (serialized.length > MAX_PROJECT_BYTES) throw errorWithCode("Project JSON exceeds the 5 MiB local safety limit.", "PROJECT_TOO_LARGE");
+        const byteLength = typeof TextEncoder === "function"
+            ? new TextEncoder().encode(serialized).byteLength
+            : new Blob([serialized]).size;
+        if (byteLength > MAX_PROJECT_BYTES) throw errorWithCode("Project JSON exceeds the 5 MiB local safety limit.", "PROJECT_TOO_LARGE");
         return JSON.parse(serialized);
     }
 
