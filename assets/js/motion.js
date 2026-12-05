@@ -70,7 +70,7 @@
                 text: match[0],
                 startChar,
                 endChar: startChar + codepoints(match[0]).length - 1,
-                x: -row.width / 2 + measure(ctx, prefix, spacing, nativeSpacing),
+                x: -row.width / 2 + measure(ctx, prefix, spacing, nativeSpacing) + (prefix ? spacing : 0),
                 width: measure(ctx, match[0], spacing, nativeSpacing)
             };
         });
@@ -97,7 +97,21 @@
     // The caller supplies the cached layout and applies the row transform.
     // Positions are relative to the center of the original, fully measured row.
     function drawVisibleWords(ctx, row, source, visible) {
-        for (const word of getRevealedWords(row, source, visible)) ctx.fillText(word.text, word.x, 0);
+        for (const word of getRevealedWords(row, source, visible)) {
+            if (!row.manualLetterSpacing) {
+                ctx.fillText(word.text, word.x, 0);
+                continue;
+            }
+            // Older Canvas implementations lack ctx.letterSpacing. Advance
+            // complete grapheme clusters, not UTF-16 units or split emoji.
+            const records = graphemeRecords(word.text);
+            let prefix = "";
+            for (let index = 0; index < records.length; index += 1) {
+                ctx.fillText(records[index].text,
+                    word.x + ctx.measureText(prefix).width + index * row.manualLetterSpacing, 0);
+                prefix += records[index].text;
+            }
+        }
     }
 
     // All indices are inclusive Unicode code-point indices, matching BratTiming's reveal indices.
@@ -125,9 +139,15 @@
                 end += 1;
             }
             let next = end;
-            if (end < records.length && !/[\r\n]/.test(records[end].text) && lastBreak >= start) {
-                end = lastBreak;
-                next = lastBreak + 1;
+            if (end < records.length && !/[\r\n]/.test(records[end].text)) {
+                if (lastBreak >= start) {
+                    end = lastBreak;
+                    next = lastBreak + 1;
+                } else {
+                    // Preserve oversized words; font fitting will shrink them.
+                    while (end < records.length && !/\s/u.test(records[end].text)) end += 1;
+                    next = end;
+                }
             }
             while (end > start && /\s/.test(records[end - 1].text)) end -= 1;
             // At least one grapheme is consumed, including oversized words and emoji sequences.
@@ -250,6 +270,7 @@
                 return {
                     ...row, x: centerX, y,
                     words: measureWordSlots(ctx, row, fitted.effectiveSpacing, nativeSpacing),
+                    manualLetterSpacing: nativeSpacing ? 0 : fitted.effectiveSpacing,
                     maxBounds: { x: centerX - row.maxWidth / 2, y: y - row.maxHeight / 2, width: row.maxWidth, height: row.maxHeight }
                 };
             });

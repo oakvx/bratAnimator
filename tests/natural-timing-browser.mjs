@@ -154,6 +154,16 @@ try {
         state.style.entrance = { mode: 'none' };
         return results;
     }));
+    await test('overlapping lyrics prefer the more recent active phrase', () => evaluate(() => {
+        auditSetLyrics('[00:00.00] old voice\\n[00:02.00] new voice\\n[00:10.00] later', 'line');
+        const old = state.timeline[0], newer = state.timeline[1];
+        old.displayEnd = 5;
+        newer.displayEnd = 5;
+        const chosen = getVisibleTextAt(3);
+        auditAssert(chosen.line === newer && chosen.text === 'new voice',
+            JSON.stringify({ chosen: chosen.text, old: old.text, newer: newer.text }));
+        return { chosen: chosen.text, at: 3 };
+    }));
     await test('short phrase leaves a stable pause and next onset intact', () => evaluate(() => {
         auditSetLyrics('[00:00.00] Ciao\n[00:10.00] Torno');
         const line = state.timeline[0];

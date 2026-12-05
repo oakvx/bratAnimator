@@ -914,7 +914,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
 
         function getVisibleTextAt(timeSec) {
             if (!state.timeline.length) return { text: "brat", active: false, alpha: 1, progress: 0 };
-            const line = state.timeline.find(item => timeSec >= item.displayStart && timeSec < item.displayEnd);
+            // Match Kinetic Collage: newer overlapping lyrics win.
+            const line = state.timeline.findLast(item => timeSec >= item.displayStart && timeSec < item.displayEnd);
             if (!line) return { text: "", active: false, alpha: 1, progress: 0 };
             const vocalEnd = line.vocalEnd ?? line.displayEnd;
             const lineProgress = clamp((timeSec - line.displayStart) / Math.max(0.001, vocalEnd - line.displayStart), 0, 1);

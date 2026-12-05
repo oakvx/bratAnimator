@@ -270,3 +270,36 @@ test("word slots stay stable across wrapping, partial syllables and unicode", ()
     motion.drawVisibleWords(ctx, row, text, "ciao 👩🏽‍🚀 mon-");
     assert.ok(written.some(item => item.value === "mon-"));
 });
+
+test("long lyric words remain intact when text wraps", () => {
+    const ctx = context(true), word = "meravigliosamenteimpossibile";
+    for (const [width, height] of [[100, 120], [150, 260], [350, 240]]) {
+        const layout = motion.createLayout(ctx, "ciao " + word + " mondo", width, height);
+        assert.deepEqual(layout.rows.flatMap(row => row.words.map(w => w.text)), ["ciao", word, "mondo"]);
+        withinSafeArea(layout, width, height);
+    }
+});
+
+test("non-native letter spacing renders real glyph spacing", () => {
+    const ctx = context(false);
+    const source = "HELLO WORLD";
+    const layout = motion.createLayout(ctx, source, 500, 300, { letterSpacing: 7 });
+    assert.ok(layout.rows.every(row => row.manualLetterSpacing > 0));
+    const drawn = [];
+    ctx.fillText = (glyph, x, y) => drawn.push({ glyph, x, y });
+    layout.rows.forEach(row => motion.drawVisibleWords(ctx, row, source, source));
+    assert.deepEqual(drawn.map(item => item.glyph).join(""), "HELLOWORLD");
+    assert.ok(drawn[1].x > drawn[0].x);
+    assert.ok(drawn.at(-1).x > drawn[0].x);
+    const native = motion.createLayout(context(true), source, 500, 300, { letterSpacing: 7 });
+    assert.ok(native.rows.every(row => row.manualLetterSpacing === 0));
+});
+
+test("word slots reserve spacing following the separating spaces", () => {
+    const ctx = context(false);
+    const layout = motion.createLayout(ctx, "A B", 500, 300, { letterSpacing: 10 });
+    const row = layout.rows[0];
+    ctx.font = `400 ${layout.fontSize}px ${layout.fontFamily}`;
+    const prefix = ctx.measureText("A ").width + 2 * row.manualLetterSpacing;
+    assert.ok(Math.abs(row.words[1].x - (-row.width / 2 + prefix)) < 0.001);
+});
