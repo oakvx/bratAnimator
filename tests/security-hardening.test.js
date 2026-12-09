@@ -4,6 +4,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const video = require("../assets/js/video-security.js");
+const workerSource = fs.readFileSync(path.join(__dirname, "../sw.js"), "utf8");
+const cacheName = /const CACHE_NAME = "([^"]+)";/.exec(workerSource)?.[1];
+assert.match(cacheName || "", /^brat-animator-/);
 
 test("untrusted video identifiers never become HTML attributes", () => {
     assert.equal(video.id("dQw4w9WgXcQ"), "dQw4w9WgXcQ");
@@ -39,15 +42,15 @@ test("service-worker activation deletes only brat-animator caches", async () => 
             location: { origin: "https://oakvx.github.io" }
         },
         caches: {
-            keys: async () => ["brat-animator-v31-old", "brat-animator-v37-graph-performance", "another-site-v1", "oakvx-portfolio-v2"],
+            keys: async () => ["brat-animator-test-obsolete", cacheName, "another-site-v1", "oakvx-portfolio-v2"],
             delete: async key => { deleted.push(key); return true; }
         }
     };
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../sw.js"), "utf8"), scope);
+    vm.runInNewContext(workerSource, scope);
     let operation;
     listeners.get("activate")({ waitUntil(task) { operation = task; } });
     await operation;
-    assert.deepEqual(deleted, ["brat-animator-v31-old"]);
+    assert.deepEqual(deleted, ["brat-animator-test-obsolete"]);
 });
 
 test("Invidious fallback skips failed instances and rejects insecure hosts", async () => {
@@ -101,7 +104,7 @@ test("service-worker reads only its own cache, not a different app cache", async
         },
         fetch() { throw new Error("Should serve current cache"); }
     };
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../sw.js"), "utf8"), scope);
+    vm.runInNewContext(workerSource, scope);
     let response;
     const event = {
         request: { url: "https://oakvx.github.io/bratAnimator/assets/js/app.js", method: "GET", mode: "cors" },
@@ -110,5 +113,5 @@ test("service-worker reads only its own cache, not a different app cache", async
     };
     listeners.get("fetch")(event);
     assert.deepEqual(await response, currentResponse);
-    assert.deepEqual(touched, ["brat-animator-v37-graph-performance"]);
+    assert.deepEqual(touched, [cacheName]);
 });
