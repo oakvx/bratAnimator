@@ -11,7 +11,24 @@
     const Plan = scope.BratExportPlan || (typeof require === "function" ? require("./export-plan.js") : null);
     const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
     const aborted = signal => { if (signal?.aborted) throw new DOMException("Export cancelled", "AbortError"); };
-    const hasAudio = clips => clips.some(clip => clip && clip.buffer && !clip.muted && clip.volume !== 0);
+    const hasAudio = (clips = []) => clips.some(clip => clip && clip.buffer && !clip.muted && clip.volume !== 0);
+
+    // Keep the encoder pipeline fed without forcing a full codec flush every
+    // few frames. Bound waiting so a stalled codec cannot hang export forever.
+    async function waitForCapacity(encoder, limit, signal, getFailure) {
+        const deadline = Date.now() + 15000;
+        while (encoder.encodeQueueSize > limit) {
+            aborted(signal);
+            const failure = getFailure();
+            if (failure) throw failure;
+            if (encoder.state === "closed") throw new Error("Encoder closed while draining its queue.");
+            if (Date.now() >= deadline) throw new Error("Encoder queue stalled.");
+            await wait(4);
+        }
+        aborted(signal);
+        const failure = getFailure();
+        if (failure) throw failure;
+    }
 
     async function probe({ plan, audioClips = [], loadMuxer, environment = scope }) {
         const audio = hasAudio(audioClips);
@@ -131,16 +148,17 @@
                     numberOfChannels: 2, timestamp: Math.round(offset / audioBuffer.sampleRate * 1_000_000), data: pcm
                 });
                 try { encoder.encode(frame); } finally { frame.close(); }
-                if (encoder.encodeQueueSize > 16) await encoder.flush();
+                if (encoder.encodeQueueSize > 16) await waitForCapacity(encoder, 16, signal, () => failure);
             }
             await encoder.flush();
+            aborted(signal);
             if (failure) throw failure;
         } finally {
             if (encoder.state !== "closed") encoder.close();
         }
     }
 
-    async function renderFast({ plan, canvas, context, renderFrame, prepareFrame, audioClips,
+    async function renderFast({ plan, canvas, context, renderFrame, prepareFrame, audioClips = [],
         loadMuxer, onProgress = () => {}, signal, environment = scope, videoEncoderConfig = null }) {
         const { Muxer, ArrayBufferTarget } = await loadMuxer();
         const withAudio = hasAudio(audioClips);
@@ -151,39 +169,55 @@
         };
         if (withAudio) muxerOptions.audio = { codec: "aac", sampleRate: 48000, numberOfChannels: 2 };
         const muxer = new Muxer(muxerOptions);
-        if (withAudio) {
-            aborted(signal);
-            onProgress({ mode: "fast", stage: "mixing-audio", percent: 0 });
-            const mixed = await mixOffline({ plan, audioClips, environment });
-            await encodeAudio(muxer, mixed, environment, signal);
-            onProgress({ mode: "fast", stage: "encoding-video", percent: 0 });
-        }
         let failure = null;
-        const encoder = new environment.VideoEncoder({
+        const createEncoder = () => new environment.VideoEncoder({
             output(chunk, metadata) { try { muxer.addVideoChunk(chunk, metadata); } catch (error) { failure = error; } },
             error(error) { failure = error; }
         });
+        aborted(signal);
+        let encoder = createEncoder();
         try {
-            encoder.configure(videoEncoderConfig || videoConfig(plan));
+            try {
+                encoder.configure(videoEncoderConfig || videoConfig(plan));
+            } catch (error) {
+                if (videoEncoderConfig?.hardwareAcceleration !== "prefer-hardware") throw error;
+                // The probe is advisory: allocation may still fail at configure().
+                // Retry the default codec path before mixing audio or drawing frames.
+                if (encoder.state !== "closed") encoder.close();
+                failure = null;
+                encoder = createEncoder();
+                encoder.configure(videoConfig(plan));
+            }
+            if (withAudio) {
+                aborted(signal);
+                onProgress({ mode: "fast", stage: "mixing-audio", percent: 0 });
+                const mixed = await mixOffline({ plan, audioClips, environment });
+                aborted(signal);
+                await encodeAudio(muxer, mixed, environment, signal);
+                onProgress({ mode: "fast", stage: "encoding-video", percent: 0 });
+            }
             for (let index = 0; index < plan.totalFrames; index++) {
                 aborted(signal);
                 if (failure) throw failure;
                 const frameInfo = Plan.frameAt(plan, index);
                 await prepareFrame?.(frameInfo.sourceTime);
+                aborted(signal);
                 await renderFrame(context, canvas.width, canvas.height, frameInfo.sourceTime);
+                aborted(signal);
                 const frame = new environment.VideoFrame(canvas, {
                     timestamp: frameInfo.timestamp, duration: frameInfo.duration
                 });
                 try {
                     encoder.encode(frame, { keyFrame: index === 0 || index % Math.max(plan.fps * 2, 1) === 0 });
                 } finally { frame.close(); }
-                if (encoder.encodeQueueSize > 12) await encoder.flush();
+                if (encoder.encodeQueueSize > 12) await waitForCapacity(encoder, 12, signal, () => failure);
                 if (index % Math.max(1, Math.floor(plan.fps / 2)) === 0 || index === plan.totalFrames - 1) {
                     onProgress({ mode: "fast", stage: "encoding-video", percent: (index + 1) / plan.totalFrames * 100 });
                     await wait(0);
                 }
             }
             await encoder.flush();
+            aborted(signal);
             if (failure) throw failure;
         } finally {
             if (encoder.state !== "closed") encoder.close();
@@ -200,7 +234,7 @@
         return types.find(type => environment.MediaRecorder.isTypeSupported(type)) || "";
     }
 
-    async function renderRealtime({ plan, canvas, context, renderFrame, prepareFrame, audioClips,
+    async function renderRealtime({ plan, canvas, context, renderFrame, prepareFrame, audioClips = [],
         onProgress = () => {}, signal, environment = scope }) {
         if (typeof environment.MediaRecorder !== "function" || typeof canvas.captureStream !== "function") {
             throw new Error("MediaRecorder fallback is unavailable in this browser.");
@@ -241,7 +275,7 @@
                 sources = [{ destination }];
             }
             const mimeType = chooseMime(environment, withAudio);
-            const options = { videoBitsPerSecond: 8_000_000 };
+            const options = { videoBitsPerSecond: plan.bitrate };
             if (mimeType) options.mimeType = mimeType;
             if (withAudio) options.audioBitsPerSecond = 192_000;
             try { recorder = new environment.MediaRecorder(stream, options); }

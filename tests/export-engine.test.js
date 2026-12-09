@@ -164,3 +164,70 @@ test("export prefers supported GPU encoding but falls back to standard H264 conf
     assert.equal(software.fast, true);
     assert.equal(software.videoConfig.hardwareAcceleration, undefined);
 });
+
+
+test("fast export retries default configuration and applies backpressure without intermediate flushes", async () => {
+    const plan = Plan.create({ width: 720, height: 720, fps: 30, start: 0, end: 1 });
+    const configs = [];
+    let flushes = 0, encoded = 0, drawn = 0, maxQueue = 0, closed = 0;
+    class VideoEncoder {
+        state = "unconfigured";
+        encodeQueueSize = 0;
+        static async isConfigSupported() { return { supported: true }; }
+        configure(config) {
+            configs.push(config);
+            if (config.hardwareAcceleration) throw new Error("GPU unavailable at allocation");
+            this.state = "configured";
+        }
+        encode() {
+            encoded++;
+            this.encodeQueueSize++;
+            maxQueue = Math.max(maxQueue, this.encodeQueueSize);
+            setTimeout(() => { this.encodeQueueSize--; }, 1);
+        }
+        async flush() {
+            flushes++;
+            while (this.encodeQueueSize) await new Promise(resolve => setTimeout(resolve, 1));
+        }
+        close() { this.state = "closed"; closed++; }
+    }
+    const result = await Engine.exportTimeline({
+        plan, canvas: { width: plan.width, height: plan.height }, context: {},
+        renderFrame() { drawn++; },
+        environment: { VideoEncoder, VideoFrame: class { close() {} } },
+        loadMuxer: async () => ({
+            Muxer: class { finalize() {} },
+            ArrayBufferTarget: class { buffer = new ArrayBuffer(1); }
+        })
+    });
+    assert.equal(result.mode, "fast");
+    assert.equal(configs.length, 2);
+    assert.equal(configs[0].hardwareAcceleration, "prefer-hardware");
+    assert.equal(configs[1].hardwareAcceleration, undefined);
+    assert.equal(drawn, plan.totalFrames);
+    assert.equal(encoded, plan.totalFrames);
+    assert.ok(maxQueue <= 13);
+    assert.equal(flushes, 1);
+    assert.equal(closed, 2);
+});
+
+test("cancelled frame preparation cannot submit another video frame", async () => {
+    const plan = Plan.create({ width: 720, height: 720, fps: 30, start: 0, end: 1 });
+    const controller = new AbortController();
+    let closed = false;
+    class VideoEncoder {
+        state = "configured";
+        configure() {}
+        encode() { assert.fail("cancelled frame must not be encoded"); }
+        close() { closed = true; this.state = "closed"; }
+    }
+    await assert.rejects(Engine.renderFast({
+        plan, canvas: { width: plan.width, height: plan.height }, context: {},
+        prepareFrame() { controller.abort(); },
+        renderFrame() { assert.fail("cancelled frame must not be drawn"); },
+        signal: controller.signal,
+        environment: { VideoEncoder, VideoFrame: class {} },
+        loadMuxer: async () => ({ Muxer: class {}, ArrayBufferTarget: class {} })
+    }), { name: "AbortError" });
+    assert.equal(closed, true);
+});
