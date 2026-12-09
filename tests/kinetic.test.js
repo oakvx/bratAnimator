@@ -231,3 +231,29 @@ test("trusted stanza words are read once and geometry is invalidated on font loa
     assert.ok(measures > firstMeasures);
     assert.equal(reads, firstReads);
 });
+
+
+test("trusted frame identity changes only at visible word and stanza boundaries", () => {
+    const source = [
+        { ...line("first second", 0, 2, 0), stanzaIndex: 0 },
+        { ...line("new verse", 3, 5, 1), stanzaIndex: 1 }
+    ];
+    const key = time => kinetic.timelineFrameKeyTrusted(source, time);
+    assert.equal(key(-1), "blank");
+    assert.equal(key(0), key(0.99));
+    assert.notEqual(key(0.99), key(1));
+    assert.equal(key(1), key(1.99));
+    assert.equal(key(2), "blank");
+    assert.notEqual(key(3), key(0));
+    assert.notEqual(key(4), key(3));
+    assert.equal(key(5), "blank");
+    const ctx = canvasContext();
+    const seen = new Map();
+    for (let i = 0; i < 180; i++) {
+        const t = i / 30;
+        const k = key(t);
+        const frame = kinetic.buildTimelineFrameTrusted(ctx, source, t, 710, 400, style);
+        if (seen.has(k)) assert.deepEqual(frame.groups, seen.get(k));
+        else seen.set(k, frame.groups);
+    }
+});

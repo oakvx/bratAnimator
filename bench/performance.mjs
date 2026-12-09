@@ -83,3 +83,9 @@ for (const [label, build] of [["Kinetic public", Kinetic.buildTimelineFrame],
     });
 }
 console.log("These are pure-JavaScript traversal measurements, NOT video export speed or screen FPS.");
+
+const frameKeys = Array.from({ length: ROUNDS }, (_, frame) =>
+    Kinetic.timelineFrameKeyTrusted(kineticTimeline, (frame % 3600) / 30));
+const redraws = frameKeys.filter((key, index) => index === 0 || key !== frameKeys[index - 1]).length;
+console.log("Static kinetic sample: " + redraws + " redraws / " + ROUNDS +
+    " frames; " + (ROUNDS - redraws) + " eligible for pixel reuse (not a wall-clock speedup).");

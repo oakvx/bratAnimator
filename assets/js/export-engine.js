@@ -159,7 +159,8 @@
     }
 
     async function renderFast({ plan, canvas, context, renderFrame, prepareFrame, audioClips = [],
-        loadMuxer, onProgress = () => {}, signal, environment = scope, videoEncoderConfig = null }) {
+        loadMuxer, onProgress = () => {}, signal, environment = scope, videoEncoderConfig = null,
+        getFrameKey = null }) {
         const { Muxer, ArrayBufferTarget } = await loadMuxer();
         const withAudio = hasAudio(audioClips);
         const target = new ArrayBufferTarget();
@@ -176,6 +177,7 @@
         });
         aborted(signal);
         let encoder = createEncoder();
+        let renderedFrames = 0;
         try {
             try {
                 encoder.configure(videoEncoderConfig || videoConfig(plan));
@@ -196,13 +198,22 @@
                 await encodeAudio(muxer, mixed, environment, signal);
                 onProgress({ mode: "fast", stage: "encoding-video", percent: 0 });
             }
+            let previousKey = null;
             for (let index = 0; index < plan.totalFrames; index++) {
                 aborted(signal);
                 if (failure) throw failure;
                 const frameInfo = Plan.frameAt(plan, index);
                 await prepareFrame?.(frameInfo.sourceTime);
                 aborted(signal);
-                await renderFrame(context, canvas.width, canvas.height, frameInfo.sourceTime);
+                // The caller may certify identical pixels for adjacent frames.
+                // Always encode a fresh timestamp; reuse only the canvas pixels.
+                // Null/undefined opt out, including the first dynamic frame.
+                const key = getFrameKey?.(frameInfo.sourceTime);
+                if (key == null || key !== previousKey) {
+                    await renderFrame(context, canvas.width, canvas.height, frameInfo.sourceTime);
+                    renderedFrames++;
+                }
+                previousKey = key ?? null;
                 aborted(signal);
                 const frame = new environment.VideoFrame(canvas, {
                     timestamp: frameInfo.timestamp, duration: frameInfo.duration
@@ -223,7 +234,8 @@
             if (encoder.state !== "closed") encoder.close();
         }
         muxer.finalize();
-        return { blob: new Blob([target.buffer], { type: "video/mp4" }), extension: "mp4", mode: "fast" };
+        return { blob: new Blob([target.buffer], { type: "video/mp4" }), extension: "mp4", mode: "fast",
+            renderedFrames, reusedFrames: plan.totalFrames - renderedFrames };
     }
 
     function chooseMime(environment, withAudio) {

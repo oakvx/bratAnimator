@@ -1985,7 +1985,9 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             bratLayoutCache.set(key, layout);
             return layout;
         }
+        let exportFontRevision = 0;
         document.fonts?.addEventListener?.("loadingdone", () => {
+            exportFontRevision++;
             bratLayoutCache.clear();
             BratKinetic?.clearGeometryCache();
         });
@@ -4824,6 +4826,8 @@ async function updateExportEstimate() {
                 if (mix.warnings.length) updateTrackAudioStatus(mix.warnings.join(" "), true);
                 let warning = "";
                 let preparedVisual = null;
+                let keyTimeline = null;
+                let timelineRevision = 0;
                 const output = await BratExportEngine.exportTimeline({
                     plan, canvas: exportCanvas, context: exportCtx, audioClips,
                     loadMuxer: loadMp4MuxerModule,
@@ -4831,6 +4835,23 @@ async function updateExportEstimate() {
                         const graph = state.multitrack;
                         const frame = await prepareComposerFrame(time);
                         preparedVisual = { graph, time, frame };
+                    },
+                    getFrameKey: time => {
+                        // Conservative opt-in: no media, overlays, moving styles
+                        // or unresolved fonts. Never reuse pixels for other modes.
+                        if (state.style.lyricsMode !== "kinetic" || !state.timeline.length ||
+                            !BratKinetic?.timelineFrameKeyTrusted ||
+                            state.backgroundElement || (state.background.kind && state.background.kind !== "none") ||
+                            BratComposer.hasVisualClipsNormalized(state.multitrack) ||
+                            (document.fonts && document.fonts.status !== "loaded")) return null;
+                        if (keyTimeline !== state.timeline) {
+                            keyTimeline = state.timeline;
+                            timelineRevision++;
+                        }
+                        return JSON.stringify([timelineRevision, exportFontRevision, state.seed,
+                            BratKinetic.normalize(state.style), state.style.fontFamily,
+                            getThemeColors(), state.style.backgroundFill,
+                            BratKinetic.timelineFrameKeyTrusted(state.timeline, time)]);
                     },
                     renderFrame: (ctx, width, height, time) => {
                         const visualFrame = preparedVisual?.graph === state.multitrack && preparedVisual.time === time

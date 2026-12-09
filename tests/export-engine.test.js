@@ -231,3 +231,40 @@ test("cancelled frame preparation cannot submit another video frame", async () =
     }), { name: "AbortError" });
     assert.equal(closed, true);
 });
+
+
+test("fast export reuses certified canvas pixels without skipping timestamps or keyframes", async () => {
+    const plan = Plan.create({ width: 720, height: 720, fps: 4, start: 0, end: 3 });
+    const canvas = { width: plan.width, height: plan.height, pixels: null };
+    const encoded = [], draws = [];
+    class VideoEncoder {
+        state = "configured";
+        encodeQueueSize = 0;
+        configure() {}
+        encode(frame, options) { encoded.push([frame.timestamp, frame.pixels, options.keyFrame]); }
+        async flush() {}
+        close() { this.state = "closed"; }
+    }
+    class VideoFrame {
+        constructor(canvas, options) { this.pixels = canvas.pixels; this.timestamp = options.timestamp; }
+        close() {}
+    }
+    const keys = ["A", "A", "A", null, null, "A", "A", "B", "B", "B", undefined, "B"];
+    const result = await Engine.renderFast({
+        plan, canvas, context: {},
+        getFrameKey: t => keys[Math.round(t * plan.fps)],
+        renderFrame(ctx, width, height, t) {
+            const index = Math.round(t * plan.fps);
+            draws.push(index);
+            canvas.pixels = keys[index] ?? "dynamic-" + index;
+        },
+        environment: { VideoEncoder, VideoFrame },
+        loadMuxer: async () => ({ Muxer: class { finalize() {} }, ArrayBufferTarget: class { buffer = new ArrayBuffer(1); } })
+    });
+    assert.deepEqual(draws, [0, 3, 4, 5, 7, 10, 11]);
+    assert.equal(result.renderedFrames, 7);
+    assert.equal(result.reusedFrames, 5);
+    assert.deepEqual(encoded, keys.map((key, index) => [
+        Plan.frameAt(plan, index).timestamp, key ?? "dynamic-" + index, index % 8 === 0
+    ]));
+});

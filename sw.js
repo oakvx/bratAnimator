@@ -1,4 +1,4 @@
-const CACHE_NAME = "brat-animator-v39-prepared-rendering";
+const CACHE_NAME = "brat-animator-v40-frame-reuse";
 const APP_ASSETS = [
   "./",
   "./index.html",

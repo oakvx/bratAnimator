@@ -271,13 +271,11 @@
     }
     // Prepare each stanza lazily, once per immutable timeline revision.
     // Keep the original overlap and gap semantics even for unsorted callers.
-    function buildTimelineFrameTrusted(ctx, timeline, time, width, height, style, seed = 1337) {
-        if (!ctx || width <= 0 || height <= 0 || !Array.isArray(timeline))
-            return { groups: [], activeIndex: -1 };
+    function preparedStanza(timeline, time) {
+        if (!Array.isArray(timeline)) return null;
         const activeIndex = timeline.findLastIndex(line =>
             time >= line.displayStart && time < line.displayEnd);
-        if (activeIndex < 0 || !String(timeline[activeIndex].text || "").trim())
-            return { groups: [], activeIndex: -1 };
+        if (activeIndex < 0 || !String(timeline[activeIndex].text || "").trim()) return null;
         let scenes = timelineCache.get(timeline);
         if (!scenes) {
             scenes = new Map();
@@ -294,11 +292,33 @@
             // Match buildFrame's normalization exactly, including missing ends.
             const line = { sourceRowId: "kinetic-stanza:" + id, timedWords: words };
             const normalized = getWords(line);
-            scene = { line, words: normalized,
+            scene = { first, line, words: normalized,
                 wordsKey: JSON.stringify(normalized.map(word => [word.text, word.start, word.end])) };
             for (let i = first; i <= last; i++) scenes.set(i, scene);
         }
+        return scene;
+    }
+
+    function buildTimelineFrameTrusted(ctx, timeline, time, width, height, style, seed = 1337) {
+        const scene = ctx && width > 0 && height > 0 ? preparedStanza(timeline, time) : null;
+        if (!scene) return { groups: [], activeIndex: -1 };
         return renderWords(ctx, scene.line, scene.words, time, width, height, normalize(style), seed, scene.wordsKey);
     }
-    return { buildFrame, buildTimelineFrame, buildTimelineFrameTrusted, clearGeometryCache, getWords, normalize, rowCounts };
+
+    // Only describes revealed lyrics, not colors, fonts, media or dimensions.
+    // The host must include those in its own frame identity.
+    function timelineFrameKeyTrusted(timeline, time) {
+        const scene = preparedStanza(timeline, time);
+        if (!scene) return "blank";
+        const words = scene.words;
+        let lo = 0, hi = words.length;
+        while (lo < hi) {
+            const mid = Math.floor((lo + hi) / 2);
+            if (time >= words[mid].start) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo ? scene.first + ":" + lo : "blank";
+    }
+    return { buildFrame, buildTimelineFrame, buildTimelineFrameTrusted, timelineFrameKeyTrusted,
+        clearGeometryCache, getWords, normalize, rowCounts };
 });
