@@ -193,3 +193,41 @@ test("rapid rap words reveal at exact timestamps without fade, scale or whole-fr
     for (let i = 0; i < mid.groups[0].nodes.length; i += 1)
         assert.deepEqual(mid.groups[0].nodes[i], end.groups[0].nodes[i]);
 });
+
+
+test("trusted stanza preparation is identical to public rendering across random seeks and revisions", () => {
+    const source = [
+        { ...line("first few words", 0, 3, 0), stanzaIndex: 0 },
+        { ...line("another overlapping line", 2, 4, 1), stanzaIndex: 0 },
+        { ...line("next stanza", 6, 8, 2), stanzaIndex: 1 }
+    ];
+    const ctx = canvasContext();
+    for (const t of [7.9, 0, 2.4, 4, 3.99, 5, 6, 1.1, -1]) {
+        assert.deepEqual(kinetic.buildTimelineFrameTrusted(ctx, source, t, 710, 400, style, 11),
+            kinetic.buildTimelineFrame(ctx, source, t, 710, 400, style, 11));
+    }
+    const revised = [line("new words", 0, 4, 0)];
+    assert.deepEqual(kinetic.buildTimelineFrameTrusted(ctx, revised, 2.1, 710, 400, style),
+        kinetic.buildTimelineFrame(ctx, revised, 2.1, 710, 400, style));
+});
+
+test("trusted stanza words are read once and geometry is invalidated on font loading", () => {
+    let reads = 0, measures = 0;
+    const source = [line("first words", 0, 2, 0), line("second words", 2, 4, 1)];
+    for (const row of source) {
+        const words = row.timedWords;
+        Object.defineProperty(row, "timedWords", { get() { reads++; return words; } });
+    }
+    const ctx = canvasContext();
+    const measure = ctx.measureText;
+    ctx.measureText = function(text) { measures++; return measure.call(this, text); };
+    kinetic.buildTimelineFrameTrusted(ctx, source, 0.5, 710, 400, style);
+    const firstReads = reads, firstMeasures = measures;
+    for (const t of [1, 2.5, 3.5, 0.2]) kinetic.buildTimelineFrameTrusted(ctx, source, t, 710, 400, style);
+    assert.equal(reads, firstReads);
+    assert.equal(measures, firstMeasures);
+    kinetic.clearGeometryCache();
+    kinetic.buildTimelineFrameTrusted(ctx, source, 1, 710, 400, style);
+    assert.ok(measures > firstMeasures);
+    assert.equal(reads, firstReads);
+});

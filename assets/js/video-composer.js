@@ -250,7 +250,9 @@
                 await sync(graph);
                 preparedGraph = graph;
             }
-            return prepareMedia(partitionVisualClipsNormalized(graph, time).all);
+            const frame = partitionVisualClipsNormalized(graph, time);
+            await prepareMedia(frame.all);
+            return frame;
         }
 
         async function prepareMedia(active) {

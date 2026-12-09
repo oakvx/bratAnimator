@@ -111,9 +111,14 @@
             const options = candidates(box, placed, gap, seed);
             let winner = null;
             let best = Infinity;
+            const previousBounds = unionBounds(placed);
             for (let i = 0; i < options.length; i += 1) {
                 const candidate = options[i];
-                const bounds = unionBounds([...placed, candidate]);
+                const left = Math.min(previousBounds.left, candidate.x);
+                const right = Math.max(previousBounds.right, candidate.x + candidate.width);
+                const top = Math.min(previousBounds.top, candidate.y);
+                const bottom = Math.max(previousBounds.bottom, candidate.y + candidate.height);
+                const bounds = { left, right, top, bottom, width: right - left, height: bottom - top };
                 const area = bounds.width * bounds.height;
                 const ratio = bounds.width / Math.max(bounds.height, 1);
                 const aspectPenalty = Math.abs(Math.log(ratio / targetAspect));
@@ -186,15 +191,19 @@
     }
     // The full verse layout is measured once, not again on every video frame.
     // Cache is bounded and scoped to each CanvasRenderingContext2D.
-    const geometryCache = new WeakMap();
-    function cachedScene(ctx, words, width, height, options, sceneSeed) {
+    let geometryCache = new WeakMap();
+    // Only the trusted app path caches by timeline identity. Public callers
+    // may edit timeline arrays in place, so their original path stays fresh.
+    const timelineCache = new WeakMap();
+    function clearGeometryCache() { geometryCache = new WeakMap(); }
+    function cachedScene(ctx, words, width, height, options, sceneSeed, wordsKey = null) {
         let cache = geometryCache.get(ctx);
         if (!cache) {
             cache = new Map();
             geometryCache.set(ctx, cache);
         }
         const key = JSON.stringify([sceneSeed, width, height, options,
-            words.map(word => [word.text, word.start, word.end])]);
+            wordsKey ?? JSON.stringify(words.map(word => [word.text, word.start, word.end]))]);
         if (cache.has(key)) return cache.get(key);
         const layout = measureScene(ctx, words, width, height, options, sceneSeed);
         if (cache.size >= 12) cache.delete(cache.keys().next().value);
@@ -205,6 +214,10 @@
         if (!ctx || width <= 0 || height <= 0 || !line) return { groups: [], activeIndex: -1 };
         const options = normalize(style);
         const words = getWords(line);
+        return renderWords(ctx, line, words, time, width, height, options, seed);
+    }
+
+    function renderWords(ctx, line, words, time, width, height, options, seed, wordsKey = null) {
         if (!words.length) return { groups: [], activeIndex: -1 };
         let active = -1;
         for (let i = 0; i < words.length; i += 1) {
@@ -217,7 +230,7 @@
         const sceneSeed = String(seed) + ":" +
             (line.sourceRowId || line.lineIndex || line.displayStart || line.text || "") +
             ":stanza";
-        const layout = cachedScene(ctx, words, width, height, options, sceneSeed);
+        const layout = cachedScene(ctx, words, width, height, options, sceneSeed, wordsKey);
         // Instant, opaque reveal at each word's timestamp. No fade, scale pulse,
         // opacity transition or repeated whole-frame flash for rapid lyrics.
         const revealed = layout.filter(node => time >= node.start);
@@ -256,5 +269,36 @@
         return buildFrame(ctx, { sourceRowId: "kinetic-stanza:" + id, timedWords: stream },
             time, width, height, style, seed);
     }
-    return { buildFrame, buildTimelineFrame, getWords, normalize, rowCounts };
+    // Prepare each stanza lazily, once per immutable timeline revision.
+    // Keep the original overlap and gap semantics even for unsorted callers.
+    function buildTimelineFrameTrusted(ctx, timeline, time, width, height, style, seed = 1337) {
+        if (!ctx || width <= 0 || height <= 0 || !Array.isArray(timeline))
+            return { groups: [], activeIndex: -1 };
+        const activeIndex = timeline.findLastIndex(line =>
+            time >= line.displayStart && time < line.displayEnd);
+        if (activeIndex < 0 || !String(timeline[activeIndex].text || "").trim())
+            return { groups: [], activeIndex: -1 };
+        let scenes = timelineCache.get(timeline);
+        if (!scenes) {
+            scenes = new Map();
+            timelineCache.set(timeline, scenes);
+        }
+        let scene = scenes.get(activeIndex);
+        if (!scene) {
+            let first = activeIndex, last = activeIndex;
+            while (first > 0 && !startsNewStanza(timeline[first - 1], timeline[first])) first--;
+            while (last < timeline.length - 1 && !startsNewStanza(timeline[last], timeline[last + 1])) last++;
+            const words = timeline.slice(first, last + 1).flatMap(getWords)
+                .sort((a, b) => a.start - b.start);
+            const id = timeline[first].sourceRowId || timeline[first].displayStart || first;
+            // Match buildFrame's normalization exactly, including missing ends.
+            const line = { sourceRowId: "kinetic-stanza:" + id, timedWords: words };
+            const normalized = getWords(line);
+            scene = { line, words: normalized,
+                wordsKey: JSON.stringify(normalized.map(word => [word.text, word.start, word.end])) };
+            for (let i = first; i <= last; i++) scenes.set(i, scene);
+        }
+        return renderWords(ctx, scene.line, scene.words, time, width, height, normalize(style), seed, scene.wordsKey);
+    }
+    return { buildFrame, buildTimelineFrame, buildTimelineFrameTrusted, clearGeometryCache, getWords, normalize, rowCounts };
 });

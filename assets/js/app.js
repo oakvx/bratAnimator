@@ -1250,9 +1250,11 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             const mediaHeight = bg.kind === "video" ? element.videoHeight : element.naturalHeight;
             if (!mediaWidth || !mediaHeight) return false;
 
-            if (bg.kind === "video" && Number.isFinite(element.duration) && element.duration > 0 && !element.seeking) {
+            // The export engine has already sought and paused the source.
+            // Restarting playback here races the deterministic frame capture.
+            if (!state.exportInProgress && bg.kind === "video" && Number.isFinite(element.duration) && element.duration > 0 && !element.seeking) {
                 const target = timeSec % element.duration;
-                const moving = state.isPlaying || state.exportInProgress;
+                const moving = state.isPlaying;
                 if (!moving) element.pause();
                 if (Math.abs((element.currentTime || 0) - target) > (moving ? 0.15 : 0.02)) {
                     try { element.currentTime = target; } catch (_) {}
@@ -1931,7 +1933,6 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         // Kinetic collage is drawn through the same scene function as normal preview,
         // PNG captures and MP4/WebM exports. No CSS text overlays are involved.
         function drawKineticScene(ctx, width, height, timeSec, options = {}) {
-            const line = state.timeline.find(item => timeSec >= item.displayStart && timeSec < item.displayEnd);
             const placeholder = !state.timeline.length
                 ? { text: "brat animator", displayStart: 0, vocalEnd: 2,
                     timedWords: [{ text: "brat", start: 0, end: 1 }, { text: "animator", start: 0, end: 2 }] }
@@ -1945,7 +1946,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             }
             if (BratKinetic) {
                 const frame = state.timeline.length
-                    ? BratKinetic.buildTimelineFrame(ctx, state.timeline, timeSec, width, height, state.style, state.seed)
+                    ? BratKinetic.buildTimelineFrameTrusted(ctx, state.timeline, timeSec, width, height, state.style, state.seed)
                     : BratKinetic.buildFrame(ctx, placeholder, timeSec, width, height, state.style, state.seed);
                 ctx.textAlign = "center";
                 ctx.textBaseline = "alphabetic";
@@ -1984,7 +1985,10 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             bratLayoutCache.set(key, layout);
             return layout;
         }
-        document.fonts?.addEventListener?.("loadingdone", () => bratLayoutCache.clear());
+        document.fonts?.addEventListener?.("loadingdone", () => {
+            bratLayoutCache.clear();
+            BratKinetic?.clearGeometryCache();
+        });
 
         function drawSceneContent(ctx, width, height, timeSec, options = {}) {
             if (state.style.lyricsMode === "music" || state.style.lyricsMode === "beautiful") {
@@ -2136,8 +2140,9 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         async function prepareComposerFrame(timeSec) {
             await prepareBackgroundFrame(timeSec);
             if (BratComposer.hasVisualClipsNormalized(state.multitrack)) {
-                await visualComposer.prepareTrusted(state.multitrack, timeSec);
+                return visualComposer.prepareTrusted(state.multitrack, timeSec);
             }
+            return null;
         }
         function renderPreviewAt(timeSec = 0) {
             const hasVisual = BratComposer.hasVisualClipsNormalized(state.multitrack);
@@ -4818,11 +4823,20 @@ async function updateExportEstimate() {
                 }
                 if (mix.warnings.length) updateTrackAudioStatus(mix.warnings.join(" "), true);
                 let warning = "";
+                let preparedVisual = null;
                 const output = await BratExportEngine.exportTimeline({
                     plan, canvas: exportCanvas, context: exportCtx, audioClips,
                     loadMuxer: loadMp4MuxerModule,
-                    prepareFrame: (time) => prepareComposerFrame(time),
-                    renderFrame: (ctx, width, height, time) => drawScene(ctx, width, height, time, { guides: false }),
+                    prepareFrame: async time => {
+                        const graph = state.multitrack;
+                        const frame = await prepareComposerFrame(time);
+                        preparedVisual = { graph, time, frame };
+                    },
+                    renderFrame: (ctx, width, height, time) => {
+                        const visualFrame = preparedVisual?.graph === state.multitrack && preparedVisual.time === time
+                            ? preparedVisual.frame : null;
+                        drawScene(ctx, width, height, time, { guides: false, visualFrame });
+                    },
                     onWarning: message => {
                         warning = String(message || "");
                         if (warning) exportStatus.textContent = warning;

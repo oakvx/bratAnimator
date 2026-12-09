@@ -7,6 +7,7 @@ const require = createRequire(import.meta.url);
 const Tracks = require("../assets/js/multitrack.js");
 const Composer = require("../assets/js/video-composer.js");
 const Timing = require("../assets/js/timing.js");
+const Kinetic = require("../assets/js/kinetic.js");
 
 const ROWS = 180, CLIPS = 120, ROUNDS = 4000;
 const lyrics = Array.from({ length: ROWS }, (_, index) => {
@@ -65,4 +66,20 @@ measure("Visual clip selection", () => {
     }
     return count;
 });
+const kineticTimeline = lyrics.map((line, index) => ({ ...line, stanzaIndex: Math.floor(index / 2) }));
+const mockContext = () => ({ font: "", measureText(text) {
+    return { width: text.length * (Number.parseFloat(this.font.split(" ")[1]) || 12) * 0.55 };
+} });
+for (const [label, build] of [["Kinetic public", Kinetic.buildTimelineFrame],
+    ["Kinetic prepared", Kinetic.buildTimelineFrameTrusted]]) {
+    measure(label, () => {
+        const ctx = mockContext();
+        let count = 0;
+        for (let frame = 0; frame < ROUNDS; frame++) {
+            const result = build(ctx, kineticTimeline, (frame % 3600) / 30, 1080, 1920, {}, 1337);
+            count += result.groups[0]?.nodes.length || 0;
+        }
+        return count;
+    });
+}
 console.log("These are pure-JavaScript traversal measurements, NOT video export speed or screen FPS.");

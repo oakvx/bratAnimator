@@ -155,7 +155,8 @@ test("trusted export preparation reuses loaded media across successive frames an
         trackId: "main-overlay", clip: { kind: "image", start: 0, duration: 10,
             source: { assetId: "fixed-image" } }
     });
-    await composer.prepareTrusted(graph, 0);
+    const prepared = await composer.prepareTrusted(graph, 0);
+    assert.deepEqual(prepared, Composer.partitionVisualClipsNormalized(graph, 0));
     await composer.prepareTrusted(graph, 0.2);
     await composer.prepareTrusted(graph, 0.4);
     assert.equal(calls, 1, "media should not reload for each exported frame");
