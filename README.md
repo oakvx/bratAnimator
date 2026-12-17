@@ -125,9 +125,11 @@ Design properties:
 
 ## Rendering model
 
-Four text modes: **Brat**, **Music**, **Cinematic** and **Kinetic Collage**.
+Five text modes: **Brat**, **Music**, **Cinematic**, **Kinetic Collage** and **Poster**.
 
 Kinetic Collage uses resolution-independent 2D word packing: variable font sizes, adjacency constraints and safe canvas margins. Each stanza gets its own stable, isolated canvas; stanzas are separated by blank LRC lines or `[Verse]` / `[Chorus]` headings. Words appear at their timestamps with no fade, scale or automatic palette swap — the whole stanza is auto-fitted rather than split after a fixed word count. Preview and export share the same compositor and cached geometry.
+
+**Poster** shows one lyric line per card. Background and text colours swap on every line and each line gets one of four type treatments: *ghost* (outlined line, sung word filled), *duo* (pale condensed capitals with script on top), *stack* (serif words fading in one by one) and *punch* (capitals slamming in from a two-frame zoom). The intro star rises, grows and turns until it fills the frame. Timings were measured frame by frame on a reference clip; a 4:3 format preset matches it. Start a lyric line with `{ghost}`, `{duo}`, `{stack}` or `{punch}` to pick its look. A second poster style, *words*, builds each phrase word by word in a condensed sans. The first word flashes large. Rows slide with motion blur when a word joins them and snap when a new row starts, and a slow "camera" zoom restarts on every word. The background can cut and flicker on every word, or sit on a photo or video with outlined text. Music notes appear in pauses. The fonts are bundled OFL subsets (Inter Tight, Stint Ultra Condensed, Young Serif, Allura, Roboto Condensed) under `assets/fonts/poster/`, loaded only in this mode and awaited before export. Details: [phase 18](docs/phase-18-poster-mode.md).
 
 **Timed syllable continuations:** In Brat typewriter/word/chunk animation, imported TTML or Enhanced LRC can split one word into several timed fragments. An incomplete fragment receives a temporary trailing hyphen, removed when the final segment starts. Original lyrics and timestamps stay untouched. See [timed syllable continuations](docs/syllable-continuations.md).
 
@@ -307,6 +309,7 @@ sw.js                 service worker
 | Multitrack Audio Mixer (phase 16) | [docs/phase-16-audio-mixer.md](docs/phase-16-audio-mixer.md) |
 | Editor layout audit (phase 17) | [phase-17-editor-layout-audit.md](docs/phase-17-editor-layout-audit.md) |
 | Professional Timeline (phase 17) | [phase-17-professional-timeline.md](docs/phase-17-professional-timeline.md) |
+| Poster mode (phase 18) | [phase-18-poster-mode.md](docs/phase-18-poster-mode.md) |
 | Supabase and TikTok | [supabase-tiktok-setup.md](docs/supabase-tiktok-setup.md) |
 
 ## License

@@ -1,4 +1,4 @@
-const CACHE_NAME = "brat-animator-v40-frame-reuse";
+const CACHE_NAME = "brat-animator-v43-poster-words";
 const APP_ASSETS = [
   "./",
   "./index.html",
@@ -34,6 +34,12 @@ const APP_ASSETS = [
   "./assets/js/motion.js",
   "./assets/js/video-security.js",
   "./assets/js/kinetic.js",
+  "./assets/js/poster.js",
+  "./assets/fonts/poster/InterTight-BlackItalic.woff2",
+  "./assets/fonts/poster/StintUltraCondensed-Regular.woff2",
+  "./assets/fonts/poster/YoungSerif-Regular.woff2",
+  "./assets/fonts/poster/Allura-Regular.woff2",
+  "./assets/fonts/poster/RobotoCondensed-Regular.woff2",
   "./assets/js/lyrics-case.js",
   "./assets/js/project-assets.js",
   "./assets/js/editor-v5.js",

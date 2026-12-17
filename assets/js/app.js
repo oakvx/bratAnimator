@@ -15,6 +15,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         const BratMotion = window.BratMotion;
         const BratVideoSecurity = window.BratVideoSecurity;
         const BratKinetic = window.BratKinetic;
+        const BratPoster = window.BratPoster;
         const BratTracks = window.BratTracks;
         const BratComposer = window.BratComposer;
         const BratAudioMixer = window.BratAudioMixer;
@@ -456,6 +457,13 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 kineticWords: 6,
                 kineticVariation: 72,
                 kineticMotion: 55,
+                posterLook: "auto",
+                posterWipe: "first",
+                posterStar: true,
+                posterStyle: "cards",
+                posterFlash: true,
+                posterNotes: true,
+                posterMotion: 1,
                 musicAlign: "left",
                 musicWordHighlight: true,
                 musicActiveScale: 1.16,
@@ -967,7 +975,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             lineIndex = Math.max(0, lineIndex);
             // Kinetic does not allow automatic full-screen palette flashes,
             // regardless of any legacy color-swap controls saved in the project.
-            if (state.style.lyricsMode === "kinetic") return 0;
+            if (state.style.lyricsMode === "kinetic" || state.style.lyricsMode === "poster") return 0;
             if (unit === "line") return lineIndex;
 
             const previousUnits = paletteOffset(state.timeline, unit, lineIndex);
@@ -995,7 +1003,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             const swap = state.style.colorSwap || {};
             // The common case is a static palette. Avoid scanning the lyric
             // timeline and tokenizing previous lines when color swap is off.
-            const canSwap = swap.enabled === true && state.style.lyricsMode !== "kinetic";
+            const canSwap = swap.enabled === true && !["kinetic", "poster"].includes(state.style.lyricsMode);
             const stepIndex = canSwap ? getPaletteStepIndex(timeSec, visible) : 0;
             const swapped = canSwap && (BratCore.shouldSwapPalette
                 ? BratCore.shouldSwapPalette(swap, stepIndex)
@@ -1968,6 +1976,56 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             if (options.guides) drawSafeZones(ctx, width, height);
         }
 
+        // Poster mode: BratPoster returns a display list (backgrounds, star
+        // wipe, text runs) shared by preview, PNG frames and video exports.
+        const POSTER_PLACEHOLDER = Object.freeze([
+            { sourceRowId: "poster-demo-0", lineIndex: 0, text: "brat animator", displayStart: 0, displayEnd: 3, vocalEnd: 2.6 },
+            { sourceRowId: "poster-demo-1", lineIndex: 1, text: "poster mode", displayStart: 3, displayEnd: 6, vocalEnd: 5.6 }
+        ]);
+        function drawPosterScene(ctx, width, height, timeSec, options = {}) {
+            ctx.save();
+            ctx.clearRect(0, 0, width, height);
+            if (BratPoster) {
+                const timeline = state.timeline.length ? state.timeline : POSTER_PLACEHOLDER;
+                const colors = getThemeColors();
+                // Words style without colour flashes sits on the configured
+                // background, including a background photo or video.
+                const onMedia = state.style.posterStyle === "words" && state.style.posterFlash === false;
+                if (onMedia && !options.textOnly) {
+                    drawConfiguredBackground(ctx, width, height, getFrameTheme(timeSec));
+                    if (state.background.target !== "text") drawBackgroundMedia(ctx, width, height, timeSec);
+                }
+                const frame = BratPoster.buildFrame(ctx, timeline, timeSec, width, height, state.style, state.seed,
+                    { stage: colors.stage, text: colors.text });
+                BratPoster.drawOps(ctx, frame.ops, width, height, { textOnly: options.textOnly, media: onMedia });
+            }
+            ctx.restore();
+            if (options.guides) drawSafeZones(ctx, width, height);
+        }
+
+        // The bundled poster fonts are registered only when poster mode is
+        // used. Exports await them so no frame is drawn with a fallback font.
+        let posterFontsPromise = null;
+        function ensurePosterFonts() {
+            if (!BratPoster || typeof FontFace === "undefined" || !document.fonts) return Promise.resolve(false);
+            if (!posterFontsPromise) {
+                posterFontsPromise = Promise.all(BratPoster.FONT_FILES.map(file => {
+                    const face = new FontFace(file.family, "url(" + new URL(file.url, document.baseURI).href + ")", file.descriptors);
+                    document.fonts.add(face);
+                    return face.load();
+                })).then(() => {
+                    BratPoster.clearCache();
+                    if (!state.exportInProgress) renderPreviewAt(state.isPlaying ? getElapsedSeconds() : state.pausedElapsedSec);
+                    return true;
+                }).catch(error => {
+                    console.warn("Poster fonts unavailable, using fallbacks", error);
+                    posterFontsPromise = null;
+                    return false;
+                });
+            }
+            return posterFontsPromise;
+        }
+
         // One immutable typographic composition per full lyric and style.
         // Used for every preview/export frame; word visibility is time-dependent,
         // never the size or position of the canvas layout.
@@ -1990,6 +2048,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             exportFontRevision++;
             bratLayoutCache.clear();
             BratKinetic?.clearGeometryCache();
+            BratPoster?.clearCache();
         });
 
         function drawSceneContent(ctx, width, height, timeSec, options = {}) {
@@ -1999,6 +2058,10 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             }
             if (state.style.lyricsMode === "kinetic") {
                 drawKineticScene(ctx, width, height, timeSec, options);
+                return;
+            }
+            if (state.style.lyricsMode === "poster") {
+                drawPosterScene(ctx, width, height, timeSec, options);
                 return;
             }
             const visible = getVisibleTextAt(timeSec);
@@ -3258,6 +3321,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             const base = Number(exportSizeSelect?.value) || 1080;
             if (preset === "vertical" || preset === "story") return { width: base, height: Math.round(base * 16 / 9), format: "vertical" };
             if (preset === "landscape") return { width: Math.round(base * 16 / 9), height: base, format: "landscape" };
+            if (preset === "classic") return { width: Math.round(base * 4 / 3 / 2) * 2, height: base, format: "classic" };
             if (preset === "cover") return { width: 3000, height: 3000, format: "square" };
             return { width: base, height: base, format: "square" };
         }
@@ -3356,6 +3420,13 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 lineSpacing: (Number(lineSpacingInput?.value) || 92) / 100,
                 lyricsMode: lyricsDisplayModeSelect?.value || state.style.lyricsMode || "brat",
                 kineticVariation: clamp(Number(document.getElementById("kineticVariationInput")?.value ?? state.style.kineticVariation ?? 72), 0, 100),
+                posterLook: document.getElementById("posterLookSelect")?.value || state.style.posterLook || "auto",
+                posterWipe: document.getElementById("posterWipeSelect")?.value || state.style.posterWipe || "first",
+                posterStar: document.getElementById("posterStarCheckbox") ? document.getElementById("posterStarCheckbox").checked : state.style.posterStar !== false,
+                posterStyle: document.getElementById("posterStyleSelect")?.value || state.style.posterStyle || "cards",
+                posterFlash: document.getElementById("posterFlashCheckbox") ? document.getElementById("posterFlashCheckbox").checked : state.style.posterFlash !== false,
+                posterNotes: document.getElementById("posterNotesCheckbox") ? document.getElementById("posterNotesCheckbox").checked : state.style.posterNotes !== false,
+                posterMotion: clamp(Number(document.getElementById("posterMotionInput")?.value ?? Math.round((state.style.posterMotion ?? 1) * 100)) / 100, 0, 2),
                 musicAlign: musicAlignSelect?.value || state.style.musicAlign || "left",
                 musicWordHighlight: Boolean(wordHighlightCheckbox?.checked),
                 musicActiveScale: (Number(musicActiveScaleInput?.value) || 116) / 100,
@@ -3376,7 +3447,17 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             };
             const kineticPanel = document.getElementById("kineticSettings");
             if (kineticPanel) kineticPanel.hidden = state.style.lyricsMode !== "kinetic";
-            for (const [inputId, outputId, suffix] of [["kineticVariationInput", "kineticVariationValue", "%"]]) {
+            const posterPanel = document.getElementById("posterSettings");
+            if (posterPanel) {
+                posterPanel.hidden = state.style.lyricsMode !== "poster";
+                // Card-only and words-only controls follow the poster style.
+                const words = state.style.posterStyle === "words";
+                posterPanel.querySelectorAll("[data-poster-style]").forEach(node => {
+                    node.hidden = node.dataset.posterStyle !== (words ? "words" : "cards");
+                });
+            }
+            if (state.style.lyricsMode === "poster") ensurePosterFonts();
+            for (const [inputId, outputId, suffix] of [["kineticVariationInput", "kineticVariationValue", "%"], ["posterMotionInput", "posterMotionValue", "%"]]) {
                 const input = document.getElementById(inputId);
                 const output = document.getElementById(outputId);
                 if (input && output) output.textContent = input.value + suffix;
@@ -3400,6 +3481,13 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             if (colorSwapIntervalInput) colorSwapIntervalInput.value = colorSwap.interval;
             if (lyricsDisplayModeSelect) lyricsDisplayModeSelect.value = style.lyricsMode || "brat";
             if (document.getElementById("kineticVariationInput")) document.getElementById("kineticVariationInput").value = style.kineticVariation ?? 72;
+            if (document.getElementById("posterLookSelect")) document.getElementById("posterLookSelect").value = style.posterLook || "auto";
+            if (document.getElementById("posterWipeSelect")) document.getElementById("posterWipeSelect").value = style.posterWipe || "first";
+            if (document.getElementById("posterStarCheckbox")) document.getElementById("posterStarCheckbox").checked = style.posterStar !== false;
+            if (document.getElementById("posterStyleSelect")) document.getElementById("posterStyleSelect").value = style.posterStyle || "cards";
+            if (document.getElementById("posterFlashCheckbox")) document.getElementById("posterFlashCheckbox").checked = style.posterFlash !== false;
+            if (document.getElementById("posterNotesCheckbox")) document.getElementById("posterNotesCheckbox").checked = style.posterNotes !== false;
+            if (document.getElementById("posterMotionInput")) document.getElementById("posterMotionInput").value = Math.round((style.posterMotion ?? 1) * 100);
             if (musicAlignSelect) musicAlignSelect.value = style.musicAlign || "left";
             if (wordHighlightCheckbox) wordHighlightCheckbox.checked = style.musicWordHighlight !== false;
             if (musicActiveScaleInput) musicActiveScaleInput.value = Math.round((style.musicActiveScale || 1.16) * 100);
@@ -3437,6 +3525,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 pink: { bgColor: "#ff8fcb", textColor: "#111111", fontScale: 1.04, blur: 0.55, verticalPosition: 0, stretch: 0.96, letterSpacing: 0, lineSpacing: 0.92, wordAnimation: { mode: "pop", intensity: 0.68, color: "#ffffff" } },
                 blue: { bgColor: "#6db7ff", textColor: "#06111f", fontScale: 1.02, blur: 0.45, verticalPosition: 0, stretch: 0.98, letterSpacing: 0, lineSpacing: 0.92, wordAnimation: { mode: "scale", intensity: 0.62, color: "#ffffff" } },
                 "kinetic-blue": { lyricsMode: "kinetic", bgColor: "#205392", textColor: "#f8f5ed", backgroundFill: { type: "solid", color2: "#205392", angle: 135 }, colorSwap: { enabled: false, unit: "line", interval: 1 }, fontFamily: "Arial, Helvetica, sans-serif", fontScale: 1, blur: 0, stretch: 1, letterSpacing: 0, kineticWords: 6, kineticVariation: 72, kineticMotion: 0 },
+                "poster-aqua": { lyricsMode: "poster", bgColor: "#fdfdfd", textColor: "#10cbd0", backgroundFill: { type: "solid", color2: "#fdfdfd", angle: 135 }, colorSwap: { enabled: false, unit: "line", interval: 1 }, fontScale: 1, blur: 0, verticalPosition: 0, stretch: 1, letterSpacing: 0, posterLook: "auto", posterWipe: "first", posterStar: true, posterStyle: "cards" },
+                "poster-words": { lyricsMode: "poster", bgColor: "#ffffff", textColor: "#8a0091", backgroundFill: { type: "solid", color2: "#ffffff", angle: 135 }, colorSwap: { enabled: false, unit: "line", interval: 1 }, fontScale: 1, blur: 0, verticalPosition: 0, stretch: 1, letterSpacing: 0, posterStyle: "words", posterFlash: true, posterNotes: true, posterMotion: 1 },
                 "beautiful-lyrics": { bgColor: "#07090d", textColor: "#f5f5f7", fontFamily: APPLE_LIKE_FONT_STACK, fontScale: 1.00, blur: 0.00, verticalPosition: 0, stretch: 1, letterSpacing: -2, lineSpacing: 1.00, lyricsMode: "beautiful", musicAlign: "center", musicActiveScale: 1.22, musicDimOpacity: 0.20, musicScrollPosition: 0.52, musicWordHighlight: true, wordAnimation: { mode: "progress", intensity: 0.86, color: "#ffffff" }, beautifulDynamicBg: true, beautifulSideVocals: true, beautifulMotion: 0.86, beautifulDepth: 0.96, beautifulGlow: 0.88, beautifulEdgeFade: 0.92 },
                 "beautiful-live": { bgColor: "#07090d", textColor: "#f5f5f7", fontFamily: APPLE_LIKE_FONT_STACK, fontScale: 1.00, blur: 0.00, verticalPosition: 0, stretch: 1, letterSpacing: -2, lineSpacing: 1.00, lyricsMode: "beautiful", musicAlign: "center", musicActiveScale: 1.22, musicDimOpacity: 0.20, musicScrollPosition: 0.52, musicWordHighlight: true, wordAnimation: { mode: "glow", intensity: 0.90, color: "#ffffff" }, beautifulDynamicBg: true, beautifulSideVocals: true, beautifulMotion: 0.86, beautifulDepth: 0.96, beautifulGlow: 0.88, beautifulEdgeFade: 0.92 }
             };
@@ -4213,6 +4303,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         }
 
         async function exportPreviewFrames() {
+            if (state.style.lyricsMode === "poster") await ensurePosterFonts();
             const dims = getExportDimensions();
             const duration = Math.max(getPlaybackDuration(), 1);
             for (const [index, ratio] of [0.15, 0.5, 0.85].entries()) {
@@ -4230,6 +4321,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         }
 
         async function exportPreviewClip() {
+            if (state.style.lyricsMode === "poster") await ensurePosterFonts();
             if (typeof MediaRecorder === "undefined") {
                 alert("WebM preview export requires MediaRecorder support.");
                 return;
@@ -4718,6 +4810,7 @@ async function updateExportEstimate() {
         }
 
         async function exportVideo() {
+            if (state.style.lyricsMode === "poster") await ensurePosterFonts();
             if (state.exportInProgress) return;
             if (window.BratEditor && (lyricsInput.value.trim() || !BratComposer.hasVisualClipsNormalized(state.multitrack)) && !await window.BratEditor.prepareExport()) return;
 
@@ -4878,6 +4971,7 @@ async function updateExportEstimate() {
         }
 
         async function exportCurrentFramePng() {
+            if (state.style.lyricsMode === "poster") await ensurePosterFonts();
             if (window.BratEditor && (lyricsInput.value.trim() || !BratComposer.hasVisualClipsNormalized(state.multitrack)) && !await window.BratEditor.prepareExport(false)) return;
             const dims = getExportDimensions();
             const frameCanvas = document.createElement("canvas");
@@ -5098,7 +5192,7 @@ async function updateExportEstimate() {
         formatPresetSelect?.addEventListener("change", applyFormatPreset);
         exportSizeSelect?.addEventListener("change", applyFormatPreset);
         themePresetSelect?.addEventListener("change", () => applyStylePreset(themePresetSelect.value));
-        [animationModeSelect, lyricsDisplayModeSelect, musicAlignSelect, wordHighlightCheckbox, musicActiveScaleInput, musicDimOpacityInput, musicScrollPositionInput, wordAnimationModeSelect, wordAnimationIntensityInput, wordAnimationColorInput, document.getElementById("kineticVariationInput"), beautifulDynamicBgCheckbox, beautifulSideVocalsCheckbox, beautifulMotionInput, beautifulDepthInput, beautifulGlowInput, beautifulEdgeFadeInput, bgColorInput, textColorInput, backgroundFillTypeSelect, gradientColorInput, gradientAngleInput, colorSwapEnabledCheckbox, colorSwapUnitSelect, colorSwapIntervalInput, fontFamilySelect, fontScaleInput, blurInput, verticalPositionInput, stretchInput, letterSpacingInput, letterChunkSizeInput, lineSpacingInput, safeZonesCheckbox].forEach((control) => {
+        [animationModeSelect, lyricsDisplayModeSelect, musicAlignSelect, wordHighlightCheckbox, musicActiveScaleInput, musicDimOpacityInput, musicScrollPositionInput, wordAnimationModeSelect, wordAnimationIntensityInput, wordAnimationColorInput, document.getElementById("kineticVariationInput"), document.getElementById("posterLookSelect"), document.getElementById("posterWipeSelect"), document.getElementById("posterStarCheckbox"), document.getElementById("posterStyleSelect"), document.getElementById("posterFlashCheckbox"), document.getElementById("posterNotesCheckbox"), document.getElementById("posterMotionInput"), beautifulDynamicBgCheckbox, beautifulSideVocalsCheckbox, beautifulMotionInput, beautifulDepthInput, beautifulGlowInput, beautifulEdgeFadeInput, bgColorInput, textColorInput, backgroundFillTypeSelect, gradientColorInput, gradientAngleInput, colorSwapEnabledCheckbox, colorSwapUnitSelect, colorSwapIntervalInput, fontFamilySelect, fontScaleInput, blurInput, verticalPositionInput, stretchInput, letterSpacingInput, letterChunkSizeInput, lineSpacingInput, safeZonesCheckbox].forEach((control) => {
             control?.addEventListener("input", () => {
                 if (themePresetSelect && [bgColorInput, textColorInput, backgroundFillTypeSelect, gradientColorInput, gradientAngleInput, colorSwapEnabledCheckbox, colorSwapUnitSelect, colorSwapIntervalInput, fontFamilySelect, fontScaleInput, blurInput, verticalPositionInput, stretchInput, letterSpacingInput, letterChunkSizeInput, lineSpacingInput].includes(control)) {
                     themePresetSelect.value = "custom";

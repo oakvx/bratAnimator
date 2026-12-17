@@ -5,9 +5,9 @@ const { TEMPLATES, applyTemplate } = require("../assets/js/editor-templates.js")
 function documentFixture() {
     const ids = ["formatPresetSelect","themePresetSelect","lyricsDisplayModeSelect","animationModeSelect","exportFpsSelect"];
     const choices = {
-        formatPresetSelect: ["square","vertical","story","landscape","cover"],
-        themePresetSelect: ["classic","dark-green","white-label","pink","blue","kinetic-blue","custom"],
-        lyricsDisplayModeSelect: ["brat","music","beautiful","kinetic"],
+        formatPresetSelect: ["square","vertical","story","landscape","classic","cover"],
+        themePresetSelect: ["classic","dark-green","white-label","pink","blue","kinetic-blue","poster-aqua","poster-words","custom"],
+        lyricsDisplayModeSelect: ["brat","music","beautiful","kinetic","poster"],
         animationModeSelect: ["typewriter","word","letter-chunks","phrase","line","fade"],
         exportFpsSelect: ["24","30","60"]
     };
@@ -19,15 +19,15 @@ function documentFixture() {
     return { getElementById(id) { return controls[id] || null; }, controls, events };
 }
 
-test("four templates only target existing compatible native editor selects", () => {
+test("six templates only target existing compatible native editor selects", () => {
     const doc = documentFixture();
-    assert.equal(Object.keys(TEMPLATES).length, 4);
+    assert.equal(Object.keys(TEMPLATES).length, 6);
     for (const key of Object.keys(TEMPLATES)) {
         const applied = applyTemplate(doc, key);
         assert.equal(applied.name, TEMPLATES[key].name);
         for (const [id, value] of Object.entries(applied.controls)) assert.equal(doc.controls[id].value, value);
     }
-    assert.equal(doc.events.length, 20);
+    assert.equal(doc.events.length, 30);
     assert.ok(doc.events.some(([id, event]) => id === "animationModeSelect" && event === "input"));
     assert.ok(doc.events.some(([id, event]) => id === "formatPresetSelect" && event === "change"));
 });
