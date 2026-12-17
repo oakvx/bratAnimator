@@ -34,6 +34,13 @@
                 lyricsDisplayModeSelect: "poster", animationModeSelect: "word", exportFpsSelect: "30"
             })
         }),
+        "poster-words": Object.freeze({
+            name: "Poster Words", description: "4:3 phrases built word by word with colour flashes.",
+            controls: Object.freeze({
+                formatPresetSelect: "classic", themePresetSelect: "poster-words",
+                lyricsDisplayModeSelect: "poster", animationModeSelect: "word", exportFpsSelect: "30"
+            })
+        }),
         "cinematic": Object.freeze({
             name: "Cinematic", description: "Widescreen presentation with cinematic lyric scroll.",
             controls: Object.freeze({

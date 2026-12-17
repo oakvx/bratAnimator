@@ -212,3 +212,80 @@ test("empty timelines and invalid sizes produce no drawing", () => {
     assert.equal(poster.normalize({ posterLook: "nope", posterWipe: "x" }).look, "auto");
     assert.equal(poster.normalize({ posterWipe: "x" }).wipe, "first");
 });
+
+// ---- words style ---------------------------------------------------------
+const WORDS = { posterStyle: "words" };
+const wordsPalette = { stage: "#ffffff", text: "#8a0091" };
+const wordsTimeline = [
+    line("per / scappare lonta-", 1, 2.5, 0),
+    line("per / scappare lontano", 2.5, 3.5, 1),
+    line("amore amore amore", 6, 8, 2)
+];
+const textOps = frame => frame.ops.filter(op => op.op === "text");
+
+test("words style: the first word shows large for five frames, then words build up", () => {
+    const ctx = canvasContext();
+    const big = poster.buildFrame(ctx, wordsTimeline, 1.05, 768, 576, WORDS, 1, wordsPalette);
+    assert.equal(big.style, "words");
+    assert.deepEqual(texts(big), ["per"]);
+    const after = poster.buildFrame(ctx, wordsTimeline, 1 + 6 / 30, 768, 576, WORDS, 1, wordsPalette);
+    assert.deepEqual(texts(after), ["per"]);
+    assert.ok(textOps(big)[0].size > textOps(after)[0].size * 1.8);
+    assert.deepEqual(texts(poster.buildFrame(ctx, wordsTimeline, 2.2, 768, 576, WORDS, 1, wordsPalette)),
+        ["per", "scappare", "lonta-"]);
+});
+
+test("words style: ' / ' forces a new row and rows are centred on visible words", () => {
+    const ctx = canvasContext();
+    const frame = poster.buildFrame(ctx, wordsTimeline, 2.2, 768, 576, WORDS, 1, wordsPalette);
+    const [per, scappare] = textOps(frame);
+    assert.ok(scappare.y > per.y);
+    assert.ok(Math.abs(per.x + per.width / 2 - 384) < 1 || Math.abs(per.x - (384 - per.size * 0.55 * 3 / 2)) < 1);
+    assert.ok(!texts(frame).includes("/"));
+});
+
+test("words style: a line completing a hyphenated fragment continues the phrase", () => {
+    const ctx = canvasContext();
+    const frame = poster.buildFrame(ctx, wordsTimeline, 2.55, 768, 576, WORDS, 1, wordsPalette);
+    assert.deepEqual(texts(frame), ["per", "scappare", "lontano"]);
+    const sizes = new Set(textOps(frame).map(op => op.size));
+    assert.equal(sizes.size, 1);
+});
+
+test("words style: background cuts on each word and never repeats", () => {
+    const ctx = canvasContext();
+    let previous = null;
+    let changes = 0;
+    for (const t of [1.0, 1.5, 2.2, 2.6, 6.0, 6.7, 7.4]) {
+        const color = bg(poster.buildFrame(ctx, wordsTimeline, t, 768, 576, WORDS, 1, wordsPalette));
+        if (previous) { assert.notEqual(color, previous); changes += 1; }
+        previous = color;
+    }
+    assert.equal(changes, 6);
+    const purple = poster.buildFrame(ctx, wordsTimeline, 1.0, 768, 576, WORDS, 3, wordsPalette);
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+        const f = poster.buildFrame(ctx, wordsTimeline, 1.0, 768, 576, WORDS, seed, wordsPalette);
+        const text = textOps(f)[0].color;
+        assert.ok(bg(f) === "#8a0091" ? text === "#ffffff" : text !== "#ffffff");
+    }
+    assert.ok(purple.ops.length > 1);
+});
+
+test("words style: music notes appear one by one in long pauses", () => {
+    const ctx = canvasContext();
+    const notes = t => poster.buildFrame(ctx, wordsTimeline, t, 768, 576, WORDS, 1, wordsPalette)
+        .ops.filter(op => op.op === "note").length;
+    assert.equal(notes(3.6), 0);
+    assert.equal(notes(3.8), 1);
+    assert.equal(notes(4.3), 2);
+    assert.equal(notes(5.5), 3);
+    assert.equal(poster.buildFrame(ctx, wordsTimeline, 4.3, 768, 576, { ...WORDS, posterNotes: false }, 1, wordsPalette)
+        .ops.filter(op => op.op === "note").length, 0);
+});
+
+test("words style without flash keeps the background for photos and video and outlines text", () => {
+    const ctx = canvasContext();
+    const frame = poster.buildFrame(ctx, wordsTimeline, 2.2, 1024, 576, { ...WORDS, posterFlash: false }, 1, palette);
+    assert.deepEqual(frame.ops.filter(op => op.op === "bg").map(op => op.media), [true]);
+    assert.ok(textOps(frame).every(op => op.outline && op.color === palette.text));
+});

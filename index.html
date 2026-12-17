@@ -992,6 +992,7 @@
                     <button type="button" data-template="brat-classic"><strong>Brat Classic</strong><span>Square · green · typewriter</span></button>
                     <button type="button" data-template="kinetic-reels"><strong>Kinetic Reels</strong><span>9:16 · kinetic collage</span></button>
                     <button type="button" data-template="poster-reels"><strong>Poster Reels</strong><span>4:3 · poster · aqua / white</span></button>
+                    <button type="button" data-template="poster-words"><strong>Poster Words</strong><span>4:3 · word by word · purple flash</span></button>
                     <button type="button" data-template="cinematic"><strong>Cinematic</strong><span>16:9 · cinematic scroll</span></button>
                     <button type="button" data-template="music-vertical"><strong>Music Scroll</strong><span>9:16 · synchronized lyrics</span></button>
                 </div>
@@ -1045,6 +1046,7 @@
                         <option value="blue">blue</option>
                         <option value="kinetic-blue">kinetic collage · blue / cream</option>
                         <option value="poster-aqua">poster · aqua / white</option>
+                        <option value="poster-words">poster words · purple / white</option>
                         <option value="beautiful-lyrics">cinematic</option>
                         <option value="custom">custom</option>
                     </select>
@@ -1094,7 +1096,13 @@
                 <legend>poster</legend>
                 <p id="posterHelp" class="mini-copy">One lyric line per card. Background and text colours swap on every line, and each line gets its own type treatment. Colours come from the background and text colour controls.</p>
                 <div class="kinetic-setting-grid">
-                    <label for="posterLookSelect">look
+                    <label for="posterStyleSelect">poster style
+                        <select id="posterStyleSelect">
+                            <option value="cards" selected>cards: one line, mixed type</option>
+                            <option value="words">words: phrase built word by word</option>
+                        </select>
+                    </label>
+                    <label for="posterLookSelect" data-poster-style="cards">look
                         <select id="posterLookSelect">
                             <option value="auto" selected>mixed (automatic)</option>
                             <option value="ghost">ghost: sung word in solid</option>
@@ -1103,15 +1111,18 @@
                             <option value="punch">punch: zooming capitals</option>
                         </select>
                     </label>
-                    <label for="posterWipeSelect">star transition
+                    <label for="posterWipeSelect" data-poster-style="cards">star transition
                         <select id="posterWipeSelect">
                             <option value="first" selected>intro only</option>
                             <option value="every">every line</option>
                             <option value="off">off (hard cuts)</option>
                         </select>
                     </label>
-                    <span class="inline-check"><input id="posterStarCheckbox" type="checkbox" checked /><label for="posterStarCheckbox">star mark</label></span>
+                    <span class="inline-check" data-poster-style="cards"><input id="posterStarCheckbox" type="checkbox" checked /><label for="posterStarCheckbox">star mark</label></span>
+                    <span class="inline-check" data-poster-style="words" hidden><input id="posterFlashCheckbox" type="checkbox" checked /><label for="posterFlashCheckbox">colour flash on every word</label></span>
+                    <span class="inline-check" data-poster-style="words" hidden><input id="posterNotesCheckbox" type="checkbox" checked /><label for="posterNotesCheckbox">music notes in pauses</label></span>
                 </div>
+                <p class="mini-copy" data-poster-style="words" hidden>Words style: write " / " in a lyric line to force a new row. A line that repeats the previous one and adds words (even after a hyphenated fragment such as "lonta-") keeps building the same phrase. Turn the colour flash off to put the text, with an outline, on a background photo or video.</p>
                 <p class="mini-copy">Mixed look: short lines (1 or 2 words) get capitals with script or a zoom; longer lines get ghost text or serif words. Add images such as a boat or a sun as clips in Tracks.</p>
             </fieldset>
 

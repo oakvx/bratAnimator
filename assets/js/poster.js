@@ -21,15 +21,18 @@
         sans: '"Brat Poster Sans", "Inter Tight", "Arial Black", Arial, sans-serif',
         condensed: '"Brat Poster Condensed", "Stint Ultra Condensed", "Arial Narrow", Impact, sans-serif',
         serif: '"Brat Poster Serif", "Young Serif", Georgia, serif',
-        script: '"Brat Poster Script", "Allura", "Brush Script MT", cursive'
+        script: '"Brat Poster Script", "Allura", "Brush Script MT", cursive',
+        narrow: '"Brat Poster Narrow", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif'
     });
+    const STYLES = Object.freeze(["cards", "words"]);
     // Bundled OFL fonts (see assets/fonts/poster/*-OFL.txt). Paths are
     // relative to the app root; the host registers them with FontFace.
     const FONT_FILES = Object.freeze([
         { family: "Brat Poster Sans", url: "assets/fonts/poster/InterTight-BlackItalic.woff2", descriptors: { style: "italic", weight: "900" } },
         { family: "Brat Poster Condensed", url: "assets/fonts/poster/StintUltraCondensed-Regular.woff2", descriptors: { weight: "400" } },
         { family: "Brat Poster Serif", url: "assets/fonts/poster/YoungSerif-Regular.woff2", descriptors: { weight: "400" } },
-        { family: "Brat Poster Script", url: "assets/fonts/poster/Allura-Regular.woff2", descriptors: { weight: "400" } }
+        { family: "Brat Poster Script", url: "assets/fonts/poster/Allura-Regular.woff2", descriptors: { weight: "400" } },
+        { family: "Brat Poster Narrow", url: "assets/fonts/poster/RobotoCondensed-Regular.woff2", descriptors: { weight: "400" } }
     ].map(Object.freeze));
     const TYPE = {
         ghost: { font: size => "italic 900 " + size + "px " + FONTS.sans, tracking: -0.035 },
@@ -82,6 +85,9 @@
 
     function normalize(style) {
         return {
+            style: STYLES.includes(style?.posterStyle) ? style.posterStyle : "cards",
+            flash: style?.posterFlash !== false,
+            notes: style?.posterNotes !== false,
             look: ["auto", ...LOOKS].includes(style?.posterLook) ? style.posterLook : "auto",
             wipe: WIPES.includes(style?.posterWipe) ? style.posterWipe : "first",
             star: style?.posterStar !== false,
@@ -409,6 +415,7 @@
         const fgFor = k => k < 0 || k % 2 === 1 ? ink : stage;
         const empty = { ops: [], look: null, lineIndex: -1, ordinal: -1 };
         if (!ctx || !(width > 0) || !(height > 0) || !Array.isArray(timeline)) return empty;
+        if (options.style === "words") return buildWordsFrame(ctx, timeline, time, width, height, options, seed, stage, ink);
         const entries = prepare(timeline, options, seed);
         let started = -1;
         let current = null;
@@ -459,6 +466,261 @@
         return frame;
     }
 
+
+    /* ---- "words" style -------------------------------------------------
+       Measured on three more reference clips (30 fps): one condensed sans,
+       words added one by one as they are sung, rows re-centred on what is
+       visible. The first word of a phrase shows about 2.6x larger for five
+       frames, then snaps to size. With "flash" the background cuts on every
+       word between the text colour (with a vignette) and light greys;
+       without it the text sits on the background (or a photo / video) with
+       a dark outline. Music notes appear one at a time in long pauses. */
+    const WORDS = Object.freeze({ bigSeconds: 5 / 30, bigScale: 2.0, size: .115, maxWidth: .66,
+        noteGap: 1.2, noteLead: .25, noteStep: .5 });
+    const WORD_TYPE = { font: size => "400 " + size + "px " + FONTS.narrow, tracking: 0 };
+    const LIGHT_SHADES = Object.freeze([0, .05, .1, .16]);
+    const stripHyphen = text => String(text).replace(/[-\u2010\u2013]$/u, "");
+    const darken = (color, amount) => mix(color, "#000000", amount) || color;
+
+    // A line continues the previous one when it follows it without a pause
+    // and repeats its words (the last one may be a hyphenated fragment:
+    // "per scappare lonta-" -> "per scappare lontano"). Those words show at
+    // once and the new ones keep their timing: the phrase keeps building.
+    function sharedPrefix(previous, words) {
+        if (!previous || words.length < previous.length) return 0;
+        let grew = words.length > previous.length;
+        for (let i = 0; i < previous.length; i += 1) {
+            const a = previous[i].text.toLocaleLowerCase("it");
+            const b = words[i].text.toLocaleLowerCase("it");
+            const last = i === previous.length - 1;
+            if (a === b) continue;
+            if (last && a !== stripHyphen(a) && b.startsWith(stripHyphen(a))) { grew = true; continue; }
+            return 0;
+        }
+        return grew ? previous.length : 0;
+    }
+
+    const wordsCache = new WeakMap();
+    function prepareWords(timeline, options, seed) {
+        let byKey = wordsCache.get(timeline);
+        if (!byKey) { byKey = new Map(); wordsCache.set(timeline, byKey); }
+        const key = options.flash + "|" + seed;
+        if (byKey.has(key)) return byKey.get(key);
+        const entries = [];
+        let previous = null;
+        timeline.forEach((line, index) => {
+            if (!String(line?.text || "").trim()) return;
+            let words = getWords(line).filter(word => !/^\{(ghost|duo|stack|punch)\}$/i.test(word.text));
+            const breaks = new Set();
+            const kept = [];
+            let slash = null;
+            words.forEach(word => {
+                if (word.text === "/" || word.text === "|") {
+                    // The break takes no time of its own: the next word gets it.
+                    breaks.add(kept.length);
+                    slash = slash ?? word.start;
+                } else {
+                    kept.push({ ...word, start: slash === null ? word.start : Math.min(word.start, slash) });
+                    slash = null;
+                }
+            });
+            words = kept;
+            if (!words.length) return;
+            const start = finite(line.displayStart, words[0].start);
+            const end = Math.max(start + 0.05, finite(line.displayEnd, words.at(-1).end));
+            const glued = previous && start - previous.end <= 0.15
+                ? sharedPrefix(previous.words.map(w => ({ text: w.text })), words) : 0;
+            words.forEach((word, i) => {
+                word.start = i < glued ? start : Math.max(start, word.start);
+            });
+            if (glued) {
+                // Natural timing spread the whole line; give the new words
+                // the time that the repeated ones were holding.
+                const fresh = words.slice(glued);
+                const from = start;
+                const to = Math.max(from + 0.05, finite(line.vocalEnd, (fresh.at(-1) || words.at(-1)).end));
+                fresh.forEach((word, i) => { word.start = from + (to - from) * i / fresh.length; });
+                if (!fresh.length) words.forEach(word => { word.start = start; });
+            }
+            const entry = { id: String(line.sourceRowId ?? line.lineIndex ?? index), index, ordinal: entries.length,
+                words, breaks, start, end, big: !glued, text: words.map(w => w.text).join(" ") };
+            entries.push(entry);
+            previous = entry;
+        });
+        // Every word that appears is a cut: one background per cut, never
+        // the same twice in a row (text colour about half of the time).
+        let last = -1;
+        let cut = 0;
+        for (const entry of entries) {
+            entry.shades = entry.words.map((word, i) => {
+                if (i > 0 && word.start === entry.words[i - 1].start) return entry.shades?.[i - 1] ?? last;
+                let pick = noise(seed, "flash:" + cut) < .5 ? 0 : 1 + Math.floor(noise(seed, "shade:" + cut) * LIGHT_SHADES.length);
+                if (pick === last) pick = pick === 0 ? 1 + (cut % LIGHT_SHADES.length) : 0;
+                cut += 1;
+                last = pick;
+                return pick;
+            });
+        }
+        if (byKey.size >= 6) byKey.delete(byKey.keys().next().value);
+        byKey.set(key, entries);
+        return entries;
+    }
+
+    function wordsLayout(ctx, entry, width, height, options) {
+        let cache = layoutCache.get(ctx);
+        if (!cache || cache.generation !== layoutCacheGeneration) {
+            cache = { generation: layoutCacheGeneration, map: new Map() };
+            layoutCache.set(ctx, cache);
+        }
+        const key = JSON.stringify(["words", entry.id, entry.text, [...entry.breaks], width, height,
+            options.fontScale, options.verticalPosition]);
+        if (cache.map.has(key)) return cache.map.get(key);
+        const tokens = entry.words.map(word => display(word.text));
+        const { widths, space } = measureTokens(ctx, tokens, WORD_TYPE);
+        const maxWidth = width * WORDS.maxWidth;
+        let size = height * WORDS.size * options.fontScale;
+        const rowsFor = sz => {
+            const rows = [];
+            let row = null;
+            widths.forEach((w, i) => {
+                const wpx = w * sz / 100;
+                const gap = space * sz / 100;
+                if (!row || entry.breaks.has(i) || (row.items.length && row.width + gap + wpx > maxWidth)) {
+                    row = { items: [], width: 0 };
+                    rows.push(row);
+                }
+                row.width += (row.items.length ? gap : 0) + wpx;
+                row.items.push(i);
+            });
+            return rows;
+        };
+        let rows = rowsFor(size);
+        // Shrink only when a single word is wider than the frame allows or
+        // the rows would not fit vertically.
+        for (let i = 0; i < 30 && (rows.some(r => r.width > width * .9) || rows.length * size * 1.12 > height * .8); i += 1) {
+            size *= .94;
+            rows = rowsFor(size);
+        }
+        const rowOf = [];
+        rows.forEach((row, r) => row.items.forEach(i => { rowOf[i] = r; }));
+        const layout = { size, rows, rowOf, widths: widths.map(w => w * size / 100), space: space * size / 100,
+            bigWidth: widths[0] * size / 100 };
+        if (cache.map.size >= 48) cache.map.delete(cache.map.keys().next().value);
+        cache.map.set(key, layout);
+        return layout;
+    }
+
+    function wordsTextOps(ctx, entry, time, width, height, options, color, outline) {
+        const layout = wordsLayout(ctx, entry, width, height, options);
+        const visible = entry.words.map((word, i) => i === 0 || time >= word.start);
+        const cy = height * (.5 + options.verticalPosition);
+        const base = { color, tracking: 0, outline: outline ? darken(color, .82) : null };
+        if (entry.big && time - entry.start < WORDS.bigSeconds) {
+            const fit = Math.min(WORDS.bigScale, width * .86 / Math.max(1, layout.bigWidth));
+            const size = layout.size * fit;
+            const w = layout.widths[0] * fit;
+            return [{ op: "text", ...base, text: display(entry.words[0].text), font: WORD_TYPE.font(size),
+                x: width / 2 - w / 2, y: cy + size * .36, size, lineWidth: size * .07 }];
+        }
+        const shown = layout.rows.map(row => row.items.filter(i => visible[i])).filter(items => items.length);
+        const step = layout.size * 1.12;
+        const top = cy - shown.length * step / 2;
+        const ops = [];
+        shown.forEach((items, r) => {
+            const rowWidth = items.reduce((sum, i, k) => sum + layout.widths[i] + (k ? layout.space : 0), 0);
+            let x = width / 2 - rowWidth / 2;
+            const y = top + r * step + step / 2 + layout.size * .36;
+            for (const i of items) {
+                ops.push({ op: "text", ...base, text: display(entry.words[i].text), font: WORD_TYPE.font(layout.size),
+                    x, y, size: layout.size, lineWidth: layout.size * .07 });
+                x += layout.widths[i] + layout.space;
+            }
+        });
+        return ops;
+    }
+
+    function notesOps(entries, time, width, height, options, color, outline) {
+        if (!options.notes) return [];
+        // Pauses: before the first line and between lines.
+        let gapStart = 0;
+        let gapEnd = Infinity;
+        for (const entry of entries) {
+            if (entry.start > time) { gapEnd = entry.start; break; }
+            gapStart = Math.max(gapStart, entry.end);
+        }
+        if (gapEnd === Infinity || gapEnd - gapStart < WORDS.noteGap || time < gapStart) return [];
+        const count = clamp(Math.floor((time - gapStart - WORDS.noteLead) / WORDS.noteStep) + 1, 0, 3);
+        if (!count) return [];
+        const size = height * WORDS.size * options.fontScale * 1.25;
+        const kinds = ["single", "beamed", "single"];
+        const widths = { single: size * .55, beamed: size * .9 };
+        const gap = size * .35;
+        const total = kinds.slice(0, count).reduce((sum, k, i) => sum + widths[k] + (i ? gap : 0), 0);
+        let x = width / 2 - total / 2;
+        const y = height * (.5 + options.verticalPosition);
+        const ops = [];
+        for (let i = 0; i < count; i += 1) {
+            ops.push({ op: "note", kind: kinds[i], x, y, size, color, outline: outline ? darken(color, .82) : null });
+            x += widths[kinds[i]] + gap;
+        }
+        return ops;
+    }
+
+    function buildWordsFrame(ctx, timeline, time, width, height, options, seed, stage, ink) {
+        const empty = { ops: [], look: null, lineIndex: -1, ordinal: -1 };
+        if (!ctx || !(width > 0) || !(height > 0) || !Array.isArray(timeline)) return empty;
+        const entries = prepareWords(timeline, options, seed);
+        let current = null;
+        let shade = -1;
+        for (const entry of entries) {
+            if (time < entry.start) break;
+            entry.words.forEach((word, i) => { if (time >= word.start || i === 0) shade = entry.shades[i]; });
+            if (time < entry.end) current = entry;
+        }
+        const ops = [];
+        const frame = { ops, look: current ? "words" : null, lineIndex: current?.index ?? -1,
+            ordinal: current?.ordinal ?? -1, style: "words" };
+        let fg = ink;
+        if (options.flash) {
+            const onInk = shade === 0;
+            const bg = shade < 0 ? stage : onInk ? ink : darken(stage, LIGHT_SHADES[shade - 1]);
+            ops.push({ op: "bg", color: bg, vignette: onInk ? .32 : .07 });
+            fg = onInk ? stage : darken(ink, .2);
+        } else {
+            ops.push({ op: "bg", color: stage, media: true });
+        }
+        const outline = !options.flash;
+        if (current) ops.push(...wordsTextOps(ctx, current, time, width, height, options, fg, outline));
+        else ops.push(...notesOps(entries, time, width, height, options, fg, outline));
+        return frame;
+    }
+
+    function notePath(ctx, kind, x, y, size) {
+        // Eighth note (♪) or two beamed eighths (♫), baseline-centred on y.
+        const head = (cx, cy) => {
+            ctx.moveTo(cx + size * .17, cy);
+            ctx.ellipse(cx, cy, size * .17, size * .12, -.35, 0, Math.PI * 2);
+        };
+        const stem = size * .06;
+        const headY = y + size * .32;
+        const topY = y - size * .55;
+        ctx.beginPath();
+        if (kind === "beamed") {
+            const right = x + size * .9;
+            head(x + size * .17, headY);
+            head(right - size * .17, headY);
+            ctx.rect(x + size * .28, topY, stem, headY - topY);
+            ctx.rect(right - size * .06 - stem + size * .0, topY, stem, headY - topY);
+            ctx.rect(x + size * .28, topY, right - size * .06 - (x + size * .28), size * .16);
+        } else {
+            head(x + size * .17, headY);
+            ctx.rect(x + size * .28, topY, stem, headY - topY);
+            ctx.moveTo(x + size * .28 + stem, topY);
+            ctx.quadraticCurveTo(x + size * .62, topY + size * .25, x + size * .5, topY + size * .55);
+            ctx.quadraticCurveTo(x + size * .52, topY + size * .3, x + size * .28 + stem, topY + size * .22);
+        }
+    }
+
     function starPath(ctx, x, y, r, rot) {
         ctx.beginPath();
         for (let i = 0; i < 10; i += 1) {
@@ -483,9 +745,29 @@
         ctx.shadowBlur = 0;
         for (const item of ops) {
             if (item.op === "bg") {
-                if (drawOptions.textOnly) continue;
+                if (drawOptions.textOnly || (item.media && drawOptions.media)) continue;
                 ctx.fillStyle = item.color;
                 ctx.fillRect(0, 0, width, height);
+                if (item.vignette) {
+                    const g = ctx.createRadialGradient(width / 2, height * .45, 0, width / 2, height * .45, Math.hypot(width, height) * .6);
+                    g.addColorStop(0, "rgba(255,255,255," + (item.vignette * .25) + ")");
+                    g.addColorStop(.45, "rgba(0,0,0,0)");
+                    g.addColorStop(1, "rgba(0,0,0," + item.vignette + ")");
+                    ctx.fillStyle = g;
+                    ctx.fillRect(0, 0, width, height);
+                }
+            } else if (item.op === "note") {
+                ctx.save();
+                notePath(ctx, item.kind, item.x, item.y, item.size);
+                if (item.outline) {
+                    ctx.strokeStyle = item.outline;
+                    ctx.lineWidth = item.size * .09;
+                    ctx.lineJoin = "round";
+                    ctx.stroke();
+                }
+                ctx.fillStyle = item.color;
+                ctx.fill();
+                ctx.restore();
             } else if (item.op === "star") {
                 if (item.bg && drawOptions.textOnly) continue;
                 ctx.fillStyle = item.color;
@@ -529,6 +811,16 @@
                     ctx.lineWidth = item.lineWidth || 1;
                     ctx.strokeText(item.text, item.x, item.y);
                 } else {
+                    if (item.outline) {
+                        // Text over photos and video: dark outline and shadow.
+                        ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+                        ctx.shadowBlur = item.size * .12;
+                        ctx.shadowOffsetY = item.size * .03;
+                        ctx.strokeStyle = item.outline;
+                        ctx.lineWidth = item.lineWidth || item.size * .07;
+                        ctx.strokeText(item.text, item.x, item.y);
+                        ctx.shadowColor = "transparent";
+                    }
                     ctx.fillStyle = item.color;
                     if (item.embolden) {
                         ctx.strokeStyle = item.color;
@@ -545,6 +837,6 @@
         ctx.restore();
     }
 
-    return { LOOKS, WIPES, FONTS, FONT_FILES, INTRO, buildFrame, drawOps, normalize, getWords, clearCache,
+    return { LOOKS, WIPES, STYLES, WORDS, FONTS, FONT_FILES, INTRO, buildFrame, drawOps, normalize, getWords, clearCache,
         WIPE_SECONDS, PUNCH_SECONDS, FADE_SECONDS };
 });

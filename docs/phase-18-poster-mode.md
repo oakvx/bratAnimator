@@ -72,6 +72,40 @@ Measured timings:
   - They are registered with the FontFace API only when poster mode is used,
     awaited before any export and precached for offline use.
 
+## Words style (`posterStyle: "words"`)
+
+Three more reference clips were studied at 1/30 s: one 4:3 clip with colour
+flashes and two 16:9 clips with text over night-city video. They share one
+treatment:
+
+- One condensed sans (bundled: Roboto Condensed 400), centred.
+- Words are added one by one as they are sung. Rows come from the complete
+  line, so a word never jumps to another row. Each row and the block are
+  re-centred on the visible words.
+- The first word of a phrase shows about 2× larger for five frames
+  (0.17 s), then snaps to size. There is no gradual zoom.
+- `/` in a lyric line forces a new row. The break takes no time of its own.
+- A line that follows the previous one without a pause (≤ 0.15 s) and
+  repeats its words continues the phrase. The last word may complete a
+  hyphenated fragment, as in `per / scappare lonta-` followed by
+  `per / scappare lontano`. The repeated words show at once and there is no
+  large first word.
+- Colour flash (`posterFlash`, default on): the background cuts on every
+  word.
+  - It alternates between the text colour (with a vignette, white text) and
+    the background colour or three slightly darker greys (darkened text
+    colour).
+  - It is chosen from the seed, about half of the time on the text colour,
+    never the same twice in a row.
+- Flash off: the text keeps the text colour, with a dark outline and shadow,
+  over the configured background. This includes a background photo or video,
+  as in the night-city clips.
+- Music notes (`posterNotes`, default on): in pauses of 1.2 s or more, ♪ ♫ ♪
+  appear one at a time every 0.5 s. They are drawn as vector shapes, so they
+  do not depend on system fonts.
+- Preset `poster words · purple / white` and editor template
+  **Poster Words** (4:3).
+
 ## UI
 
 - `lyrics display → poster (mixed type, colour swap)`.
