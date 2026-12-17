@@ -299,6 +299,7 @@
     <script src="assets/js/motion.js" defer></script>
     <script src="assets/js/video-security.js" defer></script>
     <script src="assets/js/kinetic.js" defer></script>
+    <script src="assets/js/poster.js" defer></script>
     <script src="assets/js/lyrics-case.js" defer></script>
     <script src="vendor/fflate.min.js" defer></script>
     <script src="assets/js/project-assets.js" defer></script>
@@ -990,6 +991,7 @@
                 <div id="editorTemplateGallery" class="editor-template-gallery">
                     <button type="button" data-template="brat-classic"><strong>Brat Classic</strong><span>Square · green · typewriter</span></button>
                     <button type="button" data-template="kinetic-reels"><strong>Kinetic Reels</strong><span>9:16 · kinetic collage</span></button>
+                    <button type="button" data-template="poster-reels"><strong>Poster Reels</strong><span>9:16 · poster · aqua / white</span></button>
                     <button type="button" data-template="cinematic"><strong>Cinematic</strong><span>16:9 · cinematic scroll</span></button>
                     <button type="button" data-template="music-vertical"><strong>Music Scroll</strong><span>9:16 · synchronized lyrics</span></button>
                 </div>
@@ -1042,6 +1044,7 @@
                         <option value="pink">pink</option>
                         <option value="blue">blue</option>
                         <option value="kinetic-blue">kinetic collage · blue / cream</option>
+                        <option value="poster-aqua">poster · aqua / white</option>
                         <option value="beautiful-lyrics">cinematic</option>
                         <option value="custom">custom</option>
                     </select>
@@ -1066,6 +1069,7 @@
                         <option value="music">music synced scroll</option>
                         <option value="beautiful">cinematic scroll</option>
                         <option value="kinetic">kinetic collage (stacked words)</option>
+                        <option value="poster">poster (mixed type, colour swap)</option>
                     </select>
                 </div>
             </div>
@@ -1084,6 +1088,31 @@
                     </label>
                 </div>
                 <p class="mini-copy">The blue/cream preset keeps a stable background throughout kinetic playback, including fast rap. Timing comes from LRC or enhanced word timestamps.</p>
+            </fieldset>
+
+            <fieldset id="posterSettings" class="v5-block kinetic-settings poster-settings" aria-describedby="posterHelp" hidden>
+                <legend>poster</legend>
+                <p id="posterHelp" class="mini-copy">One lyric line per card. Background and text colours swap on every line, and each line gets its own type treatment. Colours come from the background and text colour controls.</p>
+                <div class="kinetic-setting-grid">
+                    <label for="posterLookSelect">look
+                        <select id="posterLookSelect">
+                            <option value="auto" selected>mixed (automatic)</option>
+                            <option value="ghost">ghost: sung word in solid</option>
+                            <option value="duo">duo: capitals + script</option>
+                            <option value="stack">stack: serif word by word</option>
+                            <option value="punch">punch: zooming capitals</option>
+                        </select>
+                    </label>
+                    <label for="posterWipeSelect">star transition
+                        <select id="posterWipeSelect">
+                            <option value="first" selected>intro only</option>
+                            <option value="every">every line</option>
+                            <option value="off">off (hard cuts)</option>
+                        </select>
+                    </label>
+                    <span class="inline-check"><input id="posterStarCheckbox" type="checkbox" checked /><label for="posterStarCheckbox">star mark</label></span>
+                </div>
+                <p class="mini-copy">Mixed look: short lines (1 or 2 words) get capitals with script or a zoom; longer lines get ghost text or serif words. Add images such as a boat or a sun as clips in Tracks.</p>
             </fieldset>
 
             <div class="row color-row">

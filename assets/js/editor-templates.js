@@ -27,6 +27,13 @@
                 lyricsDisplayModeSelect: "kinetic", animationModeSelect: "word", exportFpsSelect: "30"
             })
         }),
+        "poster-reels": Object.freeze({
+            name: "Poster Reels", description: "Vertical poster cards with swapping colours and mixed type.",
+            controls: Object.freeze({
+                formatPresetSelect: "vertical", themePresetSelect: "poster-aqua",
+                lyricsDisplayModeSelect: "poster", animationModeSelect: "word", exportFpsSelect: "30"
+            })
+        }),
         "cinematic": Object.freeze({
             name: "Cinematic", description: "Widescreen presentation with cinematic lyric scroll.",
             controls: Object.freeze({

@@ -43,6 +43,7 @@ body[data-ui-mode="simple"] .advanced-only { display:none !important; }
 .kinetic-setting-grid > label { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px; }
 .kinetic-setting-grid output { font:11px var(--font-mono); }
 .kinetic-setting-grid input[type="range"] { grid-column:1/-1; margin:0; }
+.kinetic-setting-grid select { grid-column:1/-1; width:100%; }
 body[data-ui-mode="simple"] #section-design>.tool-strip { display:none; }
 body[data-ui-mode="simple"] #editCanvasBtn { display:none; }
 @media (max-width:700px) {

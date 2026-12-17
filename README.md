@@ -125,9 +125,11 @@ Design properties:
 
 ## Rendering model
 
-Four text modes: **Brat**, **Music**, **Cinematic** and **Kinetic Collage**.
+Five text modes: **Brat**, **Music**, **Cinematic**, **Kinetic Collage** and **Poster**.
 
 Kinetic Collage uses resolution-independent 2D word packing: variable font sizes, adjacency constraints and safe canvas margins. Each stanza gets its own stable, isolated canvas; stanzas are separated by blank LRC lines or `[Verse]` / `[Chorus]` headings. Words appear at their timestamps with no fade, scale or automatic palette swap — the whole stanza is auto-fitted rather than split after a fixed word count. Preview and export share the same compositor and cached geometry.
+
+**Poster** shows one lyric line per card. Background and text colours swap on every line and each line gets one of four type treatments: *ghost* (outlined line, sung word filled), *duo* (pale condensed capitals with the last word in script), *stack* (serif words added one by one) and *punch* (capitals zooming in from the first word). An optional star grows from the star mark into the first line. The fonts are bundled OFL subsets (Poppins, Bebas Neue, Abril Fatface, Great Vibes) under `assets/fonts/poster/`, loaded only in this mode and awaited before export. Details: [phase 18](docs/phase-18-poster-mode.md).
 
 **Timed syllable continuations:** In Brat typewriter/word/chunk animation, imported TTML or Enhanced LRC can split one word into several timed fragments. An incomplete fragment receives a temporary trailing hyphen, removed when the final segment starts. Original lyrics and timestamps stay untouched. See [timed syllable continuations](docs/syllable-continuations.md).
 
@@ -307,6 +309,7 @@ sw.js                 service worker
 | Multitrack Audio Mixer (phase 16) | [docs/phase-16-audio-mixer.md](docs/phase-16-audio-mixer.md) |
 | Editor layout audit (phase 17) | [phase-17-editor-layout-audit.md](docs/phase-17-editor-layout-audit.md) |
 | Professional Timeline (phase 17) | [phase-17-professional-timeline.md](docs/phase-17-professional-timeline.md) |
+| Poster mode (phase 18) | [phase-18-poster-mode.md](docs/phase-18-poster-mode.md) |
 | Supabase and TikTok | [supabase-tiktok-setup.md](docs/supabase-tiktok-setup.md) |
 
 ## License

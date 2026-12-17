@@ -100,7 +100,7 @@
         add(design, colors, ["#bgColorInput", "#contrastRatio", "#backgroundFillTypeSelect",
             "#letterChunkSizeInput"]);
         const motion = createGroup(design, "style-motion", "Lyric animation");
-        add(design, motion, ["#musicModeNote", "#kineticSettings", ".music-options"]);
+        add(design, motion, ["#musicModeNote", "#kineticSettings", "#posterSettings", ".music-options"]);
         const media = createGroup(design, "style-background", "Background media");
         add(design, media, ["#backgroundFileInput"]);
         const library = createGroup(design, "style-library", "Presets & utilities");
