@@ -28,9 +28,9 @@
             })
         }),
         "poster-reels": Object.freeze({
-            name: "Poster Reels", description: "Vertical poster cards with swapping colours and mixed type.",
+            name: "Poster Reels", description: "4:3 poster cards with swapping colours and mixed type.",
             controls: Object.freeze({
-                formatPresetSelect: "vertical", themePresetSelect: "poster-aqua",
+                formatPresetSelect: "classic", themePresetSelect: "poster-aqua",
                 lyricsDisplayModeSelect: "poster", animationModeSelect: "word", exportFpsSelect: "30"
             })
         }),

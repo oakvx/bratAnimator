@@ -5,7 +5,7 @@ const { TEMPLATES, applyTemplate } = require("../assets/js/editor-templates.js")
 function documentFixture() {
     const ids = ["formatPresetSelect","themePresetSelect","lyricsDisplayModeSelect","animationModeSelect","exportFpsSelect"];
     const choices = {
-        formatPresetSelect: ["square","vertical","story","landscape","cover"],
+        formatPresetSelect: ["square","vertical","story","landscape","classic","cover"],
         themePresetSelect: ["classic","dark-green","white-label","pink","blue","kinetic-blue","poster-aqua","custom"],
         lyricsDisplayModeSelect: ["brat","music","beautiful","kinetic","poster"],
         animationModeSelect: ["typewriter","word","letter-chunks","phrase","line","fade"],

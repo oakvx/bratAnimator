@@ -124,7 +124,7 @@
         "mixed (automatic)": "misto (automatico)", "ghost: sung word in solid": "fantasma: parola cantata piena",
         "duo: capitals + script": "duo: maiuscole + corsivo", "stack: serif word by word": "pila: graziato parola per parola",
         "punch: zooming capitals": "colpo: maiuscole con zoom", "intro only": "solo all'inizio", "every line": "a ogni riga",
-        "off (hard cuts)": "no (stacchi netti)", "9:16 · poster · aqua / white": "9:16 · poster · acqua / bianco",
+        "off (hard cuts)": "no (stacchi netti)", "4:3 · poster · aqua / white": "4:3 · poster · acqua / bianco",
         "One lyric line per card. Background and text colours swap on every line, and each line gets its own type treatment. Colours come from the background and text colour controls.": "Una riga di testo per schermata. Sfondo e testo si scambiano i colori a ogni riga e ogni riga ha il suo stile tipografico. I colori sono quelli di sfondo e testo impostati qui sotto.",
         "Mixed look: short lines (1 or 2 words) get capitals with script or a zoom; longer lines get ghost text or serif words. Add images such as a boat or a sun as clips in Tracks.": "Stile misto: le righe brevi (1 o 2 parole) diventano maiuscole con corsivo o con zoom, quelle lunghe testo fantasma o graziato. Immagini come una barca o un sole si aggiungono come clip in Tracce.",
         "words on screen": "parole sullo schermo", "size contrast": "contrasto dimensioni", "transition speed": "velocità transizione",
