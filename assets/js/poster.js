@@ -88,6 +88,7 @@
             style: STYLES.includes(style?.posterStyle) ? style.posterStyle : "cards",
             flash: style?.posterFlash !== false,
             notes: style?.posterNotes !== false,
+            motion: clamp(finite(style?.posterMotion, 1), 0, 2),
             look: ["auto", ...LOOKS].includes(style?.posterLook) ? style.posterLook : "auto",
             wipe: WIPES.includes(style?.posterWipe) ? style.posterWipe : "first",
             star: style?.posterStar !== false,
@@ -475,8 +476,17 @@
        word between the text colour (with a vignette) and light greys;
        without it the text sits on the background (or a photo / video) with
        a dark outline. Music notes appear one at a time in long pauses. */
-    const WORDS = Object.freeze({ bigSeconds: 5 / 30, bigScale: 2.0, size: .115, maxWidth: .66,
-        noteGap: 1.2, noteLead: .25, noteStep: .5 });
+    const WORDS = Object.freeze({ bigSeconds: 5 / 30, bigSize: .34, size: .145, maxWidth: .72,
+        noteGap: 1.2, noteLead: .25, noteStep: .5,
+        // Measured frame by frame: what snaps and what moves.
+        slideSeconds: 2 / 30,   // a word added on the same row: the row slides, motion-blurred
+        enterSeconds: 2 / 30,   // a new word settles from a slight slant and blur
+        ghostSeconds: 1 / 30,   // big word -> normal size: a snap with a one-frame blur trail
+        zoomIn: .25,            // "camera" after each word: slow push-in per second ...
+        zoomOut: .3,            // ... or a pull-back that eases out ...
+        zoomOutTau: .5,         // ... or still
+        calmMotion: .17,        // without colour flash (text over video) the camera barely moves
+        flickerHz: 30 });
     const WORD_TYPE = { font: size => "400 " + size + "px " + FONTS.narrow, tracking: 0 };
     const LIGHT_SHADES = Object.freeze([0, .05, .1, .16]);
     const stripHyphen = text => String(text).replace(/[-\u2010\u2013]$/u, "");
@@ -560,6 +570,10 @@
                 last = pick;
                 return pick;
             });
+            entry.motions = entry.words.map((word, i) => {
+                const roll = noise(seed, "move:" + entry.ordinal + ":" + i);
+                return roll < .4 ? "in" : roll < .6 ? "out" : "still";
+            });
         }
         if (byKey.size >= 6) byKey.delete(byKey.keys().next().value);
         byKey.set(key, entries);
@@ -610,32 +624,96 @@
         return layout;
     }
 
-    function wordsTextOps(ctx, entry, time, width, height, options, color, outline) {
-        const layout = wordsLayout(ctx, entry, width, height, options);
-        const visible = entry.words.map((word, i) => i === 0 || time >= word.start);
-        const cy = height * (.5 + options.verticalPosition);
-        const base = { color, tracking: 0, outline: outline ? darken(color, .82) : null };
-        if (entry.big && time - entry.start < WORDS.bigSeconds) {
-            const fit = Math.min(WORDS.bigScale, width * .86 / Math.max(1, layout.bigWidth));
-            const size = layout.size * fit;
-            const w = layout.widths[0] * fit;
-            return [{ op: "text", ...base, text: display(entry.words[0].text), font: WORD_TYPE.font(size),
-                x: width / 2 - w / 2, y: cy + size * .36, size, lineWidth: size * .07 }];
-        }
-        const shown = layout.rows.map(row => row.items.filter(i => visible[i])).filter(items => items.length);
+    // Zoom of the "camera" dt seconds after a word event.
+    function zoomAt(kind, dt, amount) {
+        if (kind === "in") return 1 + WORDS.zoomIn * amount * Math.max(0, dt);
+        if (kind === "out") return 1 + WORDS.zoomOut * amount * Math.exp(-Math.max(0, dt) / WORDS.zoomOutTau);
+        return 1;
+    }
+    // Positions of a set of visible words, centred row by row, scaled by
+    // `scale` around the block centre.
+    function placeWords(layout, set, width, cy, scale) {
+        const shown = layout.rows.map(row => row.items.filter(i => set.has(i))).filter(items => items.length);
         const step = layout.size * 1.12;
         const top = cy - shown.length * step / 2;
-        const ops = [];
+        const cx = width / 2;
+        const out = new Map();
         shown.forEach((items, r) => {
             const rowWidth = items.reduce((sum, i, k) => sum + layout.widths[i] + (k ? layout.space : 0), 0);
-            let x = width / 2 - rowWidth / 2;
+            let x = cx - rowWidth / 2;
             const y = top + r * step + step / 2 + layout.size * .36;
             for (const i of items) {
-                ops.push({ op: "text", ...base, text: display(entry.words[i].text), font: WORD_TYPE.font(layout.size),
-                    x, y, size: layout.size, lineWidth: layout.size * .07 });
+                out.set(i, { x: cx + (x - cx) * scale, y: cy + (y - cy) * scale, size: layout.size * scale,
+                    width: layout.widths[i] * scale, row: r });
                 x += layout.widths[i] + layout.space;
             }
         });
+        return out;
+    }
+
+    function wordsTextOps(ctx, entry, time, width, height, options, color, outline) {
+        const layout = wordsLayout(ctx, entry, width, height, options);
+        const cy = height * (.5 + options.verticalPosition);
+        const amount = (options.flash ? 1 : WORDS.calmMotion) * options.motion;
+        const base = { color, tracking: 0, outline: outline ? darken(color, .82) : null };
+        // The current word event: the latest word that has started.
+        let ev = 0;
+        entry.words.forEach((word, i) => { if (time >= word.start) ev = i; });
+        while (ev > 0 && entry.words[ev - 1].start === entry.words[ev].start) ev -= 1;
+        const evTime = ev === 0 ? entry.start : entry.words[ev].start;
+        const visible = new Set(entry.words.map((w, i) => i).filter(i => i === 0 || time >= entry.words[i].start));
+        let scale = zoomAt(entry.motions[ev], time - evTime, amount);
+        let ghost = 0;
+        if (entry.big && ev === 0) {
+            // The large first word has a near-constant height on screen
+            // (measured), not a fixed multiple of the normal size.
+            const fit = Math.max(1, Math.min(WORDS.bigSize * height * options.fontScale / layout.size,
+                width * .86 / Math.max(1, layout.bigWidth)));
+            const dt = time - entry.start;
+            if (dt < WORDS.bigSeconds) scale *= fit;
+            else if (dt < WORDS.bigSeconds + WORDS.ghostSeconds) ghost = fit;  // snap, one blurred trail frame
+        }
+        const now = placeWords(layout, visible, width, cy, scale);
+        const ops = [];
+        const push = (i, at, extra = {}) => ops.push({ op: "text", ...base, text: display(entry.words[i].text),
+            font: WORD_TYPE.font(at.size), x: at.x, y: at.y, size: at.size, lineWidth: at.size * .07, ...extra });
+        if (ghost) {
+            const trail = placeWords(layout, visible, width, cy, ghost);
+            for (const [i, at] of trail) push(i, at, { alpha: .22, blur: at.size * .12, outline: null });
+        }
+        // Word added: rows that only gained words slide (motion blur); a
+        // new row is a snap. The new word settles from a slant and blur.
+        const since = time - evTime;
+        let before = null;
+        if (ev > 0 && since < Math.max(WORDS.slideSeconds, WORDS.enterSeconds)) {
+            const prevSet = new Set([...visible].filter(i => entry.words[i].start < evTime || i === 0));
+            let prevEv = 0;
+            entry.words.forEach((word, i) => { if (word.start < evTime) prevEv = i; });
+            while (prevEv > 0 && entry.words[prevEv - 1].start === entry.words[prevEv].start) prevEv -= 1;
+            const prevTime = prevEv === 0 ? entry.start : entry.words[prevEv].start;
+            before = placeWords(layout, prevSet, width, cy, zoomAt(entry.motions[prevEv], evTime - prevTime, amount));
+        }
+        const newRows = new Set();
+        if (before) for (const i of visible) if (!before.has(i) && ![...before.keys()].some(k => layout.rowOf[k] === layout.rowOf[i])) newRows.add(layout.rowOf[i]);
+        for (const [i, at] of now) {
+            if (!before) { push(i, at); continue; }
+            const fresh = !before.has(i);
+            const rowGrew = !newRows.has(layout.rowOf[i]) && [...visible].some(k => !before.has(k) && layout.rowOf[k] === layout.rowOf[i]);
+            if (!fresh && rowGrew && since < WORDS.slideSeconds) {
+                const q = easeOutCubic(since / WORDS.slideSeconds);
+                const from = before.get(i);
+                push(i, { ...at, x: from.x + (at.x - from.x) * q, y: from.y + (at.y - from.y) * q },
+                    { blur: Math.min(at.size * .07, Math.abs(at.x - from.x) * .08) * (1 - q) });
+            } else if (fresh && since < WORDS.enterSeconds) {
+                // A new row enters slanted for a frame; a word joining a row
+                // only carries the row's motion blur.
+                const q = since / WORDS.enterSeconds;
+                const ownRow = newRows.has(layout.rowOf[i]);
+                push(i, at, { skew: ownRow ? -.28 * (1 - q) : 0, blur: at.size * (ownRow ? .05 : .07) * (1 - q) });
+            } else {
+                push(i, at);
+            }
+        }
         return ops;
     }
 
@@ -683,8 +761,13 @@
         let fg = ink;
         if (options.flash) {
             const onInk = shade === 0;
-            const bg = shade < 0 ? stage : onInk ? ink : darken(stage, LIGHT_SHADES[shade - 1]);
-            ops.push({ op: "bg", color: bg, vignette: onInk ? .32 : .07 });
+            // The flash background also flickers frame to frame: light
+            // shades jump between greys, the colour pulses in brightness.
+            const tick = Math.floor(time * WORDS.flickerHz);
+            const jitter = noise(seed, "flicker:" + tick);
+            const bg = shade < 0 ? stage : onInk ? ink
+                : darken(stage, clamp(LIGHT_SHADES[shade - 1] + (jitter - .5) * .14 * options.motion, 0, .3));
+            ops.push({ op: "bg", color: bg, vignette: onInk ? .26 + .14 * jitter * options.motion : .07 });
             fg = onInk ? stage : darken(ink, .2);
         } else {
             ops.push({ op: "bg", color: stage, media: true });
@@ -794,6 +877,13 @@
                 ctx.globalAlpha = item.alpha ?? 1;
                 ctx.font = item.font;
                 setTracking(ctx, item.tracking || 0);
+                if (item.blur > .3) ctx.filter = "blur(" + item.blur.toFixed(1) + "px)";
+                if (item.skew) {
+                    // Slant around the glyph baseline (a one-frame entry move).
+                    ctx.translate(item.x, item.y);
+                    ctx.transform(1, 0, item.skew, 1, 0, 0);
+                    ctx.translate(-item.x, -item.y);
+                }
                 if (item.rotate) {
                     ctx.translate(item.pivotX ?? item.x, item.y);
                     ctx.rotate(item.rotate);

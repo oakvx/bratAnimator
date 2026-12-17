@@ -127,7 +127,7 @@
         "off (hard cuts)": "no (stacchi netti)",
         "poster style": "stile poster", "cards: one line, mixed type": "schede: una riga, caratteri misti",
         "words: phrase built word by word": "parole: frase costruita parola per parola",
-        "colour flash on every word": "lampo di colore a ogni parola", "music notes in pauses": "note musicali nelle pause",
+        "colour flash on every word": "lampo di colore a ogni parola", "music notes in pauses": "note musicali nelle pause", "movement": "movimento",
         "poster words · purple / white": "poster parole · viola / bianco", "4:3 · word by word · purple flash": "4:3 · parola per parola · lampi viola",
         "Words style: write \" / \" in a lyric line to force a new row. A line that repeats the previous one and adds words (even after a hyphenated fragment such as \"lonta-\") keeps building the same phrase. Turn the colour flash off to put the text, with an outline, on a background photo or video.": "Stile parole: scrivi \" / \" in una riga per andare a capo. Una riga che ripete la precedente e aggiunge parole (anche dopo un pezzo con trattino come \"lonta-\") continua la stessa frase. Togli il lampo di colore per mettere il testo, con il contorno, su una foto o un video di sfondo.", "4:3 · poster · aqua / white": "4:3 · poster · acqua / bianco",
         "One lyric line per card. Background and text colours swap on every line, and each line gets its own type treatment. Colours come from the background and text colour controls.": "Una riga di testo per schermata. Sfondo e testo si scambiano i colori a ogni riga e ogni riga ha il suo stile tipografico. I colori sono quelli di sfondo e testo impostati qui sotto.",

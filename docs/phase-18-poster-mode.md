@@ -82,8 +82,8 @@ treatment:
 - Words are added one by one as they are sung. Rows come from the complete
   line, so a word never jumps to another row. Each row and the block are
   re-centred on the visible words.
-- The first word of a phrase shows about 2× larger for five frames
-  (0.17 s), then snaps to size. There is no gradual zoom.
+- The first word of a phrase shows large for five frames (0.17 s), then
+  snaps to size. See the table below for what snaps and what moves.
 - `/` in a lyric line forces a new row. The break takes no time of its own.
 - A line that follows the previous one without a pause (≤ 0.15 s) and
   repeats its words continues the phrase. The last word may complete a
@@ -105,6 +105,28 @@ treatment:
   do not depend on system fonts.
 - Preset `poster words · purple / white` and editor template
   **Poster Words** (4:3).
+
+### What snaps and what moves
+
+The clips were made in After Effects, and 30 fps sampling can make a quick
+move look like a cut. Each change was classified from the text bounding box
+measured on every frame, plus a sharpness ratio that detects motion blur, and
+then checked by eye on frame strips:
+
+| Change | Behaviour in the reference | Implementation |
+| --- | --- | --- |
+| Background colour on a new word (flash) | Snap, one frame | Snap |
+| Light background while holding | Flickers between greys almost every frame; the colour background pulses | Per-frame flicker (`posterMotion` scales it) |
+| Large first word → normal size | Snap after five frames, with a faint blurred trail for one frame | Snap plus a one-frame blurred trail |
+| Word added on the same row | The row slides to its new centre in about two frames, with motion blur | Two-frame eased slide; the slide and the new word are blurred |
+| Word starting a new row | Rows above jump at once (snap); the new word is slanted for one or two frames | Snap; the new word settles from a slant and blur over two frames |
+| While text holds | "Camera" restarts on every word: slow push-in (+20–25 %/s), pull-back that eases out, or still. Strong with colour flash, about +4 %/s over video | Seeded per word: in 40 %, out 20 %, still 40 %; ×0.17 without flash; `posterMotion` 0–200 % |
+| Cards style (first clip) | Cuts are real one-frame cuts; text is static while it holds (frame difference ≈ 0.3) | Unchanged |
+
+- The normal size is 0.145 × frame height, measured on the cleanest clip.
+- The large word has a near-constant height on screen (about 0.27 of the
+  frame), so it is a fixed size (0.34 × height, fitted to 86 % of the width),
+  not a multiple of the normal size.
 
 ## UI
 

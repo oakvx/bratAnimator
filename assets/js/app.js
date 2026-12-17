@@ -463,6 +463,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 posterStyle: "cards",
                 posterFlash: true,
                 posterNotes: true,
+                posterMotion: 1,
                 musicAlign: "left",
                 musicWordHighlight: true,
                 musicActiveScale: 1.16,
@@ -3425,6 +3426,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 posterStyle: document.getElementById("posterStyleSelect")?.value || state.style.posterStyle || "cards",
                 posterFlash: document.getElementById("posterFlashCheckbox") ? document.getElementById("posterFlashCheckbox").checked : state.style.posterFlash !== false,
                 posterNotes: document.getElementById("posterNotesCheckbox") ? document.getElementById("posterNotesCheckbox").checked : state.style.posterNotes !== false,
+                posterMotion: clamp(Number(document.getElementById("posterMotionInput")?.value ?? Math.round((state.style.posterMotion ?? 1) * 100)) / 100, 0, 2),
                 musicAlign: musicAlignSelect?.value || state.style.musicAlign || "left",
                 musicWordHighlight: Boolean(wordHighlightCheckbox?.checked),
                 musicActiveScale: (Number(musicActiveScaleInput?.value) || 116) / 100,
@@ -3455,7 +3457,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 });
             }
             if (state.style.lyricsMode === "poster") ensurePosterFonts();
-            for (const [inputId, outputId, suffix] of [["kineticVariationInput", "kineticVariationValue", "%"]]) {
+            for (const [inputId, outputId, suffix] of [["kineticVariationInput", "kineticVariationValue", "%"], ["posterMotionInput", "posterMotionValue", "%"]]) {
                 const input = document.getElementById(inputId);
                 const output = document.getElementById(outputId);
                 if (input && output) output.textContent = input.value + suffix;
@@ -3485,6 +3487,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             if (document.getElementById("posterStyleSelect")) document.getElementById("posterStyleSelect").value = style.posterStyle || "cards";
             if (document.getElementById("posterFlashCheckbox")) document.getElementById("posterFlashCheckbox").checked = style.posterFlash !== false;
             if (document.getElementById("posterNotesCheckbox")) document.getElementById("posterNotesCheckbox").checked = style.posterNotes !== false;
+            if (document.getElementById("posterMotionInput")) document.getElementById("posterMotionInput").value = Math.round((style.posterMotion ?? 1) * 100);
             if (musicAlignSelect) musicAlignSelect.value = style.musicAlign || "left";
             if (wordHighlightCheckbox) wordHighlightCheckbox.checked = style.musicWordHighlight !== false;
             if (musicActiveScaleInput) musicActiveScaleInput.value = Math.round((style.musicActiveScale || 1.16) * 100);
@@ -3523,7 +3526,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 blue: { bgColor: "#6db7ff", textColor: "#06111f", fontScale: 1.02, blur: 0.45, verticalPosition: 0, stretch: 0.98, letterSpacing: 0, lineSpacing: 0.92, wordAnimation: { mode: "scale", intensity: 0.62, color: "#ffffff" } },
                 "kinetic-blue": { lyricsMode: "kinetic", bgColor: "#205392", textColor: "#f8f5ed", backgroundFill: { type: "solid", color2: "#205392", angle: 135 }, colorSwap: { enabled: false, unit: "line", interval: 1 }, fontFamily: "Arial, Helvetica, sans-serif", fontScale: 1, blur: 0, stretch: 1, letterSpacing: 0, kineticWords: 6, kineticVariation: 72, kineticMotion: 0 },
                 "poster-aqua": { lyricsMode: "poster", bgColor: "#fdfdfd", textColor: "#10cbd0", backgroundFill: { type: "solid", color2: "#fdfdfd", angle: 135 }, colorSwap: { enabled: false, unit: "line", interval: 1 }, fontScale: 1, blur: 0, verticalPosition: 0, stretch: 1, letterSpacing: 0, posterLook: "auto", posterWipe: "first", posterStar: true, posterStyle: "cards" },
-                "poster-words": { lyricsMode: "poster", bgColor: "#ffffff", textColor: "#8a0091", backgroundFill: { type: "solid", color2: "#ffffff", angle: 135 }, colorSwap: { enabled: false, unit: "line", interval: 1 }, fontScale: 1, blur: 0, verticalPosition: 0, stretch: 1, letterSpacing: 0, posterStyle: "words", posterFlash: true, posterNotes: true },
+                "poster-words": { lyricsMode: "poster", bgColor: "#ffffff", textColor: "#8a0091", backgroundFill: { type: "solid", color2: "#ffffff", angle: 135 }, colorSwap: { enabled: false, unit: "line", interval: 1 }, fontScale: 1, blur: 0, verticalPosition: 0, stretch: 1, letterSpacing: 0, posterStyle: "words", posterFlash: true, posterNotes: true, posterMotion: 1 },
                 "beautiful-lyrics": { bgColor: "#07090d", textColor: "#f5f5f7", fontFamily: APPLE_LIKE_FONT_STACK, fontScale: 1.00, blur: 0.00, verticalPosition: 0, stretch: 1, letterSpacing: -2, lineSpacing: 1.00, lyricsMode: "beautiful", musicAlign: "center", musicActiveScale: 1.22, musicDimOpacity: 0.20, musicScrollPosition: 0.52, musicWordHighlight: true, wordAnimation: { mode: "progress", intensity: 0.86, color: "#ffffff" }, beautifulDynamicBg: true, beautifulSideVocals: true, beautifulMotion: 0.86, beautifulDepth: 0.96, beautifulGlow: 0.88, beautifulEdgeFade: 0.92 },
                 "beautiful-live": { bgColor: "#07090d", textColor: "#f5f5f7", fontFamily: APPLE_LIKE_FONT_STACK, fontScale: 1.00, blur: 0.00, verticalPosition: 0, stretch: 1, letterSpacing: -2, lineSpacing: 1.00, lyricsMode: "beautiful", musicAlign: "center", musicActiveScale: 1.22, musicDimOpacity: 0.20, musicScrollPosition: 0.52, musicWordHighlight: true, wordAnimation: { mode: "glow", intensity: 0.90, color: "#ffffff" }, beautifulDynamicBg: true, beautifulSideVocals: true, beautifulMotion: 0.86, beautifulDepth: 0.96, beautifulGlow: 0.88, beautifulEdgeFade: 0.92 }
             };
@@ -5189,7 +5192,7 @@ async function updateExportEstimate() {
         formatPresetSelect?.addEventListener("change", applyFormatPreset);
         exportSizeSelect?.addEventListener("change", applyFormatPreset);
         themePresetSelect?.addEventListener("change", () => applyStylePreset(themePresetSelect.value));
-        [animationModeSelect, lyricsDisplayModeSelect, musicAlignSelect, wordHighlightCheckbox, musicActiveScaleInput, musicDimOpacityInput, musicScrollPositionInput, wordAnimationModeSelect, wordAnimationIntensityInput, wordAnimationColorInput, document.getElementById("kineticVariationInput"), document.getElementById("posterLookSelect"), document.getElementById("posterWipeSelect"), document.getElementById("posterStarCheckbox"), document.getElementById("posterStyleSelect"), document.getElementById("posterFlashCheckbox"), document.getElementById("posterNotesCheckbox"), beautifulDynamicBgCheckbox, beautifulSideVocalsCheckbox, beautifulMotionInput, beautifulDepthInput, beautifulGlowInput, beautifulEdgeFadeInput, bgColorInput, textColorInput, backgroundFillTypeSelect, gradientColorInput, gradientAngleInput, colorSwapEnabledCheckbox, colorSwapUnitSelect, colorSwapIntervalInput, fontFamilySelect, fontScaleInput, blurInput, verticalPositionInput, stretchInput, letterSpacingInput, letterChunkSizeInput, lineSpacingInput, safeZonesCheckbox].forEach((control) => {
+        [animationModeSelect, lyricsDisplayModeSelect, musicAlignSelect, wordHighlightCheckbox, musicActiveScaleInput, musicDimOpacityInput, musicScrollPositionInput, wordAnimationModeSelect, wordAnimationIntensityInput, wordAnimationColorInput, document.getElementById("kineticVariationInput"), document.getElementById("posterLookSelect"), document.getElementById("posterWipeSelect"), document.getElementById("posterStarCheckbox"), document.getElementById("posterStyleSelect"), document.getElementById("posterFlashCheckbox"), document.getElementById("posterNotesCheckbox"), document.getElementById("posterMotionInput"), beautifulDynamicBgCheckbox, beautifulSideVocalsCheckbox, beautifulMotionInput, beautifulDepthInput, beautifulGlowInput, beautifulEdgeFadeInput, bgColorInput, textColorInput, backgroundFillTypeSelect, gradientColorInput, gradientAngleInput, colorSwapEnabledCheckbox, colorSwapUnitSelect, colorSwapIntervalInput, fontFamilySelect, fontScaleInput, blurInput, verticalPositionInput, stretchInput, letterSpacingInput, letterChunkSizeInput, lineSpacingInput, safeZonesCheckbox].forEach((control) => {
             control?.addEventListener("input", () => {
                 if (themePresetSelect && [bgColorInput, textColorInput, backgroundFillTypeSelect, gradientColorInput, gradientAngleInput, colorSwapEnabledCheckbox, colorSwapUnitSelect, colorSwapIntervalInput, fontFamilySelect, fontScaleInput, blurInput, verticalPositionInput, stretchInput, letterSpacingInput, letterChunkSizeInput, lineSpacingInput].includes(control)) {
                     themePresetSelect.value = "custom";

@@ -228,7 +228,7 @@ test("words style: the first word shows large for five frames, then words build 
     const big = poster.buildFrame(ctx, wordsTimeline, 1.05, 768, 576, WORDS, 1, wordsPalette);
     assert.equal(big.style, "words");
     assert.deepEqual(texts(big), ["per"]);
-    const after = poster.buildFrame(ctx, wordsTimeline, 1 + 6 / 30, 768, 576, WORDS, 1, wordsPalette);
+    const after = poster.buildFrame(ctx, wordsTimeline, 1 + 7 / 30, 768, 576, WORDS, 1, wordsPalette);
     assert.deepEqual(texts(after), ["per"]);
     assert.ok(textOps(big)[0].size > textOps(after)[0].size * 1.8);
     assert.deepEqual(texts(poster.buildFrame(ctx, wordsTimeline, 2.2, 768, 576, WORDS, 1, wordsPalette)),
@@ -288,4 +288,56 @@ test("words style without flash keeps the background for photos and video and ou
     const frame = poster.buildFrame(ctx, wordsTimeline, 2.2, 1024, 576, { ...WORDS, posterFlash: false }, 1, palette);
     assert.deepEqual(frame.ops.filter(op => op.op === "bg").map(op => op.media), [true]);
     assert.ok(textOps(frame).every(op => op.outline && op.color === palette.text));
+});
+
+test("words style: big word snaps to size with a single blurred trail frame", () => {
+    const ctx = canvasContext();
+    const trail = textOps(poster.buildFrame(ctx, wordsTimeline, 1 + 5.5 / 30, 768, 576, WORDS, 1, wordsPalette));
+    assert.equal(trail.length, 2);
+    assert.ok(trail[0].blur > 0 && trail[0].alpha < .5 && trail[0].size > trail[1].size * 1.8);
+    assert.ok(!trail[1].blur);
+});
+
+test("words style: a word on the same row slides in two frames, a new row snaps", () => {
+    const ctx = canvasContext();
+    const tl = [line("tell me / now", 1, 4, 0)];   // tell 1.0, me ~1.75, now ~2.5 ("/" time goes to "now")
+    const at = t => textOps(poster.buildFrame(ctx, tl, t, 768, 576, { ...WORDS, posterMotion: 0 }, 1, wordsPalette));
+    const meStart = tl[0].timedWords[1].start;
+    const sliding = at(meStart + 1 / 30).find(op => op.text === "tell");
+    const settled = at(meStart + 3 / 30).find(op => op.text === "tell");
+    const before = at(meStart - 1 / 30).find(op => op.text === "tell");
+    assert.ok(sliding.blur > 0);
+    assert.ok(sliding.x < before.x && sliding.x > settled.x);
+    assert.ok(!settled.blur);
+    const nowStart = tl[0].timedWords[2].start;
+    const tellAtRow = at(nowStart + 1 / 30).find(op => op.text === "tell");
+    assert.ok(!tellAtRow.blur, "existing rows jump to the new layout");
+    const fresh = at(nowStart + 1 / 30).find(op => op.text === "now");
+    assert.ok(fresh.skew < 0 && fresh.blur > 0);
+    assert.ok(!at(nowStart + 3 / 30).find(op => op.text === "now").skew);
+});
+
+test("words style: the camera zooms in, out or holds after each word; motion 0 is still", () => {
+    const ctx = canvasContext();
+    const tl = [line("uno due tre quattro cinque sei sette otto", 0, 8, 0)];
+    const kinds = new Set();
+    for (let w = 0; w < 8; w += 1) {
+        const size = t => textOps(poster.buildFrame(ctx, tl, t, 768, 576, WORDS, 5, wordsPalette)).at(-1).size;
+        const a = size(w + .3), b = size(w + .9);
+        kinds.add(Math.abs(b - a) < .01 ? "still" : b > a ? "in" : "out");
+        const still = t => textOps(poster.buildFrame(ctx, tl, t, 768, 576, { ...WORDS, posterMotion: 0 }, 5, wordsPalette)).at(-1).size;
+        assert.equal(still(w + .3), still(w + .9));
+    }
+    assert.ok(kinds.size >= 2);
+});
+
+test("words style: the flash background flickers frame to frame on light shades", () => {
+    const ctx = canvasContext();
+    const tl = [line("uno due tre quattro cinque sei", 0, 6, 0)];
+    const colors = new Set();
+    for (let f = 0; f < 60; f += 1) colors.add(bg(poster.buildFrame(ctx, tl, f / 30, 768, 576, WORDS, 2, wordsPalette)));
+    assert.ok(colors.size > 8);
+    const calm = new Set();
+    for (let f = 0; f < 60; f += 1) calm.add(bg(poster.buildFrame(ctx, tl, f / 30, 768, 576, { ...WORDS, posterMotion: 0 }, 2, wordsPalette)));
+    assert.ok(calm.size <= 6);
 });

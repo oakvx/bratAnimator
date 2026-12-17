@@ -1120,6 +1120,10 @@
                     </label>
                     <span class="inline-check" data-poster-style="cards"><input id="posterStarCheckbox" type="checkbox" checked /><label for="posterStarCheckbox">star mark</label></span>
                     <span class="inline-check" data-poster-style="words" hidden><input id="posterFlashCheckbox" type="checkbox" checked /><label for="posterFlashCheckbox">colour flash on every word</label></span>
+                    <label for="posterMotionInput" data-poster-style="words" hidden>movement
+                        <output id="posterMotionValue" for="posterMotionInput">100%</output>
+                        <input id="posterMotionInput" type="range" min="0" max="200" step="5" value="100" />
+                    </label>
                     <span class="inline-check" data-poster-style="words" hidden><input id="posterNotesCheckbox" type="checkbox" checked /><label for="posterNotesCheckbox">music notes in pauses</label></span>
                 </div>
                 <p class="mini-copy" data-poster-style="words" hidden>Words style: write " / " in a lyric line to force a new row. A line that repeats the previous one and adds words (even after a hyphenated fragment such as "lonta-") keeps building the same phrase. Turn the colour flash off to put the text, with an outline, on a background photo or video.</p>
