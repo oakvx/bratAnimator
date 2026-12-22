@@ -16,7 +16,8 @@
     root.BratScene3D = api;
 })(typeof globalThis !== "undefined" ? globalThis : window, function () {
     "use strict";
-    const SCENES = Object.freeze(["chrome", "tunnel", "particles", "ferro", "city", "windows"]);
+    const SCENES = Object.freeze(["chrome", "tunnel", "particles", "ferro", "city", "windows",
+        "campfire", "pond", "gulf", "vinyl", "silk", "cellar", "drive"]);
     const WORD_MODES = Object.freeze(["auto", "word", "line"]);
     const clamp = (n, low = 0, high = 1) => Math.max(low, Math.min(high, n));
     const finite = (n, fallback) => Number.isFinite(Number(n)) ? Number(n) : fallback;
@@ -24,14 +25,23 @@
 
     const FONTS = Object.freeze({
         wide: { css: '900 {size}px "Brat Scene Wide", "Arial Black", Impact, sans-serif', upper: false },
-        tall: { css: '900 {size}px "Brat Scene Tall", "Brat Scene Wide", Impact, "Arial Black", sans-serif', upper: true }
+        tall: { css: '900 {size}px "Brat Scene Tall", "Brat Scene Wide", Impact, "Arial Black", sans-serif', upper: true },
+        serif: { css: '400 {size}px "Brat Scene Serif", Georgia, "Times New Roman", serif', upper: false },
+        script: { css: '400 {size}px "Brat Scene Script", "Brush Script MT", "Segoe Script", cursive', upper: false },
+        slim: { css: '400 {size}px "Brat Scene Slim", "Brat Scene Tall", Impact, sans-serif', upper: true },
+        italic: { css: 'italic 900 {size}px "Brat Scene Italic", "Arial Black", Arial, sans-serif', upper: false }
     });
     // Bundled OFL fonts (assets/fonts/scene3d/*-OFL.txt), registered by the host.
     const FONT_FILES = Object.freeze([
         { family: "Brat Scene Wide", url: "assets/fonts/scene3d/Unbounded-Latin.woff2", descriptors: { weight: "900" } },
         { family: "Brat Scene Wide", url: "assets/fonts/scene3d/Unbounded-Cyrillic.woff2",
             descriptors: { weight: "900", unicodeRange: "U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116" } },
-        { family: "Brat Scene Tall", url: "assets/fonts/scene3d/Anton-Latin.woff2", descriptors: { weight: "400 900" } }
+        { family: "Brat Scene Tall", url: "assets/fonts/scene3d/Anton-Latin.woff2", descriptors: { weight: "400 900" } },
+        // The softer scenes share the fonts bundled for the poster type.
+        { family: "Brat Scene Serif", url: "assets/fonts/poster/YoungSerif-Regular.woff2", descriptors: { weight: "400" } },
+        { family: "Brat Scene Script", url: "assets/fonts/poster/Allura-Regular.woff2", descriptors: { weight: "400" } },
+        { family: "Brat Scene Slim", url: "assets/fonts/poster/StintUltraCondensed-Regular.woff2", descriptors: { weight: "400" } },
+        { family: "Brat Scene Italic", url: "assets/fonts/poster/InterTight-BlackItalic.woff2", descriptors: { style: "italic", weight: "900" } }
     ].map(Object.freeze));
 
     // ------------------------------------------------------------- options
@@ -409,7 +419,10 @@ void main(){ vec3 c=texture(uTex,vUv).rgb*4.; for(int x=-1;x<=1;x+=2)for(int y=-
     const UP_FS = `in vec2 vUv; out vec4 frag; uniform sampler2D uTex, uBase; uniform vec2 uStep; uniform float uSpread;
 void main(){ vec3 c=vec3(0); float t=0.; for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){ float w=(x==0?2.:1.)*(y==0?2.:1.); c+=w*texture(uTex,vUv+uStep*vec2(x,y)).rgb; t+=w; }
   frag=vec4(texture(uBase,vUv).rgb+c/t*uSpread,1.); }`;
-    const POST_FS = `in vec2 vUv; out vec4 frag; uniform sampler2D uTex, uBloom; uniform float uBloomAmount, uShift, uVignette, uFlash; uniform int uTransparent;
+    const POST_FS = `in vec2 vUv; out vec4 frag; uniform sampler2D uTex, uBloom; uniform float uBloomAmount, uShift, uVignette, uFlash, uFilm; uniform int uTransparent;
+// Film response (ACES, fit by Stephen Hill), as used in most 3D packages.
+vec3 film(vec3 c){ c=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*c; c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.4329510)+.238081);
+  return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*c,0.,1.); }
 vec3 scene(vec2 uv){ return texture(uTex,uv).rgb; }
 void main(){
   vec2 c=vUv-.5; float r2=dot(c,c); vec2 o=c*r2*uShift*.12;
@@ -418,7 +431,7 @@ void main(){
   col+=texture(uBloom,vUv).rgb*uBloomAmount;
   col*=1.+uFlash;
   col*=1.-uVignette*r2*1.7;
-  vec3 over=max(col-.82,0.); col=min(col,.82)+.18*(1.-exp(-over/.18));
+  if(uFilm>0.) col=film(col*uFilm/.6); else { vec3 over=max(col-.82,0.); col=min(col,.82)+.18*(1.-exp(-over/.18)); }
   float a=uTransparent==1?clamp(max(mid.a,max(col.r,max(col.g,col.b))),0.,1.):1.;
   col=pow(max(col,0.),vec3(1./2.2));
   col+=(h21(gl_FragCoord.xy)-.5)/255.;
@@ -428,6 +441,10 @@ void main(){
     // ------------------------------------------------------------ renderer
     const factories = new Map();
     function register(name, draw) { factories.set(name, draw); }
+    // Scenes with 3D models live in assets/js/stage and load when first needed.
+    const STAGE_HOST = "assets/js/stage/host.js";
+    const stages = new Map();
+    function registerStage(name, path) { stages.set(name, path); }
 
     function createRenderer({ document, canvas = document.createElement("canvas") }) {
         const attributes = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false,
@@ -436,7 +453,35 @@ void main(){
         if (!gl) return null;
         let lost = false;
         let assets = null;
-        canvas.addEventListener("webglcontextlost", event => { event.preventDefault(); lost = true; assets = null; });
+        // Host of the model scenes: made on demand, forgotten with the context.
+        let host = null;
+        const built = new Map(), jobs = new Map();
+        const address = path => new URL(path, document.baseURI).href;
+        function forgetStages() {
+            host?.then(item => item.dispose()).catch(() => {});
+            host = null; built.clear(); jobs.clear();
+        }
+        /* Resolves to true when the scene can be drawn at once. */
+        function prepare(name) {
+            if (!stages.has(name)) return Promise.resolve(factories.has(name));
+            if (jobs.has(name)) return jobs.get(name);
+            host = host || import(address(STAGE_HOST)).then(module => module.createHost({ gl, canvas, document }));
+            const owner = host;
+            const job = owner.then(item => item.build(address(stages.get(name))).then(stage => {
+                if (owner !== host) return false;
+                built.set(name, { host: item, stage });
+                return true;
+            })).catch(error => {
+                console.warn("3D scene unavailable: " + name, error);
+                if (jobs.get(name) === job) jobs.delete(name);
+                if (owner === host && !built.size) host = null;
+                return false;
+            });
+            jobs.set(name, job);
+            return job;
+        }
+        const isReady = name => stages.has(name) ? built.has(name) : factories.has(name);
+        canvas.addEventListener("webglcontextlost", event => { event.preventDefault(); lost = true; assets = null; forgetStages(); });
         canvas.addEventListener("webglcontextrestored", () => { lost = false; });
         const raster = document.createElement("canvas");
         const pen = raster.getContext("2d", { willReadFrequently: true });
@@ -729,8 +774,8 @@ void main(){
         function render({ width, height, time, cues, signal, options, transparent = false }) {
             if (lost || gl.isContextLost()) return null;
             if (!assets) assets = setup();
-            const scene = factories.get(options.scene);
-            if (!scene) return null;
+            const scene = factories.get(options.scene), model = built.get(options.scene);
+            if (!scene && !model) return null;
             width = Math.max(2, Math.round(width)); height = Math.max(2, Math.round(height));
             if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
             const out = target(width, height);
@@ -743,6 +788,8 @@ void main(){
                 uEnvTurn: Math.sin(signal.flow * 0.55) * 0.7, uCam: [0, 0, 6], uVP: M.identity()
             };
             const current = cueAt(cues, time);
+            const arrange = (words, measure, box) => layoutWords(words, measure, { width: box.width * clamp(options.size, 0.3, 1.12),
+                height: box.height * Math.min(1.12, options.size), max: (box.max || Infinity) * options.size });
             const HALF = 0.42;      // half the field of view on the short side, in radians
             const g = {
                 gl, M, V, ease, clamp, mix, noise, signal, options, colors, time, width, height, aspect, transparent, cues, luminance,
@@ -762,6 +809,12 @@ void main(){
                     if (mirror) view = M.multiply(view, M.scale(1, -1, 1));
                     shared.uVP = M.multiply(M.perspective(half, aspect, near, far), view);
                     shared.uCam = mirror ? [eye[0], -eye[1], eye[2]] : eye;
+                },
+                /* World position of a point given on screen (−0.5…0.5) at a distance. */
+                place(eye, look, distance, x, y, half = HALF) {
+                    const forward = V.unit(V.sub(look, eye)), right = V.unit(V.cross(forward, [0, 1, 0])), up = V.cross(right, forward);
+                    const size = g.view(distance, half);
+                    return [0, 1, 2].map(i => eye[i] + forward[i] * distance + right[i] * x * size.width + up[i] * y * size.height);
                 },
                 /* Visible size of the frame at a distance from the camera. */
                 view(distance, half = HALF) {
@@ -798,11 +851,29 @@ void main(){
                 glyph: (text, face) => glyph(text, face, options),
                 /* Words of a cue placed inside a box, in world units. */
                 layout(cue, face, box) {
-                    const words = cue.words;
-                    const size = options.size;
-                    return layoutWords(words, word => glyph(word.text, face, options).width,
-                        { width: box.width * Math.min(1.12, Math.max(0.3, size)), height: box.height * Math.min(1.12, size), max: (box.max || Infinity) * size });
+                    return arrange(cue.words, word => glyph(word.text, face, options).width, box);
                 },
+                arrange,
+                /* A picture painted once with 2D canvas and kept as a texture. */
+                picture(key, limit, w, h, paint) {
+                    return remember(key, limit, () => {
+                        const sheet = document.createElement("canvas");
+                        sheet.width = w; sheet.height = h;
+                        paint(sheet.getContext("2d"), w, h);
+                        const handle = gl.createTexture();
+                        gl.bindTexture(gl.TEXTURE_2D, handle);
+                        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+                        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
+                        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+                        gl.generateMipmap(gl.TEXTURE_2D);
+                        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+                        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+                        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+                        return handle;
+                    }, handle => gl.deleteTexture(handle));
+                },
+                /* A canvas for reading pixels back, shared by every caller. */
+                pen, raster,
                 /* One word: front face with bevel plus extruded walls. */
                 word(text, face, model, { color = colors.ink, side = color, metal = 0, emit = 0, sideEmit = 0, depth = 0.25,
                     bevel: round = 1, alpha = 1, fog = 0, fogColor = [0, 0, 0], floor = -1e6 } = {}) {
@@ -827,12 +898,22 @@ void main(){
             gl.clearColor(...(transparent ? [0, 0, 0, 0] : [...colors.bg, 1]));
             gl.clearDepth(1);
             gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-            const look = scene(g) || {};
+            let look, picture = out.resolved.tex;
+            if (model) {
+                const done = model.host.render(model.stage, { time, signal, options, colors, cues, current, cue: g.cue, width, height, aspect, transparent,
+                    near: g.near, view: g.view, noise, font: face => fontOf(face, options),
+                    layout: (words, measure, box) => arrange(words, measure, box) });
+                look = done.look; picture = done.texture;
+                gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+                gl.disable(gl.CULL_FACE); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.POLYGON_OFFSET_FILL); gl.colorMask(true, true, true, true); gl.blendEquation(gl.FUNC_ADD);
+            } else {
+                look = scene(g) || {};
+                gl.bindFramebuffer(gl.READ_FRAMEBUFFER, out.main);
+                gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, out.resolved.fbo);
+                gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+            }
 
-            // Resolve, bloom, finish.
-            gl.bindFramebuffer(gl.READ_FRAMEBUFFER, out.main);
-            gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, out.resolved.fbo);
-            gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+            // Bloom, finish.
             g.state({ depth: false });
             const pass = (where, name, fragment, values) => {
                 gl.bindFramebuffer(gl.FRAMEBUFFER, where ? where.fbo : null);
@@ -841,14 +922,14 @@ void main(){
                 draw(quad());
             };
             const step = item => [1 / item.width, 1 / item.height];
-            pass(out.levels[0], "bright", BRIGHT_FS, { uTex: out.resolved.tex, uStep: step(out.resolved), uCut: assets.float ? (look.cut ?? 1) : 0.85 });
+            pass(out.levels[0], "bright", BRIGHT_FS, { uTex: picture, uStep: step(out.resolved), uCut: assets.float ? (look.cut ?? 1) : 0.85 });
             for (let i = 1; i < out.levels.length; i++) pass(out.levels[i], "down", DOWN_FS, { uTex: out.levels[i - 1].tex, uStep: step(out.levels[i - 1]) });
             let glow = out.levels[4];
             for (let i = 3; i >= 0; i--) {
                 pass(out.sums[i], "up", UP_FS, { uTex: glow.tex, uBase: out.levels[i].tex, uStep: step(glow), uSpread: 0.85 });
                 glow = out.sums[i];
             }
-            pass(null, "post", POST_FS, { uTex: out.resolved.tex, uBloom: glow.tex, uBloomAmount: (look.bloom ?? 0.35) * options.glow,
+            pass(null, "post", POST_FS, { uTex: picture, uFilm: look.film ?? 0, uBloom: glow.tex, uBloomAmount: (look.bloom ?? 0.35) * options.glow,
                 uShift: look.shift ?? 0, uVignette: look.vignette ?? 0.25, uFlash: look.flash ?? 0, uTransparent: transparent ? 1 : 0 });
             gl.bindVertexArray(null);
             return canvas;
@@ -858,15 +939,17 @@ void main(){
         function clearText() {
             if (!assets) return;
             for (const [key, value] of [...assets.store]) { value.free(value.item); assets.store.delete(key); }
+            for (const { host: item } of built.values()) item.clearText();
         }
         function dispose() {
             lost = true;
             assets = null;
+            forgetStages();
             gl.getExtension("WEBGL_lose_context")?.loseContext();
         }
-        return Object.freeze({ canvas, render, clearText, dispose, get lost() { return lost || gl.isContextLost(); } });
+        return Object.freeze({ canvas, render, prepare, isReady, clearText, dispose, get lost() { return lost || gl.isContextLost(); } });
     }
 
     return Object.freeze({ SCENES, WORD_MODES, FONT_FILES, normalize, buildCues, cueAt, layoutWords, distanceField, contour, bevel,
-        createRenderer, register, toLinear, COMMON });
+        createRenderer, register, registerStage, toLinear, COMMON });
 });

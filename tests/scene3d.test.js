@@ -11,8 +11,9 @@ const line = (words, displayEnd) => {
         displayEnd: displayEnd ?? words.at(-1)[2], timedWords };
 };
 
-test("there are six scenes and unknown settings fall back to safe values", () => {
-    assert.deepEqual([...Scene3D.SCENES], ["chrome", "tunnel", "particles", "ferro", "city", "windows"]);
+test("the scenes are known and unknown settings fall back to safe values", () => {
+    assert.deepEqual([...Scene3D.SCENES], ["chrome", "tunnel", "particles", "ferro", "city", "windows",
+        "campfire", "pond", "gulf", "vinyl", "silk", "cellar", "drive"]);
     const plain = Scene3D.normalize({ scene3dScene: "nope", scene3dReact: "abc", scene3dCamera: 99, scene3dGlow: -4, scene3dWords: 3 });
     assert.equal(plain.scene, "chrome");
     assert.equal(plain.react, 1);

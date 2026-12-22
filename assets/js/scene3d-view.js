@@ -14,15 +14,25 @@
     const Reactive = load("BratReactive", "./reactive.js");
 
     // ---- demo: what a scene shows before there are lyrics or music --------
-    const DEMO_LENGTH = 7.2;
+    const DEMO_LENGTH = 7.4;
     const demoLine = (words, start, step) => {
         const timedWords = words.map((text, index) => ({ text, start: start + index * step, end: start + (index + 1) * step }));
         const end = timedWords[timedWords.length - 1].end;
         return { text: words.join(" "), timedWords, displayStart: start, vocalEnd: end, displayEnd: end + 0.3 };
     };
-    const DEMO_TIMELINE = Object.freeze([
-        demoLine(["brat", "animator"], 0.3, 0.9), demoLine(["feel", "the", "bass"], 2.7, 0.6), demoLine(["dance", "forever"], 5.1, 0.9)
-    ]);
+    const DEMO_WORDS = Object.freeze({
+        en: [["your", "words"], ["in", "time", "with", "music"], ["become", "a", "video"]],
+        it: [["le", "tue", "parole"], ["a", "tempo", "di", "musica"], ["diventano", "un", "video"]],
+        ru: [["твои", "слова"], ["в", "ритме", "музыки"], ["станут", "видео"]],
+        zh: [["你的", "歌词"], ["跟着", "音乐"], ["变成", "视频"]]
+    });
+    const demos = new Map();
+    function demoTimeline(language) {
+        const key = Object.keys(DEMO_WORDS).find(code => String(language || "").toLowerCase().startsWith(code)) || "en";
+        if (!demos.has(key)) demos.set(key, Object.freeze(DEMO_WORDS[key].map((words, i) => ({ ...demoLine(words, 0.3 + i * 2.35, 1.75 / words.length), displayEnd: 0.3 + (i + 1) * 2.35 }))));
+        return demos.get(key);
+    }
+    const DEMO_TIMELINE = demoTimeline("en");
     // A 128 bpm club loop described by formulas, on the same scale as Reactive.
     function demoSignal(time, amount = 1) {
         const beat = 60 / 128, phase = (time % beat) / beat, off = ((time + beat / 2) % beat) / beat;
@@ -36,6 +46,7 @@
     }
 
     const SIZES = [720, 540, 400, 300];         // preview short side, in pixels
+    const RETRY = 15000;                        // ms before asking again for a scene that failed to load
     const SLOW_FRAME = 40;                      // ms between frames that count as slow
 
     /* sources(): values that change when the project's audio changes.
@@ -70,6 +81,33 @@
             return fonts;
         }
 
+        // Scenes with 3D models arrive the first time they are used.
+        const failed = new Map();
+        function loadScene(name, retry = false) {
+            const target = getRenderer();
+            if (!target || !target.prepare || target.isReady(name)) return Promise.resolve(Boolean(target));
+            if (!retry && now() - (failed.get(name) ?? -Infinity) < RETRY) return Promise.resolve(false);
+            failed.delete(name);
+            return target.prepare(name).then(done => {
+                if (!done && !target.lost) failed.set(name, now());
+                return done;
+            });
+        }
+        const waiting = new Set();
+        // Shown for the moment it takes: the project colours and the current words.
+        function drawHolding(ctx, width, height, time, options, cues, transparent) {
+            const cue = cues[Scene3D.cueAt(cues, time)];
+            ctx.save();
+            ctx.globalAlpha = 1; ctx.filter = "none";
+            if (!transparent) { ctx.fillStyle = options.bg; ctx.fillRect(0, 0, width, height); }
+            const text = (cue ? cue.words.filter(word => word.start <= time).map(word => word.text).join(" ") : "") || "•••";
+            ctx.fillStyle = options.ink; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            const size = Math.min(width, height) * 0.1;
+            ctx.font = "700 " + size + "px Arial, sans-serif";
+            ctx.fillText(text, width / 2, height / 2, width * 0.9);
+            ctx.restore();
+        }
+
         // Re-analyse only when the audio really changed. Dragging a clip
         // produces many changes in a row, so wait for a short pause.
         function watch(wait = delay) {
@@ -98,11 +136,12 @@
         }
 
         // Resolves when fonts and the analysis of the current audio are in.
-        async function ready() {
+        async function ready(style) {
             await loadFonts();
+            const scene = await loadScene(Scene3D.normalize(style).scene, true);
             let seen;
             do { seen = watch(0); await seen; } while (seen !== watch(0));
-            return Boolean(getRenderer()) && !getRenderer().lost;
+            return Boolean(scene && getRenderer()) && !getRenderer().lost;
         }
 
         function pace() {
@@ -121,6 +160,17 @@
             if (preview) pace();
             const options = Scene3D.normalize(style);
             const cues = Scene3D.buildCues(timeline, options.words);
+            if (target.isReady && !target.isReady(options.scene) && !target.lost) {
+                if (waiting.has(options.scene) || now() - (failed.get(options.scene) ?? -Infinity) >= RETRY) {
+                    if (!waiting.has(options.scene)) {
+                        waiting.add(options.scene);
+                        loadScene(options.scene).then(() => { waiting.delete(options.scene); onReady(); });
+                    }
+                    drawHolding(ctx, width, height, time, options, cues, transparent);
+                    return true;
+                }
+                return false;
+            }
             const signal = demo ? demoSignal(time, options.react) : Reactive.combine(track, cues, time, options.react);
             const scale = preview ? Math.min(1, SIZES[level] / Math.min(width, height)) : 1;
             const picture = target.render({ width: width * scale, height: height * scale, time, cues, signal, options, transparent });
@@ -144,5 +194,5 @@
         });
     }
 
-    return Object.freeze({ DEMO_LENGTH, DEMO_TIMELINE, demoSignal, createController });
+    return Object.freeze({ DEMO_LENGTH, DEMO_TIMELINE, demoTimeline, demoSignal, createController });
 });

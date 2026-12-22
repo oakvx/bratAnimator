@@ -94,3 +94,28 @@ test("the demo is alive, bounded and repeatable", () => {
     }
     assert.ok(SceneView.DEMO_TIMELINE.at(-1).vocalEnd < SceneView.DEMO_LENGTH);
 });
+
+test("a scene that is still loading shows the words, then the scene", async () => {
+    const loaded = new Set(), asked = [];
+    let arrive;
+    const renders = [], drawn = [];
+    const renderer = { lost: false, clearText() {}, isReady: name => loaded.has(name), render(frame) { renders.push(frame); return {}; },
+        prepare(name) { asked.push(name); return new Promise(resolve => { arrive = ok => { if (ok) loaded.add(name); resolve(ok); }; }); } };
+    let refreshed = 0;
+    const { view, advance } = setup({ renderer, onReady: () => { refreshed++; } });
+    advance(100000);
+    const ctx = { ...context(), fillRect() {}, fillText(text) { drawn.push(text); } };
+    const draw = () => view.draw(ctx, 100, 100, 1.9, { style: { scene3dScene: "campfire" }, timeline });
+    assert.equal(draw(), true); assert.equal(draw(), true);
+    assert.deepEqual(asked, ["campfire"], "asked once, not on every frame");
+    assert.equal(renders.length, 0);
+    assert.equal(drawn[0], "words");
+    arrive(false); await new Promise(resolve => setTimeout(resolve, 5));
+    assert.equal(draw(), false, "after a failure the caller draws plain text");
+    assert.equal(asked.length, 1);
+    advance(16000); draw(); arrive(true); await new Promise(resolve => setTimeout(resolve, 5));
+    assert.equal(asked.length, 2, "tried again later");
+    assert.ok(refreshed >= 1);
+    assert.equal(draw(), true);
+    assert.equal(renders.length, 1);
+});
