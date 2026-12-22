@@ -339,23 +339,52 @@
         { family: "Brat Wall Wide", url: "assets/fonts/scene3d/Unbounded-Latin.woff2", descriptors: { weight: "900" } },
         { family: "Brat Wall Wide", url: "assets/fonts/scene3d/Unbounded-Cyrillic.woff2", descriptors: { weight: "900", unicodeRange: "U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116" } }
     ].map(Object.freeze));
-    const PAGE_WORDS = 26, TRIES = 420, LAND = 0.17, LEAD = 0.2;     // the camera moves just before the word
+    const FULL = 44, PART = 30, PAIR = 24, APART = 6, TRIES = 420, LAND = 0.17, LEAD = 0.2;     // the camera moves just before the word
     const spring = (t, speed = 9) => t <= 0 ? 0 : t > 6 ? 1 : 1 - (1 + speed * t) * Math.exp(-speed * t);
 
-    // Lines of one stanza, split at a line when they are too many for a frame.
+    // One stanza, one sheet: when it ends the next one starts on a clean canvas.
+    // Two short stanzas share a sheet; one that could not be read any more (a
+    // long rap verse) is cut at its lines into sheets of about the same size.
     const pageCache = new WeakMap();
+    function stanzasOf(timeline) {
+        const marked = timeline.some(line => line?.stanzaIndex > 0), stanzas = [];
+        let last = null;
+        for (const line of timeline) {
+            const words = String(line?.text || "").trim() ? getWords(line) : [];
+            if (!words.length) { last = null; continue; }
+            const fresh = !last || (marked ? last.stanzaIndex !== line.stanzaIndex : startsNewStanza(last, line));
+            if (fresh) stanzas.push({ lines: [], count: 0 });
+            const stanza = stanzas[stanzas.length - 1];
+            stanza.lines.push({ words, end: finite(line.displayEnd, words[words.length - 1].end) });
+            stanza.count += words.length;
+            last = line;
+        }
+        return stanzas;
+    }
+    function sheetsOf(stanza) {
+        if (stanza.count <= FULL) return [stanza];
+        const parts = Math.ceil(stanza.count / PART), sheets = [];
+        let before = 0;
+        for (const line of stanza.lines) {
+            const index = Math.min(parts - 1, Math.floor((before + line.words.length / 2) / stanza.count * parts));
+            (sheets[index] ||= { lines: [], count: 0, cut: true }).lines.push(line);
+            sheets[index].count += line.words.length;
+            before += line.words.length;
+        }
+        return sheets.filter(Boolean);
+    }
     function pagesOf(timeline) {
         if (pageCache.has(timeline)) return pageCache.get(timeline);
-        const pages = [];
-        let page = null;
-        timeline.forEach((line, i) => {
-            const words = String(line?.text || "").trim() ? getWords(line) : [];
-            if (!words.length) { page = null; return; }
-            if (!page || startsNewStanza(timeline[i - 1], line) || page.words.length + words.length > PAGE_WORDS) pages.push(page = { id: pages.length, words: [], end: 0 });
-            page.words.push(...words);
-            page.end = Math.max(page.end, finite(line.displayEnd, words[words.length - 1].end));
+        const sheets = [];
+        for (const sheet of stanzasOf(timeline).flatMap(sheetsOf)) {
+            const last = sheets[sheets.length - 1], end = last && Math.max(...last.lines.map(line => line.end));
+            const together = last && !last.paired && !last.cut && !sheet.cut && last.count + sheet.count <= PAIR && sheet.lines[0].words[0].start - end <= APART;
+            if (together) { last.lines.push(...sheet.lines); last.count += sheet.count; last.paired = true; } else sheets.push({ ...sheet, lines: [...sheet.lines] });
+        }
+        const pages = sheets.map((sheet, id) => {
+            const words = sheet.lines.flatMap(line => line.words).sort((a, b) => a.start - b.start);
+            return { id, words, start: words[0].start, end: Math.max(...sheet.lines.map(line => line.end)) };
         });
-        for (const item of pages) { item.words.sort((a, b) => a.start - b.start); item.start = item.words[0].start; }
         pages.forEach((item, i) => { if (pages[i + 1]) item.end = Math.min(item.end, pages[i + 1].start); });
         pageCache.set(timeline, pages);
         return pages;
@@ -485,6 +514,6 @@
         }
         ctx.restore();
     }
-    return { FONT_FILES, buildWallFrame, drawWall, buildFrame, buildTimelineFrame, buildTimelineFrameTrusted, timelineFrameKeyTrusted,
+    return { FONT_FILES, buildWallFrame, drawWall, pagesOf, buildFrame, buildTimelineFrame, buildTimelineFrameTrusted, timelineFrameKeyTrusted,
         clearGeometryCache, getWords, normalize, rowCounts };
 });

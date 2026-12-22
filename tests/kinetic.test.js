@@ -257,3 +257,29 @@ test("trusted frame identity changes only at visible word and stanza boundaries"
         else seen.set(k, frame.groups);
     }
 });
+
+const stanza = (words, index, start, step = 0.4) => Array.from({ length: Math.ceil(words / 6) }, (_, i) => {
+    const count = Math.min(6, words - i * 6), from = start + i * 6 * step;
+    return { ...line(Array.from({ length: count }, (_, w) => `w${index}${i}${w}`).join(" "), from, from + count * step, index * 100 + i), stanzaIndex: index };
+});
+const sheets = timeline => kinetic.pagesOf(timeline).map(page => page.words.length);
+
+test("wall: each stanza gets its own sheet and the next one starts clean", () => {
+    const song = [...stanza(24, 0, 0), ...stanza(20, 1, 10), ...stanza(30, 2, 20)];
+    assert.deepEqual(sheets(song), [24, 20, 30]);
+    const [first, second] = kinetic.pagesOf(song);
+    assert.ok(first.end <= second.start);
+});
+
+test("wall: two short stanzas share a sheet, never three, and not across a long break", () => {
+    assert.deepEqual(sheets([...stanza(8, 0, 0), ...stanza(7, 1, 4), ...stanza(6, 2, 8), ...stanza(24, 3, 12)]), [15, 6, 24]);
+    assert.deepEqual(sheets([...stanza(8, 0, 0), ...stanza(7, 1, 30)]), [8, 7]);
+});
+
+test("wall: a pause inside a marked stanza does not break it, an endless verse is cut evenly at its lines", () => {
+    const paused = [...stanza(12, 0, 0), ...stanza(12, 0, 12), ...stanza(24, 1, 20)];
+    assert.deepEqual(sheets(paused), [24, 24]);
+    const rap = sheets(stanza(120, 0, 0, 0.2));
+    assert.equal(rap.length, 4);
+    assert.ok(Math.max(...rap) - Math.min(...rap) <= 6, rap.join());
+});
