@@ -51,7 +51,7 @@ body.studio-editor-maximized #studioEditorChrome > .window { border-radius:0; }
 #studioEditorChrome .editor-body { display:grid; grid-template-columns:minmax(300px,360px) minmax(0,1fr);
   flex:1 1 auto; min-height:0; overflow:hidden; }
 body.panel-closed #studioEditorChrome .editor-body { grid-template-columns:minmax(0,1fr); }
-#studioEditorChrome .status-bar { flex:0 0 auto; }
+#studioEditorChrome .status-bar { display:none; }
 #studioEditorChrome .status-bar-field { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #studioEditorChrome .status-bar-field span { color:var(--ink-muted); }
 
@@ -62,18 +62,8 @@ body.panel-closed #studioEditorChrome .editor-body { grid-template-columns:minma
   background:#ffffe1; border-bottom:1px solid #d9d29c; }
 #studioEditorChrome .recovery-banner span { flex:1; }
 #studioEditorChrome .editor-tab-strip { position:sticky; top:0; z-index:5; padding:6px 6px 0; background:var(--w7-surface); }
-#studioEditorChrome .editor-tabs { flex-wrap:nowrap; }
-#studioEditorChrome .editor-tabs button { flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #studioEditorChrome .editor-section { display:none; min-width:0; margin:0 6px; }
 #studioEditorChrome .editor-section.active:not([hidden]) { display:block; }
-#studioEditorChrome .editor-section.active ~ .editor-section.active { margin-top:6px; }
-#studioEditorChrome .editor-section:last-of-type { margin-bottom:8px; }
-#studioEditorChrome .section-title { font-size:13px; }
-#studioEditorChrome .inspector-group { min-width:0; margin:0 0 10px; }
-#studioEditorChrome fieldset.inspector-group { display:block; }
-#studioEditorChrome .inspector-group-heading { font-weight:600; }
-#studioEditorChrome details.inspector-group { padding:2px 0; }
-#studioEditorChrome .inspector-group-description { margin:0 0 6px; color:var(--ink-muted); font-size:11px; }
 #studioEditorChrome .text-settings legend,#studioEditorChrome .v5-block legend { font-weight:600; }
 
 /* area di lavoro a destra */
@@ -82,17 +72,15 @@ body.panel-closed #studioEditorChrome .editor-body { grid-template-columns:minma
   gap:6px; flex:1 1 auto; min-width:0; min-height:0; padding:6px; }
 #studioEditorChrome .stage-wrap { border:1px solid #a0aab3; background:#fff; }
 #studioEditorChrome .stage-toolbar { padding:4px 6px; border-bottom:1px solid #d5dbe0; background:linear-gradient(#fdfdfd,#eef2f6); }
-#studioEditorChrome .stage-title strong { font-weight:600; }
 #studioEditorChrome .stage-canvas-zone { background:#2b2b2b; padding:10px; }
 #studioEditorChrome .stage-transport { padding:4px 6px; border-top:1px solid #d5dbe0; background:var(--w7-surface); }
-#studioEditorChrome .hint { border-top:1px solid #e3e6ea; }
 #studioEditorChrome #studioTimelineDock { border:1px solid #a0aab3; background:var(--w7-surface); }
 
 /* bottoni compatti dove 7.css allargherebbe troppo (larghezza minima 75px) */
 #studioEditorChrome :is(.stage-zoom-controls,.studio-tl-tools,.stage-transport) button { min-width:0; padding-inline:10px; }
 #studioEditorChrome .studio-tl-label { min-width:116px; }
-#studioEditorChrome #section-tracks :is(.mt-track-row,.mt-clip-row) button { min-width:0; padding-inline:8px; }
-#studioEditorChrome #section-tracks .mt-select { flex:1 1 120px; }
+#studioEditorChrome [data-part="tracks"] :is(.mt-track-row,.mt-clip-row) button { min-width:0; padding-inline:8px; }
+#studioEditorChrome [data-part="tracks"] .mt-select { flex:1 1 120px; }
 
 /* maniglie del riquadro testo: sono bottoni, ma non devono prendere lo stile 7.css */
 #studioEditorChrome #canvasTextBox .v5-handle { position:absolute; width:14px; height:14px; min-width:0; min-height:0;
@@ -121,7 +109,6 @@ body.studio-editor-open .studio-taskbar { display:flex; }
   /* toolbar con il bottone menu: una riga, scorre se serve, mai tagliata */
   #studioEditorChrome .editor-toolbar { gap:4px; padding:4px; }
   #studioEditorChrome .editor-toolbar > button { flex:1 1 auto; min-width:0; min-height:40px; padding-inline:8px; white-space:nowrap; }
-  #studioEditorChrome .editor-toolbar > :is([data-editor-action="split"],[data-editor-action="undo"],[data-editor-action="redo"]) { display:none; }
   #studioEditorChrome .editor-menu-toggle { display:inline-block; }
   #studioEditorChrome .editor-toolbar-spacer,#studioEditorChrome .autosave-pill { display:none; }
 
@@ -140,8 +127,7 @@ body.studio-editor-open .studio-taskbar { display:flex; }
   #studioEditorChrome .page-shell { flex:1 1 auto; order:1; }
   #studioEditorChrome .status-bar { display:none; }
   #studioEditorChrome #editor.app { grid-template-rows:minmax(0,1fr) minmax(150px,38%); padding:4px; gap:4px; }
-  #studioEditorChrome .hint,#studioEditorChrome #stageFullscreenBtn,#studioEditorChrome .stage-zoom-controls output,
-  #studioEditorChrome .stage-title span { display:none; }
+  #studioEditorChrome #stageFullscreenBtn { display:none; }
   #studioEditorChrome .stage-toolbar,#studioEditorChrome .stage-transport { padding:3px 4px; }
   #studioEditorChrome .stage-canvas-zone { padding:6px; min-height:120px; }
   #studioEditorChrome :is(.stage-zoom-controls,.stage-transport,.studio-tl-tools) button { min-height:34px; }
@@ -158,8 +144,6 @@ body.studio-editor-open .studio-taskbar { display:flex; }
   #studioEditorChrome .editor-tab-strip { order:99; position:sticky; top:auto; bottom:0; padding:4px 4px 0; border-top:1px solid #d5dbe0; }
   #studioEditorChrome #panel { display:flex; flex-direction:column; }
   #studioEditorChrome #panel > .editor-tab-strip { margin-top:auto; }
-  #studioEditorChrome .editor-tabs button { min-height:40px; padding-inline:6px; }
-  #studioEditorChrome .editor-section { margin-inline:4px; }
 }
 
 /* dialoghi dell'editor: finestre 7.css centrate su uno sfondo scuro leggero */

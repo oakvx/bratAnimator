@@ -30,6 +30,7 @@
     <link rel="stylesheet" href="assets/css/win7-boot.css" />
     <link rel="stylesheet" href="assets/css/win7-desktop-polish.css" />
     <link rel="stylesheet" href="assets/css/win7-editor.css" />
+    <link rel="stylesheet" href="assets/css/studio-steps.css" />
     <script>
         window.BratStudioShellEnabled = true;
         try {
@@ -296,6 +297,7 @@
     <script src="assets/js/audio-mixer.js" defer></script>
 <script src="assets/js/timeline-core.js" defer></script>
     <script src="assets/js/i18n.js" defer></script>
+    <script src="assets/js/i18n-steps.js" defer></script>
     <script src="assets/js/motion.js" defer></script>
     <script src="assets/js/video-security.js" defer></script>
     <script src="assets/js/kinetic.js" defer></script>
@@ -313,11 +315,13 @@
     <script src="assets/js/project-assets.js" defer></script>
     <script src="assets/js/local-workspace.js" defer></script>
     <script src="assets/js/editor-tabs.js" defer></script>
+    <script src="assets/js/lyrics-spread.js" defer></script>
     <script src="assets/js/app.js" defer></script>
     <script src="assets/js/multitrack-ui.js" defer></script>
     <script src="assets/js/editor-v5.js" defer></script>
-<script src="assets/js/editor-layout.js" defer></script>
-<script src="assets/js/timeline-editor.js" defer></script>
+    <script src="assets/js/editor-layout.js" defer></script>
+    <script src="assets/js/editor-steps.js" defer></script>
+    <script src="assets/js/timeline-editor.js" defer></script>
     <script src="assets/js/italian-ui.js" defer></script>
     <script src="assets/js/supabase-config.js" defer></script>
     <script src="assets/js/tiktok-config.js" defer></script>
@@ -336,7 +340,6 @@
     <script src="assets/js/win7-assets.js" defer></script>
     <script src="assets/js/dashboard-audio.js" defer></script>
     <script src="assets/js/export-preflight.js" defer></script>
-    <script src="assets/js/editor-templates.js" defer></script>
     <script src="assets/js/win7-window-menu.js" defer></script>
     <script src="assets/js/editor-window.js" defer></script>
     <script src="assets/js/win7-boot.js" defer></script>
@@ -372,37 +375,18 @@
                 </div>
                 <div class="window-body">
                   <ul class="studio-win7-menubar" id="studioWin7MenuBar" role="menubar" aria-label="Menu Brat Animator">
-                    <li role="menuitem" tabindex="0" aria-haspopup="true" aria-expanded="false">File
+                    <li role="menuitem" tabindex="0" aria-haspopup="true" aria-expanded="false"><span data-i18n="menuFile">File</span>
                       <ul role="menu" aria-label="File">
-                        <li role="menuitem"><button data-win7-command="new" type="button">Nuovo progetto <span>Ctrl+N</span></button></li>
-                        <li role="menuitem"><button data-win7-command="projects" type="button">Apri progetti</button></li>
-                        <li role="menuitem"><button data-win7-command="sounds" type="button">Importa audio</button></li>
-                        <li role="menuitem"><button data-win7-command="close" type="button">Chiudi finestra <span>Alt+F4</span></button></li>
+                        <li role="menuitem"><button data-win7-command="new" type="button"><b data-i18n="menuNew">Nuovo progetto</b> <span>Ctrl+N</span></button></li>
+                        <li role="menuitem"><button data-win7-command="projects" type="button" data-i18n="menuMine">I miei progetti</button></li>
+                        <li role="menuitem"><button data-win7-command="settings" type="button" data-i18n="menuSettings">Impostazioni</button></li>
+                        <li role="menuitem"><button data-win7-command="close" type="button"><b data-i18n="menuCloseWindow">Chiudi finestra</b> <span>Alt+F4</span></button></li>
                       </ul>
                     </li>
-                    <li role="menuitem" tabindex="-1" aria-haspopup="true" aria-expanded="false">Modifica
-                      <ul role="menu" aria-label="Modifica">
-                        <li role="menuitem"><button data-win7-command="editor" type="button">Apri editor</button></li>
-                        <li role="menuitem"><button data-win7-command="timeline" type="button">Timeline multitraccia</button></li>
-                      </ul>
-                    </li>
-                    <li role="menuitem" tabindex="-1" aria-haspopup="true" aria-expanded="false">Visualizza
-                      <ul role="menu" aria-label="Visualizza">
-                        <li role="menuitem"><button data-win7-command="home" type="button">Home</button></li>
-                        <li role="menuitem"><button data-win7-command="maximize" type="button">Ingrandisci finestra</button></li>
-                        <li role="menuitem"><button data-win7-command="minimize" type="button">Riduci a icona</button></li>
-                      </ul>
-                    </li>
-                    <li role="menuitem" tabindex="-1" aria-haspopup="true" aria-expanded="false">Strumenti
-                      <ul role="menu" aria-label="Strumenti">
-                        <li role="menuitem"><button data-win7-command="settings" type="button">Impostazioni</button></li>
-                        <li role="menuitem"><button data-win7-command="share" type="button">BRATCODE</button></li>
-                      </ul>
-                    </li>
-                    <li role="menuitem" tabindex="-1" aria-haspopup="true" aria-expanded="false">?
-                      <ul role="menu" aria-label="Guida">
-                        <li role="menuitem"><button data-win7-command="help" type="button">Guida interattiva <span>F1</span></button></li>
-                        <li role="menuitem"><button data-win7-command="about" type="button">Informazioni su Brat Animator</button></li>
+                    <li role="menuitem" tabindex="-1" aria-haspopup="true" aria-expanded="false"><span data-i18n="menuHelp">Aiuto</span>
+                      <ul role="menu" aria-label="Aiuto">
+                        <li role="menuitem"><button data-win7-command="help" type="button"><b data-i18n="menuTour">Guida introduttiva</b> <span>F1</span></button></li>
+                        <li role="menuitem"><button data-win7-command="about" type="button" data-i18n="menuAbout">Informazioni su Brat Animator</button></li>
                       </ul>
                     </li>
                   </ul>
@@ -410,14 +394,13 @@
     <aside id="studioNav" class="studio-nav win7" aria-label="Navigazione Brat Animator">
         <div class="studio-nav-brand"><img class="studio-original-logo" src="favicon.svg" alt="" width="38" height="38" decoding="async"><span>brat animator</span></div>
         <div class="studio-nav-links">
-            <button type="button" data-studio-view="home" class="studio-nav-link is-active" aria-current="page">Home</button>
-            <button type="button" data-studio-view="editor" class="studio-nav-link"><img src="favicon.svg" alt="" width="16" height="16"> Editor</button>
-            <button type="button" data-studio-view="projects" class="studio-nav-link"><img data-win7-image="folder" alt="" width="16" height="16" hidden> Progetti</button>
-            <button type="button" data-studio-view="sounds" class="studio-nav-link"><img data-win7-image="music" alt="" width="16" height="16" hidden> Sound Hub</button>
-            <button type="button" data-studio-view="share" class="studio-nav-link">BRATCODE</button>
+            <button type="button" data-studio-view="home" class="studio-nav-link is-active" aria-current="page"><span data-i18n="toolHome">Inizio</span></button>
+            <button type="button" data-studio-view="projects" class="studio-nav-link"><img data-win7-image="folder" alt="" width="16" height="16" hidden> <span data-i18n="menuMine">I miei progetti</span></button>
+            <button type="button" data-studio-view="sounds" class="studio-nav-link"><img data-win7-image="music" alt="" width="16" height="16" hidden> <span data-i18n="navSounds">I miei suoni</span></button>
+            <button type="button" data-studio-view="share" class="studio-nav-link"><span data-i18n="navShare">Condividi</span></button>
+            <button type="button" data-studio-view="settings" class="studio-nav-link"><span data-i18n="menuSettings">Impostazioni</span></button>
         </div>
         <div class="studio-nav-bottom">
-            <button type="button" data-studio-view="settings" class="studio-nav-link">Impostazioni</button>
             <button id="studioNavAccount" type="button" class="studio-nav-account"><span id="studioAvatar" class="studio-avatar">G</span><span id="studioNavIdentity">Accedi / Registrati</span></button>
         </div>
     </aside>
@@ -425,42 +408,19 @@
                   <main class="studio-main-content" id="studioMainContent">
             <header class="studio-dashboard-head">
                 <div><h2 id="studioTitle">Home</h2><p id="studioGreeting">I progetti sono salvati su questo dispositivo.</p></div>
-                <div class="studio-head-actions"><button id="studioSoundToggle" class="studio-audio-toggle" data-dashboard-sound-toggle type="button" aria-pressed="true">Suoni attivi</button><button id="studioAccountButton" class="studio-account-button" type="button">Accedi / Registrati</button></div>
+                <div class="studio-head-actions"><button id="studioAddressHelp" type="button" title="F1"><span aria-hidden="true">?</span> <span data-i18n="menuTour">Guida introduttiva</span></button><button id="studioAccountButton" class="studio-account-button" type="button">Accedi / Registrati</button></div>
             </header>
-            <nav class="studio-addressbar" aria-label="Percorso dell'applicazione">
-                <button id="studioAddressHome" type="button" title="Vai alla home">Home</button>
-                <div class="studio-address-path"><span>Brat Animator</span><span class="studio-address-separator" aria-hidden="true">›</span><strong id="studioAddressCurrent">Home</strong></div>
-                <button id="studioAddressHelp" type="button" title="Apri il tutorial interattivo (F1)">? Guida</button>
-            </nav>
             <div id="studioNotice" class="studio-notice" role="status" hidden></div>
 
-            <div id="studioHomeView" class="studio-view">
-                <div class="studio-classic-commandbar">
-                    <button id="studioNewProject" class="studio-accent-button" type="button">Nuovo progetto</button>
-                    <button id="studioContinue" class="studio-outline-button" type="button">Apri editor</button>
-                    <button type="button" data-studio-view="projects">Tutti i progetti</button>
-                </div>
-                <div class="studio-classic-home">
-                    <section class="studio-classic-directory">
-                        <h2>Progetti recenti</h2>
-                        <div id="studioRecentProjects" class="studio-project-grid" aria-live="polite"></div>
-                    </section>
-                    <section class="studio-classic-shortcuts" aria-label="Accesso rapido">
-                        <h2>Apri</h2>
-                        <button type="button" data-studio-view="projects"><img data-win7-image="folder" alt="" width="16" height="16" hidden> Progetti</button>
-                        <button type="button" data-studio-view="sounds"><img data-win7-image="music" alt="" width="16" height="16" hidden> Sound Hub</button>
-                        <button type="button" data-studio-view="share">BRATCODE</button>
-                        <button type="button" data-studio-view="settings">Impostazioni</button>
-                        <button id="studioGuideShortcut" type="button">Guida interattiva</button>
-                    </section>
-                </div>
-                <section class="studio-welcome-panel" aria-label="Operazioni rapide">
-                    <h2>Comincia da qui</h2>
-                    <div class="studio-welcome-grid">
-                        <button type="button" data-studio-quick-tab="tracks"><span aria-hidden="true">▦</span><strong>Monta un video</strong><small>Importa clip, immagini e audio nella timeline.</small></button>
-                        <button type="button" data-studio-quick-tab="timing"><span aria-hidden="true">¶</span><strong>Crea un lyric video</strong><small>Sincronizza il testo e anima le frasi.</small></button>
-                        <button type="button" data-studio-quick-view="sounds"><span aria-hidden="true">♫</span><strong>Gestisci i suoni</strong><small>Ascolta e organizza i tuoi file audio.</small></button>
-                    </div>
+            <div id="studioHomeView" class="studio-view studio-home">
+                <section id="studioHomeRecent" class="home-recent" aria-labelledby="homeRecentTitle" hidden>
+                    <div class="home-heading"><h2 id="homeRecentTitle" data-i18n="homeRecent">Riprendi da dove eri</h2><button class="home-link" type="button" data-studio-view="projects" data-i18n="homeAll">Tutti i progetti</button></div>
+                    <div id="studioRecentProjects" class="studio-project-grid" aria-live="polite"></div>
+                </section>
+                <section class="home-types" aria-labelledby="homeTypesTitle">
+                    <div class="home-heading"><h2 id="homeTypesTitle" data-i18n="homeAsk">Che video facciamo?</h2><button id="studioNewProject" class="home-link" type="button" data-i18n="homeBlank">Comincia da zero</button></div>
+                    <p class="step-lead" data-i18n="homeAskNote">Scegli un'idea: si apre l'editor già pronto, tu aggiungi solo canzone e parole.</p>
+                    <div id="homeGallery"></div>
                 </section>
             </div>
 
@@ -776,60 +736,51 @@
                 <button id="studioEditorClose" type="button" aria-label="Close" title="Chiudi l'editor e torna al desktop"></button>
             </div>
         </div>
-        <ul id="editorMenuBar" class="editor-menubar" role="menubar" aria-label="Menu editor">
-            <li role="menuitem" tabindex="0" aria-haspopup="true" aria-expanded="false"><span data-i18n="menuFile">File</span>
-                <ul role="menu">
-                    <li role="menuitem"><button type="button" data-win7-command="new" data-i18n="menuNew">Nuovo progetto</button></li>
-                    <li role="menuitem"><button type="button" data-win7-command="projects" data-i18n="menuProjects">Apri progetti</button></li>
-                    <li role="menuitem"><button id="loadDemoBtn" type="button" data-i18n="loadDemo">Carica esempio</button></li>
-                    <li role="menuitem" class="has-divider"><button type="button" data-win7-command="snapshot" data-i18n="menuSnapshot">Salva snapshot…</button></li>
-                    <li role="menuitem"><button type="button" data-win7-command="bundle" data-i18n="menuBundle">Progetto completo…</button></li>
-                    <li role="menuitem" class="has-divider"><button type="button" data-win7-command="close-editor" data-i18n="menuCloseEditor">Chiudi editor</button></li>
-                </ul>
-            </li>
-            <li role="menuitem" tabindex="-1" aria-haspopup="true" aria-expanded="false"><span data-i18n="menuEdit">Modifica</span>
-                <ul role="menu">
-                    <li role="menuitem"><button type="button" data-win7-command="undo"><span data-i18n="menuUndo">Annulla</span> <kbd>Ctrl+Z</kbd></button></li>
-                    <li role="menuitem"><button type="button" data-win7-command="redo"><span data-i18n="menuRedo">Ripeti</span> <kbd>Ctrl+Y</kbd></button></li>
-                    <li role="menuitem" class="has-divider"><button id="commandPaletteBtn" type="button" aria-haspopup="dialog" aria-controls="commandPalette"><span data-i18n="menuCommands">Comandi…</span> <kbd>Ctrl+K</kbd></button></li>
-                </ul>
-            </li>
-            <li role="menuitem" tabindex="-1" aria-haspopup="true" aria-expanded="false"><span data-i18n="menuView">Visualizza</span>
-                <ul role="menu">
-                    <li role="menuitem"><button id="togglePanelBtn" type="button" role="menuitemcheckbox" aria-checked="true" aria-controls="panel" aria-expanded="true" data-i18n="panelToggle">Pannello laterale</button></li>
-                    <li role="menuitem"><button id="textSettingsBtn" type="button" data-open-text-settings aria-controls="textSettings" data-i18n="textSettings">Impostazioni testo</button></li>
-                    <li role="menuitem" class="has-divider"><button type="button" data-win7-command="fit" data-i18n="menuFit">Adatta anteprima</button></li>
-                    <li role="menuitem"><button type="button" data-win7-command="fullscreen" data-i18n="menuFullscreen">Schermo intero</button></li>
-                    <li role="menuitem" class="has-divider"><button id="bgBtn" type="button" role="menuitemradio" data-i18n="menuGreen">Sfondo verde</button></li>
-                    <li role="menuitem"><button id="darkBtn" type="button" role="menuitemradio" data-i18n="menuDark">Sfondo scuro</button></li>
-                </ul>
-            </li>
-            <li role="menuitem" tabindex="-1" aria-haspopup="true" aria-expanded="false"><span data-i18n="menuLanguage">Lingua</span>
-                <ul role="menu">
-                    <li role="menuitem"><button class="lang-btn" type="button" role="menuitemradio" data-lang="it" lang="it">Italiano</button></li>
-                    <li role="menuitem"><button class="lang-btn" type="button" role="menuitemradio" data-lang="en" lang="en">English</button></li>
-                    <li role="menuitem"><button class="lang-btn" type="button" role="menuitemradio" data-lang="ru" lang="ru">Русский</button></li>
-                    <li role="menuitem"><button class="lang-btn" type="button" role="menuitemradio" data-lang="zh" lang="zh-CN">中文</button></li>
-                </ul>
-            </li>
-            <li role="menuitem" tabindex="-1" aria-haspopup="true" aria-expanded="false"><span>?</span>
-                <ul role="menu">
-                    <li role="menuitem"><button id="tutorialBtn" type="button"><span data-i18n="menuTour">Guida introduttiva</span> <kbd>F1</kbd></button></li>
-                    <li role="menuitem"><a id="permissionLink" href="mailto:oakvx@icloud.com?subject=Brat%20Animator%20permission%20request&amp;body=Hi%20oakvx%2C%0A%0AI%27d%20like%20to%20ask%20permission%20to%20publish%20or%20use%20something%20made%20with%20Brat%20Animator.%0A" data-i18n="requestPermission">Richiedi autorizzazione</a></li>
-                    <li role="menuitem" class="has-divider"><button type="button" data-win7-command="about" data-i18n="menuAbout">Informazioni su Brat Animator</button></li>
-                </ul>
-            </li>
-        </ul>
-        <div id="editorToolbar" class="editor-toolbar" role="toolbar" aria-label="Strumenti editor">
+        <div id="editorToolbar" class="editor-toolbar" role="group" aria-label="Strumenti editor">
             <button id="editorMenuToggle" class="editor-menu-toggle" type="button" aria-controls="editorMenuBar" aria-expanded="false" data-i18n="menuToggle">Menu</button>
-            <button id="studioBackToHome" type="button" data-editor-action="studio" aria-label="Torna allo studio" data-i18n="toolStudio">Studio</button>
-            <button id="toolbarPlayBtn" type="button" data-editor-action="play" aria-pressed="false" data-i18n="toolPlay">Riproduci</button>
-            <button type="button" data-editor-action="undo" data-i18n="menuUndo">Annulla</button>
-            <button type="button" data-editor-action="redo" data-i18n="menuRedo">Ripeti</button>
-            <button type="button" data-editor-action="split" data-i18n="toolSplit">Dividi clip</button>
-            <button type="button" class="default" data-editor-action="export" data-i18n="toolExport">Esporta…</button>
+            <button id="studioBackToHome" type="button" data-editor-action="studio" title="Torna alla pagina iniziale"><span aria-hidden="true">⌂</span> <span data-i18n="toolHome">Inizio</span></button>
+            <ul id="editorMenuBar" class="editor-menubar" role="menubar" aria-label="Menu editor">
+                <li role="menuitem" tabindex="0" aria-haspopup="true" aria-expanded="false"><span data-i18n="menuFile">File</span>
+                    <ul role="menu">
+                        <li role="menuitem"><button type="button" data-win7-command="new" data-i18n="menuNew">Nuovo progetto</button></li>
+                        <li role="menuitem"><button type="button" data-win7-command="projects" data-i18n="menuMine">I miei progetti</button></li>
+                        <li role="menuitem"><button id="loadDemoBtn" type="button" data-i18n="menuDemo">Prova con una canzone d'esempio</button></li>
+                        <li role="menuitem" class="has-divider"><button type="button" data-win7-command="snapshot" data-i18n="menuCopy">Salva una copia…</button></li>
+                        <li role="menuitem"><button type="button" data-win7-command="bundle" data-i18n="menuPack">Scarica tutto il progetto…</button></li>
+                        <li role="menuitem" class="has-divider"><button type="button" data-win7-command="close-editor" data-i18n="menuCloseEditor">Chiudi editor</button></li>
+                    </ul>
+                </li>
+                <li role="menuitem" tabindex="-1" aria-haspopup="true" aria-expanded="false"><span data-i18n="menuView">Visualizza</span>
+                    <ul role="menu">
+                        <li role="menuitem"><button id="stageZoomInBtn" type="button" data-i18n="menuZoomIn">Anteprima più grande</button></li>
+                        <li role="menuitem"><button id="stageZoomOutBtn" type="button" data-i18n="menuZoomOut">Anteprima più piccola</button></li>
+                        <li role="menuitem"><button id="stageFitBtn" type="button" data-i18n="menuFit">Adatta anteprima</button></li>
+                        <li role="menuitem" class="has-divider"><button id="togglePanelBtn" type="button" role="menuitemcheckbox" aria-checked="true" aria-controls="panel" aria-expanded="true" data-i18n="menuSteps">Passi a sinistra</button></li>
+                        <li role="menuitem"><button id="canvasSafeToggleBtn" type="button" role="menuitemcheckbox" aria-checked="false" data-i18n="menuSafe">Mostra cosa coprono i social</button></li>
+                    </ul>
+                </li>
+                <li role="menuitem" tabindex="-1" aria-haspopup="true" aria-expanded="false"><span data-i18n="menuLanguage">Lingua</span>
+                    <ul role="menu">
+                        <li role="menuitem"><button class="lang-btn" type="button" role="menuitemradio" data-lang="it" lang="it">Italiano</button></li>
+                        <li role="menuitem"><button class="lang-btn" type="button" role="menuitemradio" data-lang="en" lang="en">English</button></li>
+                        <li role="menuitem"><button class="lang-btn" type="button" role="menuitemradio" data-lang="ru" lang="ru">Русский</button></li>
+                        <li role="menuitem"><button class="lang-btn" type="button" role="menuitemradio" data-lang="zh" lang="zh-CN">中文</button></li>
+                    </ul>
+                </li>
+                <li role="menuitem" tabindex="-1" aria-haspopup="true" aria-expanded="false"><span data-i18n="menuHelp">Aiuto</span>
+                    <ul role="menu">
+                        <li role="menuitem"><button id="tutorialBtn" type="button"><span data-i18n="menuTour">Guida introduttiva</span> <kbd>F1</kbd></button></li>
+                        <li role="menuitem"><button id="commandPaletteBtn" type="button" aria-haspopup="dialog" aria-controls="commandPalette"><span data-i18n="menuFind">Cerca un comando…</span> <kbd>Ctrl+K</kbd></button></li>
+                        <li role="menuitem"><a id="permissionLink" href="mailto:oakvx@icloud.com?subject=Brat%20Animator%20permission%20request&amp;body=Hi%20oakvx%2C%0A%0AI%27d%20like%20to%20ask%20permission%20to%20publish%20or%20use%20something%20made%20with%20Brat%20Animator.%0A" data-i18n="requestPermission">Richiedi autorizzazione</a></li>
+                        <li role="menuitem" class="has-divider"><button type="button" data-win7-command="about" data-i18n="menuAbout">Informazioni su Brat Animator</button></li>
+                    </ul>
+                </li>
+            </ul>
             <span class="editor-toolbar-spacer"></span>
             <span class="autosave-pill" id="autosaveBadge" aria-live="polite">caricamento…</span>
+            <button id="undoBtn" type="button" title="Ctrl+Z"><span aria-hidden="true">↶</span> <span data-i18n="menuUndo">Annulla</span></button>
+            <button id="redoBtn" type="button" title="Ctrl+Y"><span aria-hidden="true">↷</span> <span data-i18n="menuRedo">Ripeti</span></button>
+            <button type="button" class="default" data-editor-action="export" data-i18n="toolExportVideo">Esporta video</button>
         </div>
         <div class="window-body editor-body">
     <div id="panel" class="panel" aria-label="editor controls">
@@ -844,14 +795,25 @@
 
         <div class="win7 editor-tab-strip">
         <menu class="editor-tabs" aria-label="editor sections" role="tablist">
-            <button id="tab-text" class="editor-tab active" data-open-tab="text" type="button" role="tab" aria-selected="true" aria-controls="section-lyrics section-timing" data-i18n="tabText">Testo</button>
-            <button id="tab-timeline" class="editor-tab" data-open-tab="timeline" type="button" role="tab" aria-selected="false" aria-controls="section-tracks" data-i18n="tabTimeline">Timeline</button>
-            <button id="tab-style" class="editor-tab" data-open-tab="style" type="button" role="tab" aria-selected="false" aria-controls="section-design section-canvas" data-i18n="tabStyle">Stile</button>
-            <button id="tab-export" class="editor-tab" data-open-tab="export" type="button" role="tab" aria-selected="false" aria-controls="section-export section-project" data-i18n="tabExport">Esporta</button>
+            <button id="tab-type" class="editor-tab active" data-open-tab="type" type="button" role="tab" aria-selected="true" aria-controls="step-type"><b aria-hidden="true">1</b><span data-i18n="stepType">Tipo</span></button>
+            <button id="tab-text" class="editor-tab" data-open-tab="text" type="button" role="tab" aria-selected="false" aria-controls="step-text"><b aria-hidden="true">2</b><span data-i18n="stepText">Testo e musica</span></button>
+            <button id="tab-style" class="editor-tab" data-open-tab="style" type="button" role="tab" aria-selected="false" aria-controls="step-style"><b aria-hidden="true">3</b><span data-i18n="stepStyle">Stile</span></button>
+            <button id="tab-export" class="editor-tab" data-open-tab="export" type="button" role="tab" aria-selected="false" aria-controls="step-export"><b aria-hidden="true">4</b><span data-i18n="stepExport">Esporta</span></button>
         </menu>
         </div>
 
-        <div id="section-lyrics" class="section editor-section active" data-editor-tab="lyrics" role="tabpanel" aria-labelledby="tab-text">
+        <!-- The four steps. editor-layout.js fills them with the controls listed in #panelParts. -->
+        <section id="step-type" class="editor-section active" data-editor-tab="type" role="tabpanel" aria-labelledby="tab-type"></section>
+        <section id="step-text" class="editor-section" data-editor-tab="text" role="tabpanel" aria-labelledby="tab-text" hidden></section>
+        <section id="step-style" class="editor-section" data-editor-tab="style" role="tabpanel" aria-labelledby="tab-style" hidden></section>
+        <section id="step-export" class="editor-section" data-editor-tab="export" role="tabpanel" aria-labelledby="tab-export" hidden></section>
+        <div id="stepFooter" class="step-footer">
+            <button id="stepBackBtn" type="button"><span aria-hidden="true">‹</span> <span data-i18n="stepBack">Indietro</span></button>
+            <button id="stepNextBtn" type="button" class="default"><span data-i18n="stepNext">Avanti</span><span id="stepNextName"></span> <span aria-hidden="true">›</span></button>
+        </div>
+
+        <div id="panelParts" hidden>
+        <div id="section-lyrics">
             <div class="section-title" data-i18n="lyricsSearch">lyrics search</div>
             <label class="label" for="lyricsProviderSelect" data-i18n="lyricsProvider">lyrics source</label>
             <select id="lyricsProviderSelect">
@@ -872,13 +834,11 @@
             <p id="searchSourceCredit" class="mini-copy" hidden></p>
         </div>
 
-        <div id="section-timing" class="section editor-section" data-editor-tab="timing" role="tabpanel" aria-labelledby="tab-text">
+        <div id="section-timing">
             <div class="section-title" data-i18n="lyricsTiming">lyrics and timing</div>
 
             <label class="label" for="lyricsInput" data-i18n="lrcText">LRC lyrics</label>
-            <textarea id="lyricsInput" spellcheck="false" placeholder="[00:21.62] y dime que me amas, aunque
-[00:24.48] no lo digas con palabras
-[00:27.28] yo sé que en esa pausa también hay algo"></textarea>
+            <textarea id="lyricsInput" spellcheck="false" data-i18n-placeholder="wordsSample" placeholder="stanotte resto qui con te&#10;le luci si accendono piano"></textarea>
             <div id="lrcDropZone" class="drop-zone" tabindex="0" role="button" data-i18n="dropLrc">
                 Drop LRC, TTML, YAML, JSON, SRT, VTT or TXT here, or click to load
             </div>
@@ -892,8 +852,6 @@
                 <button id="normalizeLrcBtn">normalize timestamps</button>
                 <button id="shiftBackBtn">shift -0.50s</button>
                 <button id="shiftForwardBtn">shift +0.50s</button>
-                <button id="undoBtn" type="button">undo</button>
-                <button id="redoBtn" type="button">redo</button>
                 <button id="copyLrcBtn" type="button">copy LRC</button>
                 <button id="starterLrcBtn" type="button">starter LRC</button>
             </div>
@@ -989,23 +947,8 @@
             </div>
         </div>
 
-        <div id="section-design" class="section editor-section" data-editor-tab="design" role="tabpanel" aria-labelledby="tab-style">
+        <div id="section-design">
             <div class="section-title">style and animation</div>
-            <section class="editor-template-section" aria-labelledby="editorTemplateHeading">
-                <div class="editor-template-heading">
-                    <h3 id="editorTemplateHeading">Quick templates</h3>
-                    <p>Use a prepared look and format without replacing your lyrics or imported media.</p>
-                </div>
-                <div id="editorTemplateGallery" class="editor-template-gallery">
-                    <button type="button" data-template="brat-classic"><strong>Brat Classic</strong><span>Square · green · typewriter</span></button>
-                    <button type="button" data-template="kinetic-reels"><strong>Kinetic Reels</strong><span>9:16 · kinetic collage</span></button>
-                    <button type="button" data-template="poster-reels"><strong>Poster Reels</strong><span>4:3 · poster · aqua / white</span></button>
-                    <button type="button" data-template="poster-words"><strong>Poster Words</strong><span>4:3 · word by word · purple flash</span></button>
-                    <button type="button" data-template="cinematic"><strong>Cinematic</strong><span>16:9 · cinematic scroll</span></button>
-                    <button type="button" data-template="music-vertical"><strong>Music Scroll</strong><span>9:16 · synchronized lyrics</span></button>
-                </div>
-                <p id="editorTemplateStatus" class="mini-copy" role="status" aria-live="polite">Choose a template to apply its style and export format.</p>
-            </section>
             <fieldset id="textSettings" class="text-settings" aria-describedby="textSettingsHelp">
                 <legend data-i18n="textSettings">text settings</legend>
                 <p id="textSettingsHelp" class="mini-copy" data-i18n="textSettingsHelp">Adjust your lyrics in the preview. Changes are saved with the project and used in exports.</p>
@@ -1389,15 +1332,9 @@
             </details>
         </div>
 
-        <div id="section-canvas" class="section editor-section" data-editor-tab="canvas" role="tabpanel" aria-labelledby="tab-style">
+        <div id="section-canvas">
             <div class="section-title">canvas and safe areas</div>
             <p class="mini-copy">Choose the output shape, preview safe zones and check what will fit before exporting.</p>
-            <div class="row canvas-quick-actions">
-                <button type="button" data-preset-quick="square">square</button>
-                <button type="button" data-preset-quick="vertical">vertical</button>
-                <button type="button" data-preset-quick="landscape">landscape</button>
-                <button type="button" data-preset-quick="cover">cover</button>
-            </div>
             <div class="canvas-summary-grid">
                 <div><span>current format</span><strong id="canvasFormatSummary">1080×1080</strong></div>
                 <div><span>safe zones</span><strong id="canvasSafeSummary">off</strong></div>
@@ -1405,14 +1342,13 @@
             </div>
             <div class="tool-strip">
                 <button id="canvasFullscreenBtn" type="button">fullscreen preview</button>
-                <button id="canvasSafeToggleBtn" type="button">toggle safe zones</button>
             </div>
             <div class="range-grid">
                 <label>preview zoom <input id="previewZoomInput" type="range" min="50" max="140" value="100" /></label>
             </div>
         </div>
 
-        <div id="section-export" class="section editor-section" data-editor-tab="export" role="tabpanel" aria-labelledby="tab-export">
+        <div id="section-export">
             <div class="section-title" data-i18n="export">export</div>
             <p data-i18n="exportIntro">
                 Video-only export stays fast when supported. If loaded audio is enabled, export records in real time
@@ -1446,19 +1382,19 @@
                 <div>
                     <label class="label" for="exportSizeSelect" data-i18n="videoSize">video size</label>
                     <select id="exportSizeSelect">
-                        <option value="720">base 720</option>
-                        <option value="1080" selected>base 1080</option>
-                        <option value="1440">base 1440</option>
-                        <option value="1920">base 1920</option>
-                        <option value="3000">base 3000</option>
+                        <option value="720" data-i18n="size720">HD · file leggero</option>
+                        <option value="1080" selected data-i18n="size1080">Full HD · consigliata</option>
+                        <option value="1440" data-i18n="size1440">2K · più nitida</option>
+                        <option value="1920" data-i18n="size1920">Quasi 4K · lenta</option>
+                        <option value="3000" data-i18n="size3000">Massima · molto lenta</option>
                     </select>
                 </div>
                 <div>
                     <label class="label" for="exportFpsSelect">fps</label>
                     <select id="exportFpsSelect">
-                        <option value="24">24 fps</option>
-                        <option value="30" selected>30 fps</option>
-                        <option value="60">60 fps</option>
+                        <option value="24" data-i18n="fps24">24 · cinema</option>
+                        <option value="30" selected data-i18n="fps30">30 · normale</option>
+                        <option value="60" data-i18n="fps60">60 · molto fluida</option>
                     </select>
                 </div>
             </div>
@@ -1510,7 +1446,7 @@
             <div class="pill-note" data-i18n="exportNote">video-only by default; loaded local audio can be merged when enabled</div>
         </div>
 
-        <div id="section-tracks" class="section editor-section" data-editor-tab="tracks" role="tabpanel" aria-labelledby="tab-timeline">
+        <div id="section-tracks">
             <div class="section-title">Timeline & tracks</div>
             <p class="mini-copy">Organize media and layers, edit visual properties, and mix audio without leaving this browser.</p>
             <div class="row">
@@ -1577,7 +1513,7 @@
             <p id="mtStatus" class="meta muted" aria-live="polite">Multitrack metadata is saved with this project.</p>
         </div>
 
-        <div id="section-project" class="section editor-section" data-editor-tab="project" role="tabpanel" aria-labelledby="tab-export">
+        <div id="section-project">
             <div class="section-title" data-i18n="externalPreview">external video preview</div>
             <label class="label" data-i18n="videoSelection">video selection</label>
             <div id="youtubeStatus" class="meta muted" data-status-key="noVideo">no video loaded</div>
@@ -1602,20 +1538,19 @@
         </div>
 
     </div>
+    </div>
     <main class="page-shell">
         <div class="app" id="editor">
             <div class="stage-wrap">
                 <div class="stage-toolbar win7" aria-label="preview tools">
-                    <div class="stage-title">
-                        <div><strong>preview</strong><span id="stageFormatLabel">1080 × 1080</span></div>
+                    <div class="stage-shapes" role="group" aria-label="Forma del video" data-i18n-aria-label="shapeLabel">
+                        <button type="button" data-preset-quick="vertical" aria-pressed="false" data-i18n-title="shapeVertical"><i class="shape-9x16" aria-hidden="true"></i>9:16</button>
+                        <button type="button" data-preset-quick="square" aria-pressed="false" data-i18n-title="shapeSquare"><i class="shape-1x1" aria-hidden="true"></i>1:1</button>
+                        <button type="button" data-preset-quick="landscape" aria-pressed="false" data-i18n-title="shapeWide"><i class="shape-16x9" aria-hidden="true"></i>16:9</button>
+                        <button type="button" data-preset-quick="classic" aria-pressed="false" data-i18n-title="shapeClassic"><i class="shape-4x3" aria-hidden="true"></i>4:3</button>
                     </div>
                     <div class="stage-zoom-controls">
-                        <button id="stageTextSettingsBtn" type="button" data-open-text-settings aria-controls="textSettings" data-i18n="textSettings">text settings</button>
-                        <button id="stageZoomOutBtn" type="button" aria-label="zoom preview out">−</button>
-                        <output id="stageZoomValue" for="previewZoomInput">100%</output>
-                        <button id="stageZoomInBtn" type="button" aria-label="zoom preview in">+</button>
-                        <button id="stageFitBtn" type="button">fit</button>
-                        <button id="stageFullscreenBtn" type="button">fullscreen</button>
+                        <button id="stageFullscreenBtn" type="button"><span aria-hidden="true">⛶</span> <span data-i18n="fullScreen">Schermo intero</span></button>
                     </div>
                 </div>
                 <div class="stage-canvas-zone">
@@ -1624,22 +1559,22 @@
                     </div>
                 </div>
                 <div class="stage-transport win7" aria-label="preview playback">
-                    <button id="stageRestartBtn" type="button" data-i18n="toolRestart">Da capo</button>
+                    <button id="stageRestartBtn" type="button" aria-label="Da capo" data-i18n-aria-label="toolRestart"><span aria-hidden="true">⏮</span></button>
                     <button id="stagePlayBtn" class="transport-play" type="button" aria-label="play preview" aria-pressed="false">play</button>
                     <span id="stageCurrentTime" class="transport-time">0:00</span>
                     <input id="stageSeekInput" type="range" min="0" max="1000" value="0" step="1" aria-label="preview playhead" />
                     <span id="stageDuration" class="transport-time">0:00</span>
                 </div>
-                <div class="hint"><span data-i18n="hint">export a frame or render the video</span><kbd>Space</kbd> play · <kbd>←</kbd><kbd>→</kbd> seek</div>
                 <p id="stageSourceCredit" class="mini-copy" hidden></p>
             </div>
             <section id="studioTimelineDock" class="studio-timeline" aria-label="Multitrack video editing timeline">
                 <div class="studio-tl-toolbar">
-                    <strong class="studio-tl-title">timeline</strong>
+                    <button id="timelineToggle" class="studio-tl-title" type="button" aria-controls="studioTlViewport" aria-expanded="true"><i aria-hidden="true"></i><span data-i18n="timelineOpen">Linea del tempo</span></button>
+                    <span id="timelineNote" class="studio-tl-note" data-i18n="timelineEmpty" hidden></span>
                     <span id="studioTlCurrent" class="studio-tl-clock" aria-label="Current playhead">0:00</span>
                     <div class="studio-tl-tools" aria-label="Timeline editing tools">
-                        <button id="studioTlUndo" type="button" title="Undo timeline edit (Ctrl+Z)" aria-label="Undo timeline edit" disabled>↶</button>
-                        <button id="studioTlRedo" type="button" title="Redo timeline edit (Ctrl+Shift+Z)" aria-label="Redo timeline edit" disabled>↷</button>
+                        <button id="studioTlUndo" type="button" hidden title="Undo timeline edit (Ctrl+Z)" aria-label="Undo timeline edit" disabled>↶</button>
+                        <button id="studioTlRedo" type="button" hidden title="Redo timeline edit (Ctrl+Shift+Z)" aria-label="Redo timeline edit" disabled>↷</button>
                         <button id="studioTlSplit" type="button" title="Split selected clip at playhead">split</button>
                         <span class="studio-tl-snap"><input id="studioTlSnap" type="checkbox" checked><label for="studioTlSnap">snap</label></span>
                         <button id="studioTlZoomOut" type="button" aria-label="Zoom timeline out">−</button>

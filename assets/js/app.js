@@ -33,8 +33,6 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         const playPauseBtn = document.getElementById("playPauseBtn");
         const restartBtn = document.getElementById("restartBtn");
         const resetBtn = document.getElementById("resetBtn");
-        const bgBtn = document.getElementById("bgBtn");
-        const darkBtn = document.getElementById("darkBtn");
 
         const searchQueryInput = document.getElementById("searchQueryInput");
         const searchSongBtn = document.getElementById("searchSongBtn");
@@ -1856,13 +1854,6 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             togglePanelBtn.setAttribute("aria-checked", String(isOpen));
         }
 
-        function syncThemeButtons() {
-            bgBtn.classList.toggle("active", state.theme === "green");
-            darkBtn.classList.toggle("active", state.theme === "dark");
-            bgBtn.setAttribute("aria-checked", String(state.theme === "green"));
-            darkBtn.setAttribute("aria-checked", String(state.theme === "dark"));
-        }
-
         function rebuildTimelineFromCurrentInputs() {
             if (!lyricsInput.value.trim()) {
                 state.timeline = [];
@@ -2343,7 +2334,6 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             document.documentElement.style.setProperty("--bg-page", colors.page);
             document.documentElement.style.setProperty("--bg-stage", colors.stage);
             document.documentElement.style.setProperty("--text", colors.text);
-            syncThemeButtons();
             renderPreviewAt(state.isPlaying ? getElapsedSeconds() : state.pausedElapsedSec);
         }
 
@@ -4796,8 +4786,6 @@ async function updateExportEstimate() {
             audioFileInput?.click();
         });
 
-        bgBtn.addEventListener("click", () => setTheme("green"));
-        darkBtn.addEventListener("click", () => setTheme("dark"));
 
         exportVideoBtn.addEventListener("click", exportVideo);
         exportPngBtn.addEventListener("click", exportCurrentFramePng);
@@ -5094,8 +5082,6 @@ async function updateExportEstimate() {
             clearSavedProject();
             hideRecoveryBanner();
         });
-        bgBtn.addEventListener("click", saveProjectSettings);
-        darkBtn.addEventListener("click", saveProjectSettings);
 
         syncPanelState();
         syncPlaybackButtonLabel();
@@ -5297,6 +5283,8 @@ async function updateExportEstimate() {
             whenReady: () => workspaceBootPromise || Promise.resolve(),
             owner: () => workspaceOwner,
             store: workspaceStore,
+            // Nothing in it that someone would miss.
+            isBlank: () => !lyricsInput.value.trim() && !state.audioFileName && !state.background?.kind && !state.background?.url && !(state.multitrack?.tracks || []).some(track => track.clips.length),
             async flush() {
                 await (workspaceBootPromise || Promise.resolve());
                 if (workspaceAutosave) await workspaceAutosave.flush();
@@ -5646,51 +5634,42 @@ async function updateExportEstimate() {
     let tutorialActive = false;
 
     function openEditorTab(tabName, { reveal = true } = {}) {
-        // accetta sia i 4 tab nuovi sia i nomi storici delle sezioni
+        // accetta sia i quattro passi sia i nomi storici delle sezioni
         const EditorTabs = window.BratEditorTabs;
         const group = EditorTabs.groupOf(tabName);
-        const visible = EditorTabs.sectionsOf(group);
-        let activeTab = null;
-        let target = null;
+        const part = EditorTabs.sectionOf(tabName);
 
         if (reveal && panel?.classList.contains('hidden')) {
             panel.classList.remove('hidden');
             syncPanelState();
         }
 
+        const position = EditorTabs.ORDER.indexOf(group);
         tabs.forEach((tab) => {
             const isActive = tab.dataset.openTab === group;
             tab.classList.toggle('active', isActive);
+            tab.classList.toggle('is-done', EditorTabs.ORDER.indexOf(tab.dataset.openTab) < position);
             tab.setAttribute('aria-selected', String(isActive));
             tab.setAttribute('tabindex', isActive ? '0' : '-1');
-            if (isActive) activeTab = tab;
         });
-
         sections.forEach((section) => {
-            const isActive = visible.includes(section.dataset.editorTab);
+            const isActive = section.dataset.editorTab === group;
             section.classList.toggle('active', isActive);
             section.toggleAttribute('hidden', !isActive);
             section.setAttribute('aria-hidden', String(!isActive));
-            if (isActive && section.dataset.editorTab === tabName) target = section;
         });
 
-        if (activeTab?.id) {
-            sections.forEach((section) => {
-                if (visible.includes(section.dataset.editorTab)) section.setAttribute('aria-labelledby', activeTab.id);
-            });
-        }
-        // nome storico non primo del gruppo: porta in vista la sua sezione
-        if (target && target.dataset.editorTab !== visible[0]) {
+        // un nome storico porta in vista la sua scheda e la apre se è ripiegata
+        const target = part === group ? null : document.querySelector(`#panel [data-part="${part}"]`);
+        if (target && reveal) {
+            if (target.tagName === 'DETAILS') target.open = true;
             target.scrollIntoView({ block: 'start', behavior: 'instant' });
-        } else if (reveal) {
-            const scroller = document.getElementById('panel');
-            if (scroller) scroller.scrollTop = 0;
-        }
+        } else if (reveal && panel) panel.scrollTop = 0;
 
         try {
             localStorage.setItem('bratAnimator.activeSidebarTab', group);
         } catch (_) {}
-        window.dispatchEvent(new CustomEvent('brat:editor-tab', { detail: { group, section: tabName, reveal } }));
+        window.dispatchEvent(new CustomEvent('brat:editor-tab', { detail: { group, section: part, reveal } }));
     }
     window.BratEditorNav = Object.freeze({ openTab: openEditorTab });
 
@@ -5917,6 +5896,7 @@ async function updateExportEstimate() {
         if (statusLines) statusLines.textContent = String(lineCount);
         if (canvasFormatSummary) canvasFormatSummary.textContent = dimsLabel;
         if (canvasSafeSummary) canvasSafeSummary.textContent = safeZonesCheckbox?.checked ? 'on' : 'off';
+        canvasSafeToggleBtn?.setAttribute('aria-checked', String(Boolean(safeZonesCheckbox?.checked)));
     }
 
     function flashAutosaveBadge(label = 'autosaved') {
@@ -6035,7 +6015,7 @@ async function updateExportEstimate() {
         control?.addEventListener('input', updateSidebarStatus);
     });
 
-    let restoredTab = 'lyrics';
+    let restoredTab = 'type';
     try {
         restoredTab = localStorage.getItem('bratAnimator.activeSidebarTab') || restoredTab;
     } catch (_) {}
@@ -6140,7 +6120,6 @@ async function updateExportEstimate() {
             : lightText;
         if (themePresetSelect) themePresetSelect.value = 'custom';
         state.theme = 'custom';
-        syncThemeButtons();
         readStyleControls();
         renderPreviewAt(state.isPlaying ? getElapsedSeconds() : state.pausedElapsedSec);
         saveProjectSettings();
@@ -6210,7 +6189,6 @@ async function updateExportEstimate() {
     autoContrastBtn?.addEventListener('click', applyAutomaticContrast);
     const markPaletteCustom = () => {
         state.theme = 'custom';
-        syncThemeButtons();
     };
     bgColorInput?.addEventListener('input', markPaletteCustom, { capture: true });
     textColorInput?.addEventListener('input', markPaletteCustom, { capture: true });

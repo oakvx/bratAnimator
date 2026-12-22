@@ -1,12 +1,7 @@
 /* Brat Studio V5 — controls, selectable text and progressive disclosure */
-body[data-ui-mode="simple"] .advanced-only { display:none !important; }
 /* Simple mode is an editing density, never an incomplete app: all six sections remain accessible. */
 .v5-short-label { display:none; }
-.v5-preferences { display:flex; align-items:end; gap:10px; padding:6px 8px 8px; }
-.v5-preferences .v5-field { flex:0 0 170px; margin:0; }
-.v5-preferences #v5Status { flex:1; min-width:0; margin-bottom:4px; color:var(--ink-muted); font-size:11px; }
 .v5-field { min-width:0; margin:8px 0; }
-.v5-preferences label,.v5-field>label { display:block; margin-bottom:3px; color:var(--ink-soft); }
 .v5-block { min-width:0; margin:10px 0; }
 .v5-block progress { width:100%; }
 .v5-field textarea { min-height:80px; }
@@ -44,8 +39,6 @@ body[data-ui-mode="simple"] .advanced-only { display:none !important; }
 .kinetic-setting-grid output { font:11px var(--font-mono); }
 .kinetic-setting-grid input[type="range"] { grid-column:1/-1; margin:0; }
 .kinetic-setting-grid select { grid-column:1/-1; width:100%; }
-body[data-ui-mode="simple"] #section-design>.tool-strip { display:none; }
-body[data-ui-mode="simple"] #editCanvasBtn { display:none; }
 @media (max-width:700px) {
   #editCanvasBtn .v5-long-label { display:none; }
   #editCanvasBtn .v5-short-label { display:inline; }
