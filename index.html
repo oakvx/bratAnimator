@@ -300,6 +300,10 @@
     <script src="assets/js/video-security.js" defer></script>
     <script src="assets/js/kinetic.js" defer></script>
     <script src="assets/js/poster.js" defer></script>
+    <script src="assets/js/reactive.js" defer></script>
+    <script src="assets/js/scene3d.js" defer></script>
+    <script src="assets/js/scene3d-scenes.js" defer></script>
+    <script src="assets/js/scene3d-view.js" defer></script>
     <script src="assets/js/lyrics-case.js" defer></script>
     <script src="vendor/fflate.min.js" defer></script>
     <script src="assets/js/project-assets.js" defer></script>
@@ -1048,6 +1052,12 @@
                         <option value="poster-aqua">poster · aqua / white</option>
                         <option value="poster-words">poster words · purple / white</option>
                         <option value="beautiful-lyrics">cinematic</option>
+                        <option value="scene-chrome">3D · liquid chrome</option>
+                        <option value="scene-tunnel">3D · light tunnel</option>
+                        <option value="scene-particles">3D · particles</option>
+                        <option value="scene-ferro">3D · magnetic fluid</option>
+                        <option value="scene-city">3D · equalizer city</option>
+                        <option value="scene-windows">3D · flying windows</option>
                         <option value="custom">custom</option>
                     </select>
                 </div>
@@ -1072,6 +1082,7 @@
                         <option value="beautiful">cinematic scroll</option>
                         <option value="kinetic">kinetic collage (stacked words)</option>
                         <option value="poster">poster (mixed type, colour swap)</option>
+                        <option value="scene3d">reactive 3D scene</option>
                     </select>
                 </div>
             </div>
@@ -1128,6 +1139,52 @@
                 </div>
                 <p class="mini-copy" data-poster-style="words" hidden>Words style: write " / " in a lyric line to force a new row. A line that repeats the previous one and adds words (even after a hyphenated fragment such as "lonta-") keeps building the same phrase. Turn the colour flash off to put the text, with an outline, on a background photo or video.</p>
                 <p class="mini-copy">Mixed look: short lines (1 or 2 words) get capitals with script or a zoom; longer lines get ghost text or serif words. Add images such as a boat or a sun as clips in Tracks.</p>
+            </fieldset>
+
+            <fieldset id="scene3dSettings" class="v5-block kinetic-settings scene3d-settings" aria-describedby="scene3dHelp" hidden>
+                <legend>3D scene</legend>
+                <p id="scene3dHelp" class="mini-copy">The scene listens to your song: bass, mids, highs and beats move it. Without music it follows the words.</p>
+                <p id="scene3dNotice" class="mini-copy scene3d-notice" role="status" hidden>This browser has no 3D graphics, so the video shows plain text. Turn on hardware acceleration or try another browser.</p>
+                <div class="kinetic-setting-grid">
+                    <label for="scene3dSceneSelect">scene
+                        <select id="scene3dSceneSelect">
+                            <option value="chrome" selected>liquid chrome</option>
+                            <option value="tunnel">light tunnel</option>
+                            <option value="particles">particles</option>
+                            <option value="ferro">magnetic fluid</option>
+                            <option value="city">equalizer city</option>
+                            <option value="windows">flying windows</option>
+                        </select>
+                    </label>
+                    <label for="scene3dAccentInput">accent colour
+                        <input id="scene3dAccentInput" type="color" value="#315f4b" />
+                    </label>
+                    <label for="scene3dReactInput">reaction to the music
+                        <output id="scene3dReactValue" for="scene3dReactInput">100%</output>
+                        <input id="scene3dReactInput" type="range" min="0" max="200" step="5" value="100" />
+                    </label>
+                    <label for="scene3dCameraInput">camera movement
+                        <output id="scene3dCameraValue" for="scene3dCameraInput">100%</output>
+                        <input id="scene3dCameraInput" type="range" min="0" max="200" step="5" value="100" />
+                    </label>
+                    <label for="scene3dGlowInput">glow
+                        <output id="scene3dGlowValue" for="scene3dGlowInput">100%</output>
+                        <input id="scene3dGlowInput" type="range" min="0" max="200" step="5" value="100" />
+                    </label>
+                    <label for="scene3dWordsSelect">words on screen
+                        <select id="scene3dWordsSelect">
+                            <option value="auto" selected>automatic (one at a time, grouped when fast)</option>
+                            <option value="word">one word at a time</option>
+                            <option value="line">whole line</option>
+                        </select>
+                    </label>
+                    <label for="scene3dFontSelect">lettering
+                        <select id="scene3dFontSelect">
+                            <option value="scene" selected>made for the scene</option>
+                            <option value="project">project font</option>
+                        </select>
+                    </label>
+                </div>
             </fieldset>
 
             <div class="row color-row">

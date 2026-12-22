@@ -464,6 +464,12 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 posterFlash: true,
                 posterNotes: true,
                 posterMotion: 1,
+                scene3dScene: "chrome",
+                scene3dReact: 1,
+                scene3dCamera: 1,
+                scene3dGlow: 1,
+                scene3dWords: "auto",
+                scene3dFont: "scene",
                 musicAlign: "left",
                 musicWordHighlight: true,
                 musicActiveScale: 1.16,
@@ -975,7 +981,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             lineIndex = Math.max(0, lineIndex);
             // Kinetic does not allow automatic full-screen palette flashes,
             // regardless of any legacy color-swap controls saved in the project.
-            if (state.style.lyricsMode === "kinetic" || state.style.lyricsMode === "poster") return 0;
+            if (["kinetic", "poster", "scene3d"].includes(state.style.lyricsMode)) return 0;
             if (unit === "line") return lineIndex;
 
             const previousUnits = paletteOffset(state.timeline, unit, lineIndex);
@@ -1003,7 +1009,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             const swap = state.style.colorSwap || {};
             // The common case is a static palette. Avoid scanning the lyric
             // timeline and tokenizing previous lines when color swap is off.
-            const canSwap = swap.enabled === true && !["kinetic", "poster"].includes(state.style.lyricsMode);
+            const canSwap = swap.enabled === true && !["kinetic", "poster", "scene3d"].includes(state.style.lyricsMode);
             const stepIndex = canSwap ? getPaletteStepIndex(timeSec, visible) : 0;
             const swapped = canSwap && (BratCore.shouldSwapPalette
                 ? BratCore.shouldSwapPalette(swap, stepIndex)
@@ -2026,6 +2032,102 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             return posterFontsPromise;
         }
 
+        // 3D scenes: BratSceneView renders with WebGL and copies the picture
+        // here, so preview, PNG frames and video exports share one path.
+        let sceneViewController = null;
+        function getSceneView() {
+            if (!sceneViewController && typeof BratSceneView !== "undefined") {
+                sceneViewController = BratSceneView.createController({
+                    document,
+                    sources: () => [state.multitrack, state.audioBuffer, legacyAudioTracked(), getAudioTimelineOffset()],
+                    loadClips: loadSceneAudio,
+                    onReady: () => {
+                        if (state.style.lyricsMode !== "scene3d" || state.exportInProgress || state.isPlaying) return;
+                        renderPreviewAt(state.pausedElapsedSec);
+                    }
+                });
+            }
+            return sceneViewController;
+        }
+        async function loadSceneAudio() {
+            const clips = [];
+            if (state.audioBuffer && !legacyAudioTracked()) {
+                clips.push({ buffer: state.audioBuffer, start: 0, offset: getAudioTimelineOffset(), duration: getAudioExportDuration(), volume: 1 });
+            }
+            const mix = await trackAudioMixer.prepare(state.multitrack).catch(error => {
+                console.warn("Track audio is not available for the 3D scene", error);
+                return { clips: [] };
+            });
+            return clips.concat(mix.clips);
+        }
+        function projectHasSound() {
+            return Boolean(state.audioBuffer) || BratAudioMixer.audible(state.multitrack).length > 0;
+        }
+        // A 3D scene is a music visualiser too: it can play and be exported
+        // with audio only.
+        function canPlayWithoutLyrics() {
+            return BratComposer.hasVisualClipsNormalized(state.multitrack) ||
+                (state.style.lyricsMode === "scene3d" && projectHasSound());
+        }
+        function sceneShowsDemo() {
+            return state.style.lyricsMode === "scene3d" && !state.timeline.length && !canPlayWithoutLyrics();
+        }
+        function drawReactiveScene(ctx, width, height, timeSec, options = {}) {
+            const view = getSceneView();
+            const demo = sceneShowsDemo();
+            const media = Boolean(state.backgroundElement) && state.background.target !== "text";
+            ctx.save();
+            ctx.clearRect(0, 0, width, height);
+            if (media && !options.textOnly) {
+                drawConfiguredBackground(ctx, width, height, getFrameTheme(timeSec));
+                drawBackgroundMedia(ctx, width, height, timeSec);
+            }
+            ctx.restore();
+            const drawn = Boolean(view?.draw(ctx, width, height, demo ? timeSec % BratSceneView.DEMO_LENGTH : timeSec, {
+                style: state.style, timeline: demo ? BratSceneView.DEMO_TIMELINE : state.timeline,
+                transparent: Boolean(options.textOnly || media), preview: Boolean(options.preview), demo
+            }));
+            if (!drawn) {
+                // Never let a dropped graphics context turn half a video into flat text.
+                if (state.exportInProgress && view?.supported) throw new Error("3D graphics were interrupted. Close other heavy tabs and export again.");
+                const style = state.style;
+                state.style = { ...style, lyricsMode: "brat" };
+                try { drawSceneContent(ctx, width, height, timeSec, { ...options, guides: false }); }
+                finally { state.style = style; }
+            }
+            if (options.guides) drawSafeZones(ctx, width, height);
+        }
+
+        // Before there is anything to play, the preview loops a demo of the
+        // chosen scene. It stops as soon as the canvas is hidden.
+        let sceneIdleFrame = null;
+        const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+        function sceneShouldIdle() {
+            return sceneShowsDemo() && !state.isPlaying && !state.exportInProgress && !document.hidden &&
+                !reducedMotion?.matches && previewCanvas.getClientRects().length > 0 && getSceneView()?.supported;
+        }
+        function sceneIdleTick(stamp) {
+            sceneIdleFrame = null;
+            if (!sceneShouldIdle()) return;
+            drawScene(previewCtx, previewCanvas.width, previewCanvas.height, stamp / 1000, { guides: true, preview: true });
+            sceneIdleFrame = requestAnimationFrame(sceneIdleTick);
+        }
+        function wakeSceneIdle() {
+            if (sceneIdleFrame == null && sceneShouldIdle()) sceneIdleFrame = requestAnimationFrame(sceneIdleTick);
+        }
+        document.addEventListener("visibilitychange", wakeSceneIdle);
+        window.addEventListener("brat:studio-view", () => requestAnimationFrame(wakeSceneIdle));
+
+        // Fonts and audio analysis must be in place before the first frame.
+        async function prepareDisplayMode() {
+            const mode = state.style.lyricsMode;
+            if (mode === "poster") await ensurePosterFonts();
+            if (mode === "scene3d") {
+                exportStatus.textContent = translateUi("sceneListening", "listening to the music…");
+                await getSceneView()?.ready();
+            }
+        }
+
         // One immutable typographic composition per full lyric and style.
         // Used for every preview/export frame; word visibility is time-dependent,
         // never the size or position of the canvas layout.
@@ -2049,6 +2151,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             bratLayoutCache.clear();
             BratKinetic?.clearGeometryCache();
             BratPoster?.clearCache();
+            sceneViewController?.clearText();
         });
 
         function drawSceneContent(ctx, width, height, timeSec, options = {}) {
@@ -2062,6 +2165,10 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             }
             if (state.style.lyricsMode === "poster") {
                 drawPosterScene(ctx, width, height, timeSec, options);
+                return;
+            }
+            if (state.style.lyricsMode === "scene3d") {
+                drawReactiveScene(ctx, width, height, timeSec, options);
                 return;
             }
             const visible = getVisibleTextAt(timeSec);
@@ -2129,7 +2236,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 textMaskCanvas.width = width;
                 textMaskCanvas.height = height;
             }
-            drawSceneContent(textMaskCtx, width, height, timeSec, { textOnly: true, guides: false });
+            drawSceneContent(textMaskCtx, width, height, timeSec, { textOnly: true, guides: false, preview: options.preview });
             textMaskCtx.save();
             textMaskCtx.globalCompositeOperation = "source-in";
             if (mediaText) {
@@ -2178,7 +2285,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 drawLegacyScene(ctx, width, height, timeSec, options);
                 return;
             }
-            const hasLyrics = Boolean(state.timeline.length);
+            const hasLyrics = Boolean(state.timeline.length) || state.style.lyricsMode === "scene3d";
             if (hasLyrics) {
                 drawLegacyScene(ctx, width, height, timeSec, { ...options, guides: false });
             } else {
@@ -2196,7 +2303,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                     lyricOverlayCanvas.width = width;
                     lyricOverlayCanvas.height = height;
                 }
-                drawSceneContent(lyricOverlayCtx, width, height, timeSec, { textOnly: true, guides: false });
+                drawSceneContent(lyricOverlayCtx, width, height, timeSec, { textOnly: true, guides: false, preview: options.preview });
                 ctx.drawImage(lyricOverlayCanvas, 0, 0);
             }
             visualComposer.draw(ctx, width, height, state.multitrack, timeSec, "above", visualFrame.above);
@@ -2217,7 +2324,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 visualComposer.preview(state.multitrack, timeSec, state.isPlaying, visualFrame.all);
             }
             drawScene(previewCtx, previewCanvas.width, previewCanvas.height, timeSec,
-                { guides: true, visualFrame });
+                { guides: true, preview: true, visualFrame });
+            wakeSceneIdle();
             drawWaveform();
             renderTimeline();
         }
@@ -2245,7 +2353,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         }
 
         function startFromBeginning() {
-            if (!state.timeline.length && !BratComposer.hasVisualClipsNormalized(state.multitrack)) return;
+            if (!state.timeline.length && !canPlayWithoutLyrics()) return;
 
             cancelAnimation();
             state.pausedElapsedSec = 0;
@@ -3427,6 +3535,12 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 posterFlash: document.getElementById("posterFlashCheckbox") ? document.getElementById("posterFlashCheckbox").checked : state.style.posterFlash !== false,
                 posterNotes: document.getElementById("posterNotesCheckbox") ? document.getElementById("posterNotesCheckbox").checked : state.style.posterNotes !== false,
                 posterMotion: clamp(Number(document.getElementById("posterMotionInput")?.value ?? Math.round((state.style.posterMotion ?? 1) * 100)) / 100, 0, 2),
+                scene3dScene: document.getElementById("scene3dSceneSelect")?.value || state.style.scene3dScene || "chrome",
+                scene3dWords: document.getElementById("scene3dWordsSelect")?.value || state.style.scene3dWords || "auto",
+                scene3dFont: document.getElementById("scene3dFontSelect")?.value || state.style.scene3dFont || "scene",
+                scene3dReact: clamp(Number(document.getElementById("scene3dReactInput")?.value ?? Math.round((state.style.scene3dReact ?? 1) * 100)) / 100, 0, 2),
+                scene3dCamera: clamp(Number(document.getElementById("scene3dCameraInput")?.value ?? Math.round((state.style.scene3dCamera ?? 1) * 100)) / 100, 0, 2),
+                scene3dGlow: clamp(Number(document.getElementById("scene3dGlowInput")?.value ?? Math.round((state.style.scene3dGlow ?? 1) * 100)) / 100, 0, 2),
                 musicAlign: musicAlignSelect?.value || state.style.musicAlign || "left",
                 musicWordHighlight: Boolean(wordHighlightCheckbox?.checked),
                 musicActiveScale: (Number(musicActiveScaleInput?.value) || 116) / 100,
@@ -3457,7 +3571,14 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 });
             }
             if (state.style.lyricsMode === "poster") ensurePosterFonts();
-            for (const [inputId, outputId, suffix] of [["kineticVariationInput", "kineticVariationValue", "%"], ["posterMotionInput", "posterMotionValue", "%"]]) {
+            const scenePanel = document.getElementById("scene3dSettings");
+            if (scenePanel) {
+                scenePanel.hidden = state.style.lyricsMode !== "scene3d";
+                document.getElementById("scene3dNotice").hidden = scenePanel.hidden || Boolean(getSceneView()?.supported);
+                document.getElementById("scene3dAccentInput").value = state.style.backgroundFill.color2;
+            }
+            for (const [inputId, outputId, suffix] of [["kineticVariationInput", "kineticVariationValue", "%"], ["posterMotionInput", "posterMotionValue", "%"],
+                ["scene3dReactInput", "scene3dReactValue", "%"], ["scene3dCameraInput", "scene3dCameraValue", "%"], ["scene3dGlowInput", "scene3dGlowValue", "%"]]) {
                 const input = document.getElementById(inputId);
                 const output = document.getElementById(outputId);
                 if (input && output) output.textContent = input.value + suffix;
@@ -3488,6 +3609,11 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             if (document.getElementById("posterFlashCheckbox")) document.getElementById("posterFlashCheckbox").checked = style.posterFlash !== false;
             if (document.getElementById("posterNotesCheckbox")) document.getElementById("posterNotesCheckbox").checked = style.posterNotes !== false;
             if (document.getElementById("posterMotionInput")) document.getElementById("posterMotionInput").value = Math.round((style.posterMotion ?? 1) * 100);
+            for (const [id, value] of [["scene3dSceneSelect", style.scene3dScene || "chrome"], ["scene3dWordsSelect", style.scene3dWords || "auto"], ["scene3dFontSelect", style.scene3dFont || "scene"],
+                ["scene3dReactInput", Math.round((style.scene3dReact ?? 1) * 100)], ["scene3dCameraInput", Math.round((style.scene3dCamera ?? 1) * 100)], ["scene3dGlowInput", Math.round((style.scene3dGlow ?? 1) * 100)]]) {
+                const control = document.getElementById(id);
+                if (control) control.value = value;
+            }
             if (musicAlignSelect) musicAlignSelect.value = style.musicAlign || "left";
             if (wordHighlightCheckbox) wordHighlightCheckbox.checked = style.musicWordHighlight !== false;
             if (musicActiveScaleInput) musicActiveScaleInput.value = Math.round((style.musicActiveScale || 1.16) * 100);
@@ -3517,8 +3643,19 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             readStyleControls();
         }
 
+        // Each 3D scene starts from colours that suit it; all can be changed.
+        const scenePreset = (scene, bgColor, textColor, accent) => ({ lyricsMode: "scene3d", scene3dScene: scene, bgColor, textColor,
+            backgroundFill: { type: "solid", color2: accent, angle: 135 }, colorSwap: { enabled: false, unit: "line", interval: 1 },
+            fontScale: 1, verticalPosition: 0, scene3dReact: 1, scene3dCamera: 1, scene3dGlow: 1, scene3dWords: "auto", scene3dFont: "scene" });
+
         function applyStylePreset(preset) {
             const presets = {
+                "scene-chrome": scenePreset("chrome", "#8ACE00", "#ffffff", "#151515"),
+                "scene-tunnel": scenePreset("tunnel", "#050505", "#ffffff", "#8ACE00"),
+                "scene-particles": scenePreset("particles", "#050604", "#8ACE00", "#ffffff"),
+                "scene-ferro": scenePreset("ferro", "#8ACE00", "#ffffff", "#101010"),
+                "scene-city": scenePreset("city", "#070a10", "#ffffff", "#8ACE00"),
+                "scene-windows": scenePreset("windows", "#1b74c4", "#ffffff", "#8ACE00"),
                 classic: { bgColor: "#8ACE00", textColor: "#000000", fontScale: 1, blur: 1.05, verticalPosition: 0, stretch: 0.94, letterSpacing: 0, lineSpacing: 0.92, wordAnimation: { mode: "progress", intensity: 0.7, color: "#ffffff" } },
                 "dark-green": { bgColor: "#111111", textColor: "#8ACE00", fontScale: 1, blur: 0.6, verticalPosition: 0, stretch: 0.96, letterSpacing: 0, lineSpacing: 0.94, wordAnimation: { mode: "glow", intensity: 0.76, color: "#8ACE00" } },
                 "white-label": { bgColor: "#f6f6f2", textColor: "#111111", fontScale: 0.96, blur: 0.15, verticalPosition: 0, stretch: 1, letterSpacing: 0, lineSpacing: 0.96, wordAnimation: { mode: "fade", intensity: 0.55, color: "#111111" } },
@@ -4303,7 +4440,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         }
 
         async function exportPreviewFrames() {
-            if (state.style.lyricsMode === "poster") await ensurePosterFonts();
+            await prepareDisplayMode();
             const dims = getExportDimensions();
             const duration = Math.max(getPlaybackDuration(), 1);
             for (const [index, ratio] of [0.15, 0.5, 0.85].entries()) {
@@ -4321,7 +4458,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         }
 
         async function exportPreviewClip() {
-            if (state.style.lyricsMode === "poster") await ensurePosterFonts();
+            await prepareDisplayMode();
             if (typeof MediaRecorder === "undefined") {
                 alert("WebM preview export requires MediaRecorder support.");
                 return;
@@ -4810,7 +4947,8 @@ async function updateExportEstimate() {
         }
 
         async function exportVideo() {
-            if (state.style.lyricsMode === "poster") await ensurePosterFonts();
+            if (state.exportInProgress) return;
+            await prepareDisplayMode();
             if (state.exportInProgress) return;
             if (window.BratEditor && (lyricsInput.value.trim() || !BratComposer.hasVisualClipsNormalized(state.multitrack)) && !await window.BratEditor.prepareExport()) return;
 
@@ -4820,7 +4958,7 @@ async function updateExportEstimate() {
                 getActiveAudioAnalysis()
             );
 
-            if (!lyricsInput.value.trim() && !BratComposer.hasVisualClipsNormalized(state.multitrack)) {
+            if (!lyricsInput.value.trim() && !canPlayWithoutLyrics()) {
                 alert("Paste LRC lyrics or add a visual clip first.");
                 return;
             }
@@ -4847,7 +4985,7 @@ async function updateExportEstimate() {
             const size = Math.max(dims.width, dims.height);
             const fps = Number(exportFpsSelect.value) || 30;
             const baseDuration = Math.max(1, getTimelineDuration() + 0.6, BratTracks.endTimeNormalized(state.multitrack));
-            const fullDuration = includeAudio ? Math.max(baseDuration, getAudioExportDuration(parsed)) : baseDuration;
+            const fullDuration = includeAudio || !parsed.length ? Math.max(baseDuration, getAudioExportDuration(parsed)) : baseDuration;
             let exportWindow;
             try {
                 exportWindow = window.BratMotion ? BratMotion.resolveExportRange(state.exportRange, fullDuration) : { start: 0, end: fullDuration, duration: fullDuration };
@@ -4971,7 +5109,7 @@ async function updateExportEstimate() {
         }
 
         async function exportCurrentFramePng() {
-            if (state.style.lyricsMode === "poster") await ensurePosterFonts();
+            await prepareDisplayMode();
             if (window.BratEditor && (lyricsInput.value.trim() || !BratComposer.hasVisualClipsNormalized(state.multitrack)) && !await window.BratEditor.prepareExport(false)) return;
             const dims = getExportDimensions();
             const frameCanvas = document.createElement("canvas");
@@ -5125,7 +5263,7 @@ async function updateExportEstimate() {
         });
 
         playPauseBtn.addEventListener("click", () => {
-            if (!state.timeline.length && !BratComposer.hasVisualClipsNormalized(state.multitrack)) return;
+            if (!state.timeline.length && !canPlayWithoutLyrics()) return;
 
             if (state.isPlaying) {
                 stopPlayback(true);
@@ -5192,7 +5330,7 @@ async function updateExportEstimate() {
         formatPresetSelect?.addEventListener("change", applyFormatPreset);
         exportSizeSelect?.addEventListener("change", applyFormatPreset);
         themePresetSelect?.addEventListener("change", () => applyStylePreset(themePresetSelect.value));
-        [animationModeSelect, lyricsDisplayModeSelect, musicAlignSelect, wordHighlightCheckbox, musicActiveScaleInput, musicDimOpacityInput, musicScrollPositionInput, wordAnimationModeSelect, wordAnimationIntensityInput, wordAnimationColorInput, document.getElementById("kineticVariationInput"), document.getElementById("posterLookSelect"), document.getElementById("posterWipeSelect"), document.getElementById("posterStarCheckbox"), document.getElementById("posterStyleSelect"), document.getElementById("posterFlashCheckbox"), document.getElementById("posterNotesCheckbox"), document.getElementById("posterMotionInput"), beautifulDynamicBgCheckbox, beautifulSideVocalsCheckbox, beautifulMotionInput, beautifulDepthInput, beautifulGlowInput, beautifulEdgeFadeInput, bgColorInput, textColorInput, backgroundFillTypeSelect, gradientColorInput, gradientAngleInput, colorSwapEnabledCheckbox, colorSwapUnitSelect, colorSwapIntervalInput, fontFamilySelect, fontScaleInput, blurInput, verticalPositionInput, stretchInput, letterSpacingInput, letterChunkSizeInput, lineSpacingInput, safeZonesCheckbox].forEach((control) => {
+        [animationModeSelect, lyricsDisplayModeSelect, musicAlignSelect, wordHighlightCheckbox, musicActiveScaleInput, musicDimOpacityInput, musicScrollPositionInput, wordAnimationModeSelect, wordAnimationIntensityInput, wordAnimationColorInput, document.getElementById("kineticVariationInput"), document.getElementById("posterLookSelect"), document.getElementById("posterWipeSelect"), document.getElementById("posterStarCheckbox"), document.getElementById("posterStyleSelect"), document.getElementById("posterFlashCheckbox"), document.getElementById("posterNotesCheckbox"), document.getElementById("posterMotionInput"), ...["scene3dSceneSelect", "scene3dWordsSelect", "scene3dFontSelect", "scene3dReactInput", "scene3dCameraInput", "scene3dGlowInput"].map(id => document.getElementById(id)), beautifulDynamicBgCheckbox, beautifulSideVocalsCheckbox, beautifulMotionInput, beautifulDepthInput, beautifulGlowInput, beautifulEdgeFadeInput, bgColorInput, textColorInput, backgroundFillTypeSelect, gradientColorInput, gradientAngleInput, colorSwapEnabledCheckbox, colorSwapUnitSelect, colorSwapIntervalInput, fontFamilySelect, fontScaleInput, blurInput, verticalPositionInput, stretchInput, letterSpacingInput, letterChunkSizeInput, lineSpacingInput, safeZonesCheckbox].forEach((control) => {
             control?.addEventListener("input", () => {
                 if (themePresetSelect && [bgColorInput, textColorInput, backgroundFillTypeSelect, gradientColorInput, gradientAngleInput, colorSwapEnabledCheckbox, colorSwapUnitSelect, colorSwapIntervalInput, fontFamilySelect, fontScaleInput, blurInput, verticalPositionInput, stretchInput, letterSpacingInput, letterChunkSizeInput, lineSpacingInput].includes(control)) {
                     themePresetSelect.value = "custom";
@@ -5208,6 +5346,11 @@ async function updateExportEstimate() {
                 renderPreviewAt(state.isPlaying ? getElapsedSeconds() : state.pausedElapsedSec);
                 saveProjectSettings();
             });
+        });
+        // The scenes use the project's second colour as their accent.
+        document.getElementById("scene3dAccentInput")?.addEventListener("input", event => {
+            gradientColorInput.value = event.target.value;
+            gradientColorInput.dispatchEvent(new Event("input", { bubbles: true }));
         });
         randomStyleBtn?.addEventListener("click", randomizeStyle);
         textSizeDecreaseBtn?.addEventListener("click", () => setTextSize(Number(fontScaleInput.value) - 5));
