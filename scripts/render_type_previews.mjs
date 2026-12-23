@@ -15,6 +15,11 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 const WIDTH = 288, HEIGHT = 360, SCALE = 2, FPS = 20, SECONDS = 4, BLEND = 10, START = 2.7, STILL = 1.6, STILLS = { beach: 1.2 };
 
+// The frames arrive as JPEG, with their own range and matrix. Said here once and for all, or the
+// blacks turn grey: the overlay below would otherwise convert the tail and not the body.
+const COLOURS = "setparams=range=pc:colorspace=smpte170m,scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv420p,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709";
+const LABELS = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"];
+
 /* Eight seconds of drums, bass and a soft chord: enough for the scenes to hear. */
 function song() {
     const rate = 22050, length = rate * 16, beat = 60 / 112, samples = new Int16Array(length);
@@ -82,8 +87,8 @@ for (const id of ids) {
     }
     const input = ["-f", "image2pipe", "-c:v", "mjpeg", "-framerate", String(FPS), "-i", "-"], long = SECONDS, blend = BLEND / FPS;
     // The tail melts into the beginning, so the loop has no seam.
-    await encode([...input, "-filter_complex", `[0]split[a][b];[a]trim=0:${long},setpts=PTS-STARTPTS[body];[b]trim=${long}:${long + blend},setpts=PTS-STARTPTS,format=yuva420p,fade=t=out:st=0:d=${blend}:alpha=1[tail];[body][tail]overlay=eof_action=pass,format=yuv420p[v]`,
-        "-map", "[v]", "-c:v", "libx264", "-preset", "veryslow", "-crf", "27", "-movflags", "+faststart", "-an", path.join(target, id + ".mp4")], frames);
+    await encode([...input, "-filter_complex", `[0]${COLOURS},split[a][b];[a]trim=0:${long},setpts=PTS-STARTPTS[body];[b]trim=${long}:${long + blend},setpts=PTS-STARTPTS,format=yuva420p,fade=t=out:st=0:d=${blend}:alpha=1[tail];[body][tail]overlay=eof_action=pass,format=yuv420p[v]`,
+        "-map", "[v]", "-c:v", "libx264", ...LABELS, "-preset", "veryslow", "-crf", "27", "-movflags", "+faststart", "-an", path.join(target, id + ".mp4")], frames);
     await encode([...input, "-frames:v", "1", "-c:v", "libwebp", "-quality", "82", path.join(target, id + ".webp")], [frames[Math.round((STILLS[id] ?? STILL) * FPS)]]);
     console.log(id, Math.round((Date.now() - began) / 1000) + " s", Math.round(fs.statSync(path.join(target, id + ".mp4")).size / 1024) + " KB");
 }

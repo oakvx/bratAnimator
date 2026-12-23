@@ -138,6 +138,21 @@ Brat, collage or the campfire move as soon as the editor opens.
 - The sample never enters `state.timeline`, so it is neither saved nor exported as
   a video. With reduced motion the preview shows one still frame.
 
+## The home page
+
+`home-hero.js` shows one large film, then the types follow in five strips.
+
+- **The film.** Seven types take turns, each in its own colours and lettering
+  (`FILMS`); the first one goes with the hour. It goes on by itself until somebody picks one, listens or pauses;
+  with *reduce motion* or *save data* it starts only when asked. *Listen* plays
+  the tune of the type (`demo-song.js`) and the film follows its time.
+- `assets/home/` has the films, wide and tall, made by
+  `scripts/render_home_films.mjs`: two lines, four bars, half of the tune, the
+  end blended into the beginning. They are streamed, never downloaded in advance.
+- **The strips.** `MOODS` in `video-types.js` puts every type in exactly one of
+  them. Choosing a genre dissolves the strips into a grid. Only the strip in
+  the middle of the screen moves.
+
 ## Phones
 
 Everything that concerns screens under 900px is in `phone.css`, loaded last: no

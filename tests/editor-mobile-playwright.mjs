@@ -19,8 +19,9 @@ const server = createServer(async (request, response) => {
     if (target !== root && !target.startsWith(root + path.sep)) return void response.writeHead(403).end();
     try {
         const file = target === root || pathname.endsWith('/') ? path.join(target, 'index.html') : target;
+        const data = await readFile(file);
         response.writeHead(200, { 'Content-Type': mime[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
-        response.end(await readFile(file));
+        response.end(data);
     } catch { response.writeHead(404).end(); }
 });
 server.listen(0, '127.0.0.1');
@@ -171,6 +172,11 @@ try {
             for (const id of ['#studioTaskbar', '#studioEditorChrome > .window > .title-bar']) assert.equal(await page.locator(id).isVisible(), false, id);
             await page.evaluate(() => window.BratWin7ShellInstance.minimize());
             assert.equal(await page.locator('#homeGallery').isVisible(), true);
+            // the film and its two buttons fit above the bar at the bottom, whatever the phone
+            await page.evaluate(() => scrollTo(0, 0));
+            const fit = await page.evaluate(() => { const box = selector => document.querySelector(selector).getBoundingClientRect(), bar = box('#studioNav').top;
+                return { film: box('#homeHero .hero-film').height, start: bar - box('#homeHero .hero-start').bottom, listen: bar - box('#homeHero .hero-listen').bottom, wide: document.documentElement.scrollWidth - innerWidth }; });
+            assert.ok(fit.film > 150 && fit.start >= 0 && fit.listen >= 0 && fit.wide <= 0, 'home film: ' + JSON.stringify(fit));
             assert.equal(await page.evaluate(() => window.BratWin7ShellInstance.state().minimized), false);
             const links = await page.$$eval('#studioNav .studio-nav-link', nodes => nodes.map(n => [n.scrollWidth, n.clientWidth, n.textContent.trim()]));
             assert.equal(links.length, 5);
