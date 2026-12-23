@@ -1,0 +1,284 @@
+/* Spiaggia: a real cove, photographed all around ("Secluded Beach", Poly Haven).
+ * The photograph lies on the ground and on the sky, so the camera can move in
+ * it. The words are dug in its wet sand with the photographed sun as light,
+ * the sea of the picture moves, and a wave comes in to wash each line away.
+ * Shell and starfish are scans of the Smithsonian collections.
+ *
+ * Units: 1 = the height of the camera (about 1.6 m). The ground is y = -1 and
+ * the sea lies towards -z; in the shaders z grows towards the sea. */
+import { follow, stopsOf } from "./follow.js";
+
+const TURN = 207;                                         // where the camera looks, in degrees around the photograph
+const SUN = [0.345, 0.530, -0.775];
+// The edge of the water in the photograph: [x, z] pairs.
+const EDGE = [[-3, 0.95], [-2.4, 1.05], [-1.5, 1.28], [-1, 1.42], [-0.5, 1.72], [0, 2.12], [1, 2.34], [2, 2.25], [3, 2.1]];
+const FAR = 40;
+
+const COMMON = `precision highp float; precision highp sampler2D;
+uniform sampler2D uPhoto, uWater, uGrain, uWaves, uFoam, uDug; uniform vec3 uEye, uSun, uTint, uSea, uInk; uniform float uTime, uFlow, uBass, uLevel, uHigh, uHit, uGlow, uClear, uMove;
+in vec3 vAt; out vec4 frag;
+const float PI=3.14159265;
+float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
+float fbm(vec2 p){ return .55*vnoise(p)+.29*vnoise(p*2.1+7.3)+.16*vnoise(p*4.3+1.7); }
+vec2 around(vec3 d){ return vec2(${(TURN / 360).toFixed(5)}+atan(d.x,-d.z)/(2.*PI), .5+asin(clamp(d.y/length(d),-1.,1.))/PI); }
+vec3 open(vec3 c){ c=pow(c,vec3(2.2)); return min(c/(1.004-c),vec3(40.)); }
+// Smooth enlargement of the photograph: four reads placed on a cubic curve.
+vec3 photo(vec2 uv){
+  vec2 size=vec2(textureSize(uPhoto,0)), g=fwidth(uv)*size; if(max(g.x,g.y)>.9) return open(texture(uPhoto,uv).rgb);
+  vec2 p=uv*size-.5, i=floor(p), f=p-i; vec2 f2=f*f, f3=f2*f, w0=f2-.5*(f3+f), w1=1.5*f3-2.5*f2+1., w3=.5*(f3-f2), w2=1.-w0-w1-w3;
+  vec2 s=w1+w2, a=(i-.5)/size, b=(i+.5+w2/s)/size, c=(i+2.5)/size;
+  vec3 r=textureLod(uPhoto,vec2(b.x,a.y),0.).rgb*s.x*w0.y+textureLod(uPhoto,vec2(a.x,b.y),0.).rgb*w0.x*s.y+textureLod(uPhoto,b,0.).rgb*s.x*s.y+textureLod(uPhoto,vec2(c.x,b.y),0.).rgb*w3.x*s.y+textureLod(uPhoto,vec2(b.x,c.y),0.).rgb*s.x*w3.y;
+  return open(clamp(r/(s.x*w0.y+w0.x*s.y+s.x*s.y+w3.x*s.y+s.x*w3.y),0.,1.));
+}
+vec3 lightness(vec3 c){ return vec3(dot(c,vec3(.25,.6,.15))); }
+// Lean of the surface of the sea, in two sizes that cross each other.
+vec2 ripples(vec2 p){
+  vec2 a=texture(uWaves,p*.55+vec2(.013,-.035)*uTime).xy, b=texture(uWaves,p*vec2(1.25,1.4)+vec2(-.03,-.05)*uTime+.37).xy, c=texture(uWaves,p*.13+vec2(.004,-.012)*uTime+.71).xy;
+  return (a+b*.7+c*.8-1.25)*1.3;
+}
+// The sea of the photograph, set in motion.
+vec3 sea(vec2 uv, vec2 p, float wet){
+  vec2 n=ripples(p)*(.55+.75*uBass)*uMove; float swell=sin(p.y*2.1+uTime*.9+1.3*sin(p.x*.6+uTime*.2))*uMove;
+  float far=1./(1.+.18*dot(p,p));
+  vec2 to=uv+(n*vec2(.0030,.0026)+vec2(0.,swell*.0011))*(.5+1.6*far)*wet; to=mix(uv,to,texture(uWater,to).r);
+  vec3 c=photo(to), calm=open(textureLod(uPhoto,to,4.).rgb);
+  c*=1.+wet*(.55*n.y+.10*swell);
+  c=mix(c,c*mix(vec3(1.),uSea,.85),wet);
+  // Glitter where the photograph has it, but alive.
+  float shine=smoothstep(.55,1.5,dot(calm,vec3(.33))), spark=vnoise(uv*vec2(1500.,1900.)+n*3.+uTime*vec2(1.7,-2.3))*vnoise(uv*vec2(900.,1300.)-uTime*vec2(1.1,1.9));
+  c+=wet*shine*(smoothstep(.42,.80,spark)*(5.+16.*uHigh)*uGlow-.12*c);
+  return c;
+}
+`;
+
+const DOME = COMMON + `void main(){ if(uClear>.5) discard; vec2 uv=around(vAt); float wet=texture(uWater,uv).r; vec3 c=wet>.01?sea(uv,vAt.xz*vec2(1.,-1.)/max(.02,-vAt.y),wet):photo(uv); frag=vec4(c,1.); }`;
+
+const GROUND = COMMON + `
+uniform vec4 uRect; uniform float uDeep, uWash, uFront, uSurge, uRush, uWetTo, uDry, uSeed; uniform float uEdge[${EDGE.length}]; uniform vec4 uBird; uniform float uWing;
+float edge(float x){
+  float r=uEdge[0];
+  ${EDGE.slice(1).map(([x], i) => `r=mix(r,uEdge[${i + 1}],smoothstep(${EDGE[i][0].toFixed(2)},${x.toFixed(2)},x));`).join(" ")}
+  return r;
+}
+float lobes(float x){ return .20*(vnoise(vec2(x*.95+uSeed*7.,uSeed))-.5)+.09*(vnoise(vec2(x*2.7+uSeed*3.,4.+uTime*.12))-.5)+.022*(vnoise(vec2(x*9.,uTime*.45))-.5); }
+float front(float x){ return mix(edge(x)+.05-.055*uFront+lobes(x)*.25,uWetTo+lobes(x),uSurge); }
+vec2 inside(vec2 p){ return (p-uRect.xy)/(uRect.zw-uRect.xy); }
+float dug(vec2 p){ vec2 q=inside(p); if(any(lessThan(q,vec2(0.)))||any(greaterThan(q,vec2(1.)))) return 0.; return textureLod(uDug,q,0.).r*uDeep; }
+float bubbles(vec2 p){
+  vec2 i=floor(p), f=fract(p); float a=9., b=9.;
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y), r=.5+.40*sin(uTime*1.1+6.28*vec2(h21(i+g),h21(i+g+17.3))); float d=length(g+r-f); if(d<a){ b=a; a=d; } else if(d<b) b=d; }
+  return b-a;
+}
+void main(){
+  vec2 p=vec2(vAt.x,-vAt.z), eye=vec2(uEye.x,-uEye.z); vec3 view=normalize(vec3(vAt.x,-1.,vAt.z)-uEye); float r=length(p);
+  vec2 away=(p-eye)/(uEye.y+1.);                                              // how far a look slides for each step down
+  vec2 uv=around(vec3(p.x,-1.,-p.y)); float wetPhoto=texture(uWater,uv).r;
+  if(r>7.){ if(uClear>.5) discard; frag=vec4(wetPhoto>.01?sea(uv,p,wetPhoto):photo(uv),1.); return; }
+
+  /* The sheet of water that runs over the sand. */
+  float line=front(p.x), in_=p.y-line, own=1.-smoothstep(.10,.75,p.y-edge(p.x));
+  own*=1.-smoothstep(-.05,.10,p.y-edge(p.x))*(1.-smoothstep(.09,.24,dot(open(textureLod(uPhoto,uv,1.5).rgb),vec3(.33))));   // not over the rocks
+  float cover=smoothstep(0.,.012,in_)*(uClear>.5?0.:1.);
+  float depth=clamp(in_*.075,0.,.055)+.006*smoothstep(0.,.05,in_);
+  vec2 lean=ripples(p*1.6+vec2(0.,uRush*.35))*(.55+.6*uLevel)*uMove; float lip=(1.-smoothstep(0.,.045,in_))*cover;
+  lean+=vec2(0.,-.55*lip);
+  vec2 q=p+(lean*.45+away*.35)*depth*cover*own;
+
+  /* Down into the groove, then back up towards the sun. */
+  float top=.016*uDeep, low=0.; vec2 s=q;
+  vec2 box=inside(q); float near_=step(-.02,box.x)*step(box.x,1.02)*step(-.02,box.y)*step(box.y,1.02);
+  float sunny=1., open_=1.; vec2 slope=vec2(0.);
+  if(near_>.5&&uDeep>.001){
+    float bottom=-1.05*uDeep, last=top, was=dug(q-away*top); vec2 a=q-away*top; float ha=top;
+    for(int i=1;i<=22;i++){ float h=mix(top,bottom,float(i)/22.); vec2 b=q-away*h; float g=dug(b); if(g>=h){ float over=g-h, under=ha-was; float t=under/max(1e-5,under+over); s=mix(a,b,t); last=mix(ha,h,t); break; } a=b; ha=h; was=g; s=b; last=h; }
+    low=dug(s);
+    vec2 to=normalize(uSun.xz*vec2(1.,-1.)); float rise=uSun.y/length(uSun.xz), reach=(top-low)/rise+.004, block=0.;
+    float shift=h21(gl_FragCoord.xy)*.8;
+    for(int i=0;i<14;i++){ float t=reach*(float(i)+shift+.3)/14.; block=max(block,(dug(s+to*t)-low-t*rise)/(.0022+t*.09)); }
+    sunny=1.-smoothstep(0.,1.,block);
+    float e=.0032; slope=vec2(dug(s+vec2(e,0.))-dug(s-vec2(e,0.)),dug(s+vec2(0.,e))-dug(s-vec2(0.,e)))/(2.*e);
+    float round=0.; for(int i=0;i<6;i++){ float a=float(i)*1.0472+shift*6.; round+=max(0.,dug(s+vec2(cos(a),sin(a))*.030)-low); }
+    open_=1./(1.+round/6./.018);
+  }
+  vec2 at=around(vec3(s.x,-1.,-s.y)); vec3 base=photo(at);
+  // The photograph is seen from close: real sand, scanned, gives back the grain.
+  vec3 g1=texture(uGrain,s*1.15).rgb, g2=texture(uGrain,s.yx*2.9+.3).rgb; float closeBy=(1.-smoothstep(1.2,3.6,r))*(1.-wetPhoto);
+  base*=mix(1.,(g1.b/.50)*(g2.b/.50),closeBy*.9);
+  float speck=h21(floor(s*900.)), size=vnoise(s*260.); base*=1.+closeBy*(.26*(speck-.5)+.30*(size-.5));
+  vec2 tilt=slope*1.1-closeBy*((g1.rg-.5)*.9+(g2.rg-.5)*.7)+closeBy*(vec2(size,vnoise(s*260.+31.))-.5)*.30;
+  vec3 n=normalize(vec3(-tilt.x,1.,tilt.y));
+  float groove=clamp(-low/max(uDeep,.001),0.,1.);
+  // Shadow of a gull that flies over.
+  if(uBird.z>0.){ vec2 b=s-uBird.xy; float c=cos(uBird.w), k=sin(uBird.w); b=mat2(c,-k,k,c)*b/uBird.z; float w=abs(b.x);
+    float wing=abs(b.y-(.16-.55*w*uWing)*smoothstep(0.,.5,w)*1.2+.26*w*w)-.13*(1.-w)*smoothstep(1.02,.8,w); float body=length(b*vec2(1.,.36))-.085; float bird=1.-smoothstep(-.03,.11,min(wing+step(1.02,w),body)); sunny*=1.-.72*bird; }
+  float flat_=1.+4.2*uSun.y, relit=(open_*(.55+.45*n.y)+4.2*max(dot(n,uSun),0.)*sunny)/flat_;
+  // Under the crust the sand is damp.
+  vec3 sand=base*mix(vec3(1.),uTint,1.-wetPhoto)*relit; sand*=mix(vec3(1.),vec3(.40,.325,.26)*uInk,smoothstep(.18,.75,groove));
+
+  /* Wet where the last wave has been: darker, and it mirrors the sky. */
+  float reach=uWetTo+lobes(p.x), wet=max(cover,uDry*smoothstep(-.02,.05,p.y-reach))*own; sand*=mix(vec3(1.),vec3(.66,.60,.55),wet*.62);
+  vec3 col=sand;
+  if(uClear<.5){
+    vec2 chop=lean*.17+(texture(uWaves,p*4.1+vec2(.05,-.09)*uTime).xy+texture(uWaves,p*7.3-vec2(.06,.07)*uTime+.2).xy-1.)*.62*uMove; vec3 m=normalize(mix(n,vec3(-chop.x,1.,chop.y),max(cover,wet*.55))); vec3 back=reflect(view,m); back.y=abs(back.y);
+    float fres=.02+.98*pow(1.-clamp(dot(-view,m),0.,1.),5.); vec3 sky=open(textureLod(uPhoto,around(back),3.5).rgb);
+    float hot=max(dot(back,uSun),0.);
+    vec3 mirror=sky*fres*(.6+.6*wet)+vec3(1.,.95,.86)*(pow(hot,mix(60.,900.,cover))*mix(.35,7.,cover)+pow(hot,60.)*.035)*uGlow;
+    vec3 water=sand;
+    if(cover>0.){
+      // Light gathered by the ripples on the bottom, then the colour of the depth.
+      float net=bubbles(q*5.+lean*1.6+.5*vec2(vnoise(q*4.+uTime*.4),vnoise(q*4.+8.-uTime*.3))); water*=1.+(.34*pow(1.-smoothstep(0.,.42,net),2.5)-.04)*smoothstep(.01,.05,depth)*own;
+      water*=mix(vec3(1.),exp(-vec3(5.6,2.3,2.2)/max(uSea,vec3(.2))*depth),own);
+    }
+    col=mix(sand,water,cover)+mirror*wet;
+    // Foam from a photograph of sea foam: it thins out into lace.
+    vec2 f=vec2(p.x+.05*lean.x,in_*.85+uSeed*.37)*.95; f+=.03*vec2(fbm(p*5.+uTime*.2),fbm(p*5.+9.-uTime*.2)); vec3 lace=vec3(texture(uFoam,f).r,texture(uFoam,f*2.3+.4).r,texture(uFoam,f+vec2(.006,.012)).r);
+    float body=clamp(lace.x*.72+lace.y*.42,0.,1.);
+    float push=clamp(uRush,0.,1.), lace_=exp(-max(in_,0.)/(.16+.34*push))*(.36+.44*push+.10*uLevel)+.16*exp(-max(in_,0.)/.9)*uSurge;
+    float rim=smoothstep(.0,.008,in_)*(1.-smoothstep(.012,.03+.045*push+.03*vnoise(vec2(p.x*14.,uTime*.6)),in_));
+    float foam=max(smoothstep(1.-lace_,1.32-lace_,body),rim*(.45+.55*smoothstep(.1,.5,body)))*own*cover;
+    float cells=smoothstep(.0,.30,bubbles(p*95.+lean)); foam*=.90+.10*cells;
+    col*=1.-.30*smoothstep(1.-lace_,1.3-lace_,lace.z)*own*cover*(1.-foam);
+    col=mix(col,vec3(1.28,1.24,1.16)*(.62+.50*body+.25*(lace.x-lace.z)),foam*.94);
+    // A thin shadow in front of the lip.
+    col*=1.-.30*smoothstep(-.016,0.,in_)*(1.-cover)*own;
+    if(wetPhoto>.01){ vec3 live=sea(uv,p,wetPhoto); col=mix(live,col,own*(1.-wetPhoto*.0)); col=mix(col,live,wetPhoto*(1.-own*cover*.55)); }
+    col*=1.+.05*uHit;
+    frag=vec4(col,1.);
+  } else {
+    float ink=smoothstep(.10,.42,groove); vec3 c=mix(uTint*vec3(.72,.55,.34),uInk*.16,.35)*1.35*relit; frag=vec4(c*ink,ink);
+  }
+}`;
+
+/* Softened copies of the writing: red narrow, green wide. */
+const SOFTEN = `uniform sampler2D uTex; uniform vec2 uWay; void main(){ vec2 s=vec2(0.); float a=0., b=0.; for(int i=-9;i<=9;i++){ float x=float(i), w=exp(-x*x/18.), v=exp(-x*x/30.); s.x+=texture(uTex,vUv+uWay*x*1.1).r*w; a+=w; s.y+=textureLod(uTex,vUv+uWay*x*5.,2.).@*v; b+=v; } frag=vec4(s.x/a,s.y/b,0.,1.); }`;
+/* From softened writing to the height of the sand: a groove with crumbled sides. */
+const DIG = `uniform sampler2D uTex; uniform vec4 uRect;
+float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
+void main(){ vec2 p=mix(uRect.xy,uRect.zw,vUv), wob=vec2(vnoise(p*34.),vnoise(p*34.+17.))-.5, fine=vec2(vnoise(p*95.),vnoise(p*95.+5.))-.5;
+  vec2 to=(wob*.0055+fine*.0035)/(uRect.zw-uRect.xy); vec2 s=texture(uTex,vUv+to).rg; float g=smoothstep(.30,.96,s.r), side=clamp(s.g*2.4,0.,1.)*(1.-smoothstep(.0,.45,s.r));
+  float crumbs=.4*vnoise(p*70.)+.6*vnoise(p*170.+3.); float h=-g*(.90+.10*vnoise(p*60.+9.))+side*(.10+.34*crumbs); frag=vec4(h,0.,0.,1.); }`;
+
+export default async function beach(kit) {
+    const { THREE, clamp, mix, smooth } = kit;
+    const [photo, water, grain, waves, foam, env, shell, star] = await Promise.all([kit.picture("textures/beach.webp", { color: false }), kit.picture("textures/beach-water.webp", { color: false }),
+        kit.picture("textures/beach-grain.webp", { color: false, repeat: 1 }), kit.picture("textures/waves-nor.webp", { color: false, repeat: 1 }), kit.picture("textures/foam.webp", { color: false, repeat: 1 }),
+        kit.light("beach"), kit.model("seashell"), kit.model("starfish")]);
+    photo.wrapS = water.wrapS = THREE.RepeatWrapping;
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), color = new THREE.Color(), rest = new THREE.Color();
+
+    const sheet = document.createElement("canvas"), pen = sheet.getContext("2d"), written = new THREE.CanvasTexture(sheet);
+    written.generateMipmaps = true; written.minFilter = THREE.LinearMipmapLinearFilter; written.colorSpace = THREE.NoColorSpace;
+    const target = () => new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, depthBuffer: false }), soft = [target(), target()], hole = target();
+    const across = kit.pass(SOFTEN.replace("@", "r"), { uTex: null, uWay: null }), down = kit.pass(SOFTEN.replace("@", "g"), { uTex: null, uWay: null }), dig = kit.pass(DIG, { uTex: null, uRect: null });
+
+    const shared = { uPhoto: { value: photo }, uWater: { value: water }, uGrain: { value: grain }, uWaves: { value: waves }, uFoam: { value: foam }, uDug: { value: hole.texture },
+        uEye: { value: camera.position }, uSun: { value: new THREE.Vector3(...SUN).normalize() }, uTint: { value: new THREE.Color() }, uSea: { value: new THREE.Color() }, uInk: { value: new THREE.Color() } };
+    for (const name of ["uTime", "uFlow", "uBass", "uLevel", "uHigh", "uHit", "uGlow", "uClear", "uMove", "uDeep", "uWash", "uFront", "uSurge", "uRush", "uWetTo", "uDry", "uSeed", "uWing"]) shared[name] = { value: 0 };
+    shared.uRect = { value: new THREE.Vector4() }; shared.uBird = { value: new THREE.Vector4() }; shared.uEdge = { value: EDGE.map(e => e[1]) };
+    const paint = (fragmentShader, extra) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: shared, vertexShader: "out vec3 vAt; void main(){ vAt=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }", fragmentShader, ...extra });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(FAR, 96, 64), paint(DOME, { side: THREE.BackSide }));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(FAR, 128).rotateX(-Math.PI / 2).translate(0, -1, 0), paint(GROUND));
+    dome.frustumCulled = ground.frustumCulled = false;
+    scene.add(ground, dome);
+
+    /* ---------------------------------------------------- things found there */
+    const sun = new THREE.DirectionalLight(0xfff1dc, 5.2);
+    sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.002; sun.shadow.radius = 3;
+    Object.assign(sun.shadow.camera, { left: -1.8, right: 1.8, top: 1.6, bottom: -1.6, near: 1, far: 9 });
+    sun.target.position.set(0, -1, -1.2); sun.position.copy(sun.target.position).addScaledVector(shared.uSun.value, 5);
+    scene.add(sun, sun.target); scene.environment = env; scene.environmentIntensity = 3.2; scene.environmentRotation.y = Math.PI * (1.5 - TURN / 180);
+    const catcher = new THREE.Mesh(new THREE.PlaneGeometry(6, 6).rotateX(-Math.PI / 2).translate(0, -0.9985, -1.4), new THREE.ShadowMaterial({ opacity: 0.70, color: 0x140c04 }));
+    catcher.receiveShadow = true; catcher.renderOrder = 2;
+    const finds = new THREE.Group();
+    finds.add(catcher); scene.add(finds);
+    const lay = (file, size, sink) => {
+        const root = file.scene, holder = new THREE.Group(), box = new THREE.Box3().setFromObject(root), span = box.getSize(new THREE.Vector3());
+        root.scale.multiplyScalar(size / Math.max(span.x, span.y, span.z)); root.updateMatrixWorld(true);
+        box.setFromObject(root); root.position.y -= box.min.y + span.y * size / Math.max(span.x, span.y, span.z) * sink;
+        kit.shadows(root); holder.add(root); finds.add(holder);
+        return holder;
+    };
+    star.scene.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set(0xe9b184); } });
+    const things = [lay(shell, 0.115, 0.12), lay(star, 0.17, 0.34)];
+
+    return { faces: ["hand"], frame(f) {
+        const { time, signal: s, options: o, aspect } = f, cam = o.camera, tall = aspect < 0.87, wide = aspect > 1.15, U = name => shared[name];
+        const set = values => { for (const [name, value] of Object.entries(values)) U(name).value = value; };
+        // The colours of the photograph are the reference: the chosen ones lean away from them.
+        const tint = (hex, from, into, power) => { color.set(hex); rest.set(from); into.setRGB(...["r", "g", "b"].map(k => Math.pow(clamp((color[k] + 0.02) / (rest[k] + 0.02), 0.08, 4), power))); };
+        tint(o.bg, "#d8b886", U("uTint").value, 0.8); tint(o.accent, "#3f8f95", U("uSea").value, 0.9); tint(o.ink, "#6b4a2c", U("uInk").value, 0.6);
+
+        /* --------------------------------------------------- where words go */
+        const font = f.font("hand"), centre = [tall ? 0.22 : 0.34, tall ? 1.42 : 1.43], box = { width: tall ? 1.12 : wide ? 2.0 : 1.42, height: tall ? 1.04 : 0.80, max: 0.50 }, STRETCH = tall ? 1.24 : 1.42;
+        centre[1] += o.offsetY * 0.9;
+        const measure = word => { pen.font = font.css.replace("{size}", 100); return pen.measureText(font.upper ? word.text.toLocaleUpperCase() : word.text).width / 100; };
+        const places = new Map(), layout = cue => { if (!places.has(cue)) places.set(cue, f.layout(cue.words, measure, box)); return places.get(cue); };
+
+        /* ------------------------------------------------------------ waves */
+        let surge = 0, rush = 0, washed = null;
+        for (const cue of f.cues) {
+            if (cue.start > time + 2) break;
+            const next = f.cues[cue.index + 1], long = cue.end - cue.start, gap = next ? next.start - cue.end : 9;
+            if (long < 1.1 && gap < 1) continue;
+            const last = cue.words[cue.words.length - 1];
+            // The wave leaves when the last word has begun, so there is time to read it.
+            const rise = clamp(Math.min(long * 0.36, cue.end - last.start) + gap * 0.25, 0.46, 1.25), fall = next ? clamp((next.end - next.start) * 0.42 + gap * 0.3, 0.45, 2.4) : 2.6, at = cue.end + Math.min(gap * 0.6, 1.0), t = time - at;
+            const up = t < 0 ? clamp(1 + t / rise) : 1, back = t < 0 ? 0 : clamp(t / fall), now = t < 0 ? 1 - Math.pow(1 - up, 2) : 1 - smooth(back);
+            if (now >= surge) { surge = now; rush = t < 0 ? up * (1 - 0.35 * up) * 1.5 : 0.95 * Math.pow(1 - back, 2); }
+            if (t >= 0) washed = { cue, t };
+        }
+
+        /* ---------------------------------------------------------- writing */
+        const PIX = 620, rect = [centre[0] - box.width / 2 - 0.32, centre[1] - box.height * STRETCH / 2 - 0.30, centre[0] + box.width / 2 + 0.32, centre[1] + box.height * STRETCH / 2 + 0.30];
+        const w = Math.round((rect[2] - rect[0]) * PIX), h = Math.round((rect[3] - rect[1]) * PIX);
+        if (sheet.width !== w || sheet.height !== h) { sheet.width = w; sheet.height = h; written.dispose(); for (const t of [...soft, hole]) t.setSize(w >> 1, h >> 1); }
+        pen.setTransform(1, 0, 0, 1, 0, 0); pen.fillStyle = "#000"; pen.fillRect(0, 0, w, h); pen.fillStyle = pen.strokeStyle = "#fff"; pen.lineJoin = pen.lineCap = "round"; pen.textAlign = "center"; pen.textBaseline = "alphabetic";
+        const cue = washed?.cue === f.cue ? null : f.cue; let deep = 0.03, fine = 1.5;
+        if (cue) {
+            const place = layout(cue), quick = clamp((cue.end - cue.start) / cue.words.length * 0.9, 0.12, 0.5);
+            deep = clamp((place.items[0]?.size || 0.3) * 0.044, 0.006, 0.019); fine = clamp((place.items[0]?.size || 0.3) * PIX * 0.0085, 0.8, 3.2);
+            place.items.forEach((item, i) => {
+                const p = clamp((time - item.word.start + 0.05) / Math.min(quick, Math.max(0.12, (item.word.end - item.word.start) * 0.8)));
+                if (p <= 0) return;
+                const width = measure(item.word), text = font.upper ? item.word.text.toLocaleUpperCase() : item.word.text;
+                pen.save(); pen.translate((centre[0] + item.x - rect[0]) * PIX, (rect[3] - centre[1] - item.y * STRETCH) * PIX); pen.rotate((f.noise("s" + cue.index, i) - 0.5) * 0.05); pen.scale(item.size * PIX / 100, item.size * PIX / 100 * STRETCH);
+                pen.beginPath(); pen.rect(-width * 50 - 14, -130, (width * 100 + 28) * smooth(p), 230); pen.clip();
+                pen.font = font.css.replace("{size}", 100); pen.lineWidth = o.font === "project" ? 0.01 : 1;
+                pen.fillText(text, 0, 34); pen.strokeText(text, 0, 34);
+                pen.restore();
+            });
+        }
+        written.needsUpdate = true;
+        kit.run(across, { uTex: written, uWay: new THREE.Vector2(fine / w, 0) }, soft[0]);
+        kit.run(down, { uTex: soft[0].texture, uWay: new THREE.Vector2(0, fine / h) }, soft[1]);
+        U("uRect").value.set(...rect);
+        kit.run(dig, { uTex: soft[1].texture, uRect: U("uRect").value }, hole);
+
+        set({ uTime: time, uFlow: s.flow, uBass: s.bass, uLevel: s.level, uHigh: s.high, uHit: s.hit, uGlow: o.glow, uClear: f.transparent ? 1 : 0, uMove: 0.6 + 0.4 * Math.min(1.5, cam), uDeep: cue ? deep : 0,
+            uFront: 0.5 + 0.5 * Math.sin(time * 0.8) + 1.6 * s.bass, uSurge: surge, uRush: rush, uWetTo: tall ? 0.70 : 0.74, uDry: washed ? Math.exp(-Math.max(0, washed.t - 1) / 6) : 0, uSeed: washed ? (washed.cue.index * 0.37) % 1 + 0.2 : 0.2 });
+        const pass = Math.floor(time / 6.5), fly = time / 6.5 - pass, side = f.noise(pass, "side") < 0.5 ? -1 : 1, t = fly * 2.6;      // a gull every now and then
+        U("uBird").value.set(side * mix(-2.4, 2.6, t), mix(0.7, 1.9, f.noise(pass, "from")) + (f.noise(pass, "to") - 0.4) * 1.2 * t, f.noise(pass, "bird") < 0.62 && t < 1 ? 0.24 : 0, -side * (Math.PI / 2 - 0.25)); U("uWing").value = 0.5 + 0.5 * Math.sin(time * 9 + pass);
+
+        finds.visible = !f.transparent;
+        const spot = tall ? [[-0.30, 0.80, 0.6], [0.50, 0.70, 2.2]] : wide ? [[-0.80, 0.90, 0.6], [0.86, 0.80, 2.2]] : [[-0.50, 0.86, 0.6], [0.62, 0.78, 2.2]];
+        things.forEach((thing, i) => { thing.position.set(spot[i][0], -1, -spot[i][1]); thing.rotation.y = spot[i][2]; });
+
+        /* ----------------------------------------------------------- camera */
+        // Between the lines it looks at the sea; then it bends over each word.
+        const angles = (eye, to) => { const x = to[0] - eye[0], z = to[1] - eye[2]; return [Math.atan2(x, z), Math.atan2(-1 - eye[1], Math.hypot(x, z)), ...eye, 0]; };
+        const wait = [0.02, tall ? -0.30 : wide ? -0.20 : -0.24, 0, 0, 0, 0];
+        const pose = follow(stopsOf(f.cues, f.current, (word, cue, i) => {
+            const item = layout(cue).items[i], x = item.x, z = item.y * STRETCH, eye = [x * 0.42 * cam, (tall ? 0.20 : 0.34) - 0.10 * cam, 0.16 + z * 0.26 * cam], to = angles(eye, [centre[0] + x * 0.34 * cam, centre[1] + z * 0.42 * cam]);
+            to[5] = -x * 0.13 * cam;
+            return to;
+        }, wait, { lead: 0.16, back: 2.2 }), time, 0.26);
+        const [yaw, pitch, ex, ey, ez, roll] = pose, breath = [Math.sin(time * 0.37) * 0.012 * cam, Math.sin(time * 0.29 + 1) * 0.010 * cam];
+        const eye = [ex + breath[0], ey + breath[1] - 0.012 * s.hit * cam, -ez], a = yaw - breath[0] * 0.6, b = pitch + 0.004 * s.bass * cam;
+        kit.aim(camera, f, eye, [eye[0] + Math.sin(a) * Math.cos(b), eye[1] + Math.sin(b), eye[2] - Math.cos(a) * Math.cos(b)], { field: 48, roll, near: 0.15, far: 90 });
+        const down_ = clamp((-pitch - 0.3) / 0.3);
+        return { scene, camera, back: 0x000000, sharp: mix(1.6, 1.15, down_), focus: mix(40, 3.2, down_), aperture: 0.35, blur: 0.0035, shade: 0,
+            look: { film: 1.12, bloom: 0.10, vignette: 0.28, shift: 0, cut: 2.2 } };
+    } };
+}

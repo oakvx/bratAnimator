@@ -19,7 +19,7 @@ The panel follows the work: **1 Type → 2 Words & music → 3 Style → 4 Expor
 - The timeline sits under the preview.
 - Texts of the steps are in `i18n-steps.js` as `key: [en, it, ru, zh]`.
 
-## Twenty types
+## Thirty-one types
 
 `video-types.js` lists them: name and description in four languages, genres,
 format, animation and style. `applyVideoType(id)` is one undo step and never
@@ -27,12 +27,40 @@ touches words, song, photos or timeline.
 
 | Kind | Types |
 | --- | --- |
-| 3D with models (`assets/js/stage/`) | campfire, pond, turntable, silk, punk cellar, night drive |
+| 3D with models (`assets/js/stage/`) | campfire, pond, turntable, silk, punk cellar, night drive, beach |
 | 3D by shaders (`scene3d-scenes.js`, `scene3d-moods.js`) | liquid chrome, light tunnel, particles, ferrofluid, equalizer city, flying windows, gulf |
-| Typographic | Cinematic, Brat, Kinetic Collage, Poster, Karaoke, Words, Elastic |
+| Only type on a canvas (`assets/js/flat/`) | giant words, cut-out letters, handwritten, echo, falling letters, seventies, halftone, magazine, jazz sleeve |
+| Drawn window (`assets/js/flat/glass.js`) | foggy window |
+| Typographic, older modes | Cinematic, Brat, Kinetic Collage, Poster, Karaoke, Words, Elastic |
 
 The gallery previews in `assets/types/` are real renders, made by
 `scripts/render_type_previews.mjs`.
+
+The gallery has two filters by kind, *Text only* and *3D scenes*, before the
+genres.
+
+### Lettering types
+
+One file for each in `assets/js/flat/`: it exports the faces it writes with and
+`draw(g)`. `kit.js` has what they share: a sheet 1000 units on its short side,
+words fitted into a box, letters stretched to a rectangle, seeded chance, the
+lean towards the word being sung, and the printed-paper finish. *Falling
+letters* works out the whole heap of a verse at once, so any moment can be
+drawn on its own.
+
+### The camera follows the word
+
+`assets/js/stage/follow.js`: every sung word is a place to look at, and the
+answer of a critically damped spring to all of them is added up in closed form.
+*Foggy window* and *Beach* move this way, the lettering types tilt the sheet a
+little. *Camera movement* at 0% keeps everything still.
+
+### The beach is a photograph
+
+`assets/js/stage/beach.js` puts a 360° photograph of a real beach on the ground
+and on the sky. The letters are carved into it with the light of its own sun; the
+photographed sea moves inside its outline; each wave carries a foam photograph
+and wipes the words of the finished line. Shell and starfish are museum scans.
 
 ## How a scene hears the music
 

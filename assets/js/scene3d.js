@@ -17,7 +17,8 @@
 })(typeof globalThis !== "undefined" ? globalThis : window, function () {
     "use strict";
     const SCENES = Object.freeze(["chrome", "tunnel", "particles", "ferro", "city", "windows",
-        "campfire", "pond", "gulf", "vinyl", "silk", "cellar", "drive"]);
+        "campfire", "pond", "gulf", "vinyl", "silk", "cellar", "drive",
+        "beach", "glass", "groovy", "stretch", "cutout", "pen", "dots", "echo", "gravity", "editorial", "jazz"]);
     const WORD_MODES = Object.freeze(["auto", "word", "line"]);
     const clamp = (n, low = 0, high = 1) => Math.max(low, Math.min(high, n));
     const finite = (n, fallback) => Number.isFinite(Number(n)) ? Number(n) : fallback;
@@ -29,9 +30,19 @@
         serif: { css: '400 {size}px "Brat Scene Serif", Georgia, "Times New Roman", serif', upper: false },
         script: { css: '400 {size}px "Brat Scene Script", "Brush Script MT", "Segoe Script", cursive', upper: false },
         slim: { css: '400 {size}px "Brat Scene Slim", "Brat Scene Tall", Impact, sans-serif', upper: true },
-        italic: { css: 'italic 900 {size}px "Brat Scene Italic", "Arial Black", Arial, sans-serif', upper: false }
+        italic: { css: 'italic 900 {size}px "Brat Scene Italic", "Arial Black", Arial, sans-serif', upper: false },
+        // Faces of the drawn scenes (assets/js/flat), loaded with the scene that asks for them.
+        hand: { css: '700 {size}px "Brat Hand", "Segoe Print", "Comic Sans MS", cursive', upper: false },
+        marker: { css: '400 {size}px "Brat Marker", "Brat Hand", "Segoe Print", cursive', upper: false },
+        comic: { css: '400 {size}px "Brat Comic", "Brat Block", Impact, "Arial Black", sans-serif', upper: true },
+        groovy: { css: '400 {size}px "Brat Groovy", "Brat Block", "Cooper Black", Georgia, serif', upper: false },
+        block: { css: '400 {size}px "Brat Block", "Arial Black", Impact, sans-serif', upper: false },
+        fat: { css: '400 {size}px "Brat Fat", "Bodoni 72", Didot, Georgia, serif', upper: false },
+        chunky: { css: '400 {size}px "Brat Chunky", "Brat Block", "Arial Black", sans-serif', upper: false },
+        typed: { css: '400 {size}px "Brat Typed", "Courier New", monospace', upper: false },
+        brush: { css: '400 {size}px "Brat Brush", "Brat Hand", "Brush Script MT", cursive', upper: false }
     });
-    // Bundled OFL fonts (assets/fonts/scene3d/*-OFL.txt), registered by the host.
+    // Bundled open fonts (licences beside the files), registered by the host.
     const FONT_FILES = Object.freeze([
         { family: "Brat Scene Wide", url: "assets/fonts/scene3d/Unbounded-Latin.woff2", descriptors: { weight: "900" } },
         { family: "Brat Scene Wide", url: "assets/fonts/scene3d/Unbounded-Cyrillic.woff2",
@@ -43,6 +54,17 @@
         { family: "Brat Scene Slim", url: "assets/fonts/poster/StintUltraCondensed-Regular.woff2", descriptors: { weight: "400" } },
         { family: "Brat Scene Italic", url: "assets/fonts/poster/InterTight-BlackItalic.woff2", descriptors: { style: "italic", weight: "900" } }
     ].map(Object.freeze));
+    const CYRILLIC = "U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116";
+    const flatFont = (face, family, name, unicodeRange, weight = "400") => Object.freeze({ face, family, url: "assets/fonts/flat/" + name + ".woff2",
+        descriptors: Object.freeze({ weight, ...(unicodeRange && { unicodeRange }) }) });
+    const FLAT_FONT_FILES = Object.freeze([
+        flatFont("hand", "Brat Hand", "Caveat-Latin", null, "700"), flatFont("hand", "Brat Hand", "Caveat-Cyrillic", CYRILLIC, "700"),
+        flatFont("marker", "Brat Marker", "PermanentMarker-Latin"),
+        flatFont("comic", "Brat Comic", "Bangers-Latin"), flatFont("groovy", "Brat Groovy", "Shrikhand-Latin"),
+        flatFont("block", "Brat Block", "ArchivoBlack-Latin"), flatFont("block", "Brat Block", "DelaGothicOne-Cyrillic", CYRILLIC),
+        flatFont("fat", "Brat Fat", "AbrilFatface-Latin"), flatFont("fat", "Brat Fat", "PlayfairDisplay-Cyrillic", CYRILLIC), flatFont("chunky", "Brat Chunky", "Chango-Latin"), flatFont("typed", "Brat Typed", "SpecialElite-Latin"),
+        flatFont("brush", "Brat Brush", "MarckScript-Latin"), flatFont("brush", "Brat Brush", "MarckScript-Cyrillic", CYRILLIC)
+    ]);
 
     // ------------------------------------------------------------- options
     function normalize(style) {
@@ -424,7 +446,7 @@ void main(){ vec3 c=texture(uTex,vUv).rgb*4.; for(int x=-1;x<=1;x+=2)for(int y=-
     const UP_FS = `in vec2 vUv; out vec4 frag; uniform sampler2D uTex, uBase; uniform vec2 uStep; uniform float uSpread;
 void main(){ vec3 c=vec3(0); float t=0.; for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){ float w=(x==0?2.:1.)*(y==0?2.:1.); c+=w*texture(uTex,vUv+uStep*vec2(x,y)).rgb; t+=w; }
   frag=vec4(texture(uBase,vUv).rgb+c/t*uSpread,1.); }`;
-    const POST_FS = `in vec2 vUv; out vec4 frag; uniform sampler2D uTex, uBloom; uniform float uBloomAmount, uShift, uVignette, uFlash, uFilm; uniform int uTransparent;
+    const POST_FS = `in vec2 vUv; out vec4 frag; uniform sampler2D uTex, uBloom; uniform float uBloomAmount, uShift, uVignette, uFlash, uFilm, uExact; uniform int uTransparent;
 // Film response (ACES, fit by Stephen Hill), as used in most 3D packages.
 vec3 film(vec3 c){ c=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*c; c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.4329510)+.238081);
   return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*c,0.,1.); }
@@ -436,7 +458,7 @@ void main(){
   col+=texture(uBloom,vUv).rgb*uBloomAmount;
   col*=1.+uFlash;
   col*=1.-uVignette*r2*1.7;
-  if(uFilm>0.) col=film(col*uFilm/.6); else { vec3 over=max(col-.82,0.); col=min(col,.82)+.18*(1.-exp(-over/.18)); }
+  if(uFilm>0.) col=film(col*uFilm/.6); else if(uExact<.5) { vec3 over=max(col-.82,0.); col=min(col,.82)+.18*(1.-exp(-over/.18)); }
   float a=uTransparent==1?clamp(max(mid.a,max(col.r,max(col.g,col.b))),0.,1.):1.;
   col=pow(max(col,0.),vec3(1./2.2));
   col+=(h21(gl_FragCoord.xy)-.5)/255.;
@@ -450,6 +472,10 @@ void main(){
     const STAGE_HOST = "assets/js/stage/host.js";
     const stages = new Map();
     function registerStage(name, path) { stages.set(name, path); }
+    // Drawn (2D) scenes live in assets/js/flat: modules with draw(g) and the
+    // names of the faces they write with. They, too, load when first needed.
+    const sketches = new Map();
+    function registerSketch(name, path) { sketches.set(name, path); }
 
     function createRenderer({ document, canvas = document.createElement("canvas") }) {
         const attributes = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false,
@@ -468,11 +494,13 @@ void main(){
         }
         /* Resolves to true when the scene can be drawn at once. */
         function prepare(name) {
+            if (sketches.has(name)) return prepareSketch(name);
             if (!stages.has(name)) return Promise.resolve(factories.has(name));
             if (jobs.has(name)) return jobs.get(name);
             host = host || import(address(STAGE_HOST)).then(module => module.createHost({ gl, canvas, document }));
             const owner = host;
-            const job = owner.then(item => item.build(address(stages.get(name))).then(stage => {
+            const job = owner.then(item => item.build(address(stages.get(name))).then(async stage => {
+                await loadFaces(stage.faces);
                 if (owner !== host) return false;
                 built.set(name, { host: item, stage });
                 return true;
@@ -485,7 +513,38 @@ void main(){
             jobs.set(name, job);
             return job;
         }
-        const isReady = name => stages.has(name) ? built.has(name) : factories.has(name);
+        const faces = new Map();
+        function loadFace(file) {
+            if (!faces.has(file)) {
+                const face = new FontFace(file.family, "url(" + address(file.url) + ")", file.descriptors);
+                faces.set(file, face.load().then(ready => { document.fonts.add(ready); }).catch(error => {
+                    faces.delete(file);
+                    console.warn("Font unavailable, using a fallback: " + file.url, error);
+                }));
+            }
+            return faces.get(file);
+        }
+        function loadFaces(names) {
+            if (!names || typeof FontFace === "undefined" || !document.fonts) return null;
+            return Promise.all(FLAT_FONT_FILES.filter(file => names.includes(file.face)).map(loadFace));
+        }
+        function prepareSketch(name) {
+            if (factories.has(name) && sketchFaces.has(name)) return Promise.resolve(true);
+            if (jobs.has(name)) return jobs.get(name);
+            const job = import(address(sketches.get(name))).then(async module => {
+                await loadFaces(module.faces);
+                factories.set(name, module.draw);
+                sketchFaces.add(name);
+                return true;
+            }).catch(error => {
+                console.warn("Drawn scene unavailable: " + name, error);
+                return false;
+            }).finally(() => { jobs.delete(name); });
+            jobs.set(name, job);
+            return job;
+        }
+        const sketchFaces = new Set();
+        const isReady = name => stages.has(name) ? built.has(name) : sketches.has(name) ? sketchFaces.has(name) : factories.has(name);
         canvas.addEventListener("webglcontextlost", event => { event.preventDefault(); lost = true; assets = null; forgetStages(); });
         canvas.addEventListener("webglcontextrestored", () => { lost = false; });
         const raster = document.createElement("canvas");
@@ -496,7 +555,7 @@ void main(){
             const format = float ? gl.RGBA16F : gl.RGBA8;
             const supported = gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES);
             return { float, format, samples: supported?.length ? Math.min(4, supported[0]) : 0,
-                programs: new Map(), targets: new Map(), glyphs: new Map(), store: new Map(), meshes: new Map() };
+                programs: new Map(), targets: new Map(), store: new Map(), meshes: new Map(), sheets: new Map() };
         }
 
         function program(name, vertex, fragment) {
@@ -877,6 +936,54 @@ void main(){
                         return handle;
                     }, handle => gl.deleteTexture(handle));
                 },
+                /* Something painted once with 2D canvas and used by other paintings. */
+                bitmap(key, limit, w, h, paint) {
+                    return remember(key, limit, () => {
+                        const sheet = document.createElement("canvas");
+                        sheet.width = Math.max(1, Math.ceil(w)); sheet.height = Math.max(1, Math.ceil(h));
+                        paint(sheet.getContext("2d"), sheet.width, sheet.height);
+                        return sheet;
+                    }, () => {});
+                },
+                /* A sheet painted anew for every frame. Row 0 is the top. */
+                sheet(slot, paint, { w = width, h = height, mips = false, pixels = false } = {}) {
+                    w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
+                    let item = assets.sheets.get(slot);
+                    if (!item) {
+                        const canvas = document.createElement("canvas");
+                        assets.sheets.set(slot, item = { canvas, pen: canvas.getContext("2d"), handle: gl.createTexture() });
+                    }
+                    if (item.canvas.width !== w || item.canvas.height !== h) { item.canvas.width = w; item.canvas.height = h; }
+                    else { item.pen.setTransform(1, 0, 0, 1, 0, 0); item.pen.clearRect(0, 0, w, h); }
+                    item.pen.save();
+                    paint(item.pen, w, h);
+                    item.pen.restore();
+                    gl.bindTexture(gl.TEXTURE_2D, item.handle);
+                    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+                    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, item.canvas);
+                    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+                    if (mips) gl.generateMipmap(gl.TEXTURE_2D);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, pixels ? gl.NEAREST : mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, pixels ? gl.NEAREST : gl.LINEAR);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+                    return item.handle;
+                },
+                /* Signed distance from the edge of a painted shape, positive
+                 * inside, as a share of the short side. Row 0 is the top. */
+                field(key, limit, w, h, paint) {
+                    return remember(key, limit, () => {
+                        raster.width = w; raster.height = h;
+                        pen.save(); paint(pen, w, h); pen.restore();
+                        const image = pen.getImageData(0, 0, w, h).data, alpha = new Float32Array(w * h), packed = new Float32Array(w * h * 2);
+                        for (let i = 0; i < alpha.length; i++) alpha[i] = image[i * 4 + 3] / 255;
+                        const far = distanceField(alpha, w, h), side = Math.min(w, h);
+                        for (let i = 0; i < far.length; i++) { packed[i * 2] = clamp(far[i] / side, -4, 4); packed[i * 2 + 1] = alpha[i]; }
+                        return texture({ width: w, height: h, internal: gl.RG16F, format: gl.RG, type: gl.FLOAT, data: packed });
+                    }, handle => gl.deleteTexture(handle));
+                },
+                font: face => fontOf(face, options),
+                cap: (face, size = 100) => capHeight(fontOf(face, options), size) / size,
                 /* A canvas for reading pixels back, shared by every caller. */
                 pen, raster,
                 /* One word: front face with bevel plus extruded walls. */
@@ -927,14 +1034,17 @@ void main(){
                 draw(quad());
             };
             const step = item => [1 / item.width, 1 / item.height];
-            pass(out.levels[0], "bright", BRIGHT_FS, { uTex: picture, uStep: step(out.resolved), uCut: assets.float ? (look.cut ?? 1) : 0.85 });
-            for (let i = 1; i < out.levels.length; i++) pass(out.levels[i], "down", DOWN_FS, { uTex: out.levels[i - 1].tex, uStep: step(out.levels[i - 1]) });
+            const bloom = (look.bloom ?? 0.35) * options.glow;
             let glow = out.levels[4];
-            for (let i = 3; i >= 0; i--) {
-                pass(out.sums[i], "up", UP_FS, { uTex: glow.tex, uBase: out.levels[i].tex, uStep: step(glow), uSpread: 0.85 });
-                glow = out.sums[i];
+            if (bloom > 0) {
+                pass(out.levels[0], "bright", BRIGHT_FS, { uTex: picture, uStep: step(out.resolved), uCut: assets.float ? (look.cut ?? 1) : 0.85 });
+                for (let i = 1; i < out.levels.length; i++) pass(out.levels[i], "down", DOWN_FS, { uTex: out.levels[i - 1].tex, uStep: step(out.levels[i - 1]) });
+                for (let i = 3; i >= 0; i--) {
+                    pass(out.sums[i], "up", UP_FS, { uTex: glow.tex, uBase: out.levels[i].tex, uStep: step(glow), uSpread: 0.85 });
+                    glow = out.sums[i];
+                }
             }
-            pass(null, "post", POST_FS, { uTex: picture, uFilm: look.film ?? 0, uBloom: glow.tex, uBloomAmount: (look.bloom ?? 0.35) * options.glow,
+            pass(null, "post", POST_FS, { uTex: picture, uFilm: look.film ?? 0, uBloom: glow.tex, uBloomAmount: bloom, uExact: look.exact ? 1 : 0,
                 uShift: look.shift ?? 0, uVignette: look.vignette ?? 0.25, uFlash: look.flash ?? 0, uTransparent: transparent ? 1 : 0 });
             gl.bindVertexArray(null);
             return canvas;
@@ -956,5 +1066,5 @@ void main(){
     }
 
     return Object.freeze({ SCENES, WORD_MODES, FONT_FILES, normalize, buildCues, cueAt, layoutWords, distanceField, contour, bevel,
-        createRenderer, register, registerStage, toLinear, COMMON });
+        createRenderer, register, registerStage, registerSketch, FLAT_FONT_FILES, toLinear, COMMON });
 });

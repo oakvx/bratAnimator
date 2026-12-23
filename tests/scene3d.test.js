@@ -13,7 +13,8 @@ const line = (words, displayEnd) => {
 
 test("the scenes are known and unknown settings fall back to safe values", () => {
     assert.deepEqual([...Scene3D.SCENES], ["chrome", "tunnel", "particles", "ferro", "city", "windows",
-        "campfire", "pond", "gulf", "vinyl", "silk", "cellar", "drive"]);
+        "campfire", "pond", "gulf", "vinyl", "silk", "cellar", "drive", "beach",
+        "glass", "groovy", "stretch", "cutout", "pen", "dots", "echo", "gravity", "editorial", "jazz"]);
     const plain = Scene3D.normalize({ scene3dScene: "nope", scene3dReact: "abc", scene3dCamera: 99, scene3dGlow: -4, scene3dWords: 3 });
     assert.equal(plain.scene, "chrome");
     assert.equal(plain.react, 1);
@@ -116,6 +117,13 @@ test("bundled scene fonts exist and carry their licence", () => {
     for (const font of Scene3D.FONT_FILES) assert.ok(fs.statSync(path.join(root, font.url)).size > 5000, font.url);
     for (const name of ["Anton-OFL.txt", "Unbounded-OFL.txt"]) {
         assert.match(fs.readFileSync(path.join(root, "assets/fonts/scene3d", name), "utf8"), /SIL Open Font License/i);
+    }
+    // The faces of the drawn scenes: every file has its licence, none is left unused.
+    const folder = path.join(root, "assets/fonts/flat"), files = fs.readdirSync(folder), used = Scene3D.FLAT_FONT_FILES.map(font => path.basename(font.url));
+    assert.deepEqual([...new Set(used)].sort(), files.filter(name => name.endsWith(".woff2")).sort());
+    for (const name of used) {
+        const licence = files.find(file => file.endsWith(".txt") && file.split("-")[0] === name.split("-")[0]);
+        assert.match(fs.readFileSync(path.join(folder, licence), "utf8"), /SIL Open Font License|Apache License/i, name);
     }
 });
 

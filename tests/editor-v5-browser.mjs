@@ -200,7 +200,7 @@ try {
     await test('fresh startup shows the first step, short, with the rest folded away', () => evaluate(() => {
         BratEditorNav.openTab('type');
         const cards = [...document.querySelectorAll('#typeGallery .type-card')];
-        auditAssert(cards.length === 20, `${cards.length} cards`);
+        auditAssert(cards.length === 31, `${cards.length} cards`);
         auditAssert(cards.filter(card => card.getAttribute('aria-pressed') === 'true').length === 1, 'exactly one type is chosen');
         document.getElementById('stepNextBtn').click();
         auditAssert(document.querySelector('.editor-tab[aria-selected="true"]').dataset.openTab === 'text', 'next did not move on');

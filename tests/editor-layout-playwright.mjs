@@ -189,9 +189,9 @@ try {
         assert.equal(await page.locator('#studioBoot').isVisible(), false);
         assert.equal(await page.locator('#studioMainWindow.window.glass.active').isVisible(), true);
         // The home page asks one question; a card opens the editor already set up.
-        assert.equal(await page.locator('#homeGallery .type-card').count(), 20);
+        assert.equal(await page.locator('#homeGallery .type-card').count(), 31);
         await page.locator('#homeGallery .type-genre[data-genre="rock"]').click();
-        assert.ok(await page.locator('#homeGallery .type-cell:visible').count() < 20);
+        assert.ok(await page.locator('#homeGallery .type-cell:visible').count() < 31);
         await page.locator('#homeGallery [data-type="collage"]').click();
         await page.waitForFunction(() => window.BratStudio.getView() === 'editor' && document.getElementById('lyricsDisplayModeSelect').value === 'kinetic');
         assert.equal(await page.locator('#formatPresetSelect').inputValue(), 'vertical');

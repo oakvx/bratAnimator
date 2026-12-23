@@ -45,7 +45,7 @@ jobs:
           node --check assets/js/flow-lyrics.js
           node --check assets/js/reactive.js
           for file in assets/js/scene3d*.js; do node --check "$file"; done
-          for file in assets/js/stage/*.js; do node --input-type=module --check < "$file"; done
+          for file in assets/js/stage/*.js assets/js/flat/*.js; do node --input-type=module --check < "$file"; done
           node --check assets/js/editor-tabs.js
           node --check assets/js/editor-window.js
           node --check assets/js/tiktok-link.js
@@ -150,6 +150,9 @@ jobs:
           - campfire pond
           - vinyl silk
           - cellar drive
+          - beach
+          - glass groovy stretch cutout pen
+          - dots echo gravity editorial jazz
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

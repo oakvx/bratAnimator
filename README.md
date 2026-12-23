@@ -70,7 +70,7 @@ No `npm install`. No bundler. No Node server. Open the page and you're in the st
 
 ## The short version
 
-- **Twenty kinds of video.** Thirteen 3D scenes that move with the music (campfire, pond, turntable, night drive, liquid chrome…) and seven typographic ones, chosen from a gallery of moving previews.
+- **Thirty-one kinds of video.** Fifteen scenes that move with the music (campfire, a real beach, pond, turntable, night drive, liquid chrome…) and sixteen made of type alone (giant words, cut-out letters, handwriting, echo, falling letters…), chosen from a gallery of moving previews.
 - **Four steps.** Type → Words & music → Style → Export. Each step shows the essentials; the rest is under *More options*.
 - **Deterministic to the frame.** Geometry is a pure function of project state, media timestamp and a persisted seed. No accumulated animation state — preview and export produce identical frames from the same compositor.
 - **Real MP4, zero upload.** WebCodecs H.264 (+ optional AAC) encoded in the browser, mixed offline via Web Audio, muxed with vendored `mp4-muxer`. MediaRecorder as the compatibility path. PNG frames on demand.
@@ -107,7 +107,7 @@ flowchart TD
     UI --> VIS["Visual motion<br/>kinetic · motion · editor-v5 · editor-templates"]
     UI --> MT["Multitrack graph<br/>multitrack · multitrack-ui"]
     TL --> CMP["Canvas 2D compositor"]
-    UI --> S3D["3D scenes<br/>video-types · reactive · scene3d · stage/"]
+    UI --> S3D["3D scenes<br/>video-types · reactive · scene3d · stage/ · flat/"]
     S3D --> CMP
     VIS --> CMP
     MT --> CMP
@@ -129,9 +129,9 @@ Design properties:
 
 ## Rendering model
 
-Six modes: **Brat**, **Music** (karaoke), **Cinematic**, **Kinetic Collage**, **Poster** and **3D scene**. The type gallery offers twenty ready-made looks built on them.
+Six modes: **Brat**, **Music** (karaoke), **Cinematic**, **Kinetic Collage**, **Poster** and **3D scene**. The type gallery offers thirty-one ready-made looks built on them.
 
-**3D scenes** hear the song: bass, voice, highs and beats come from an offline analysis, so preview and export see the same numbers at the same time. Without a song the scene follows the words. Six scenes are drawn by shaders, seven by three.js with professional open-licence models. Details: [phase 19](docs/phase-19-video-types-and-steps.md) · [models and licences](assets/models/CREDITS.md).
+**3D scenes** hear the song: bass, voice, highs and beats come from an offline analysis, so preview and export see the same numbers at the same time. Without a song the scene follows the words. Some scenes are drawn by shaders, some by three.js with professional open-licence models and photographs, and the lettering ones are type drawn on a sheet. Details: [phase 19](docs/phase-19-video-types-and-steps.md) · [models and licences](assets/models/CREDITS.md).
 
 **Cinematic** follows the full-screen lyrics of Apple Music: large lines on the left, a soft light running along each word, springs between lines, blur with distance, dots in the pauses and swelling held notes.
 
@@ -285,6 +285,7 @@ CI requires all nine Chrome suites, the layout and 3D scene checks, Node unit an
 ```text
 assets/js/            editor, media, timeline, storage, auth, UI modules
 assets/js/stage/      three.js scenes with models, loaded when first used
+assets/js/flat/       types made of lettering alone, loaded when first used
 assets/models/        3D models and lights, with their credits
 assets/types/         moving previews of the type gallery
 assets/css/           editor CSS; isolated Win7 dashboard layout (studio-win7.css)

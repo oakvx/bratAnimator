@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url))), target = path.join(root, "assets/types");
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
-const WIDTH = 288, HEIGHT = 360, SCALE = 2, FPS = 20, SECONDS = 4, BLEND = 10, START = 2.7, STILL = 1.6;
+const WIDTH = 288, HEIGHT = 360, SCALE = 2, FPS = 20, SECONDS = 4, BLEND = 10, START = 2.7, STILL = 1.6, STILLS = { beach: 1.2 };
 
 /* Eight seconds of drums, bass and a soft chord: enough for the scenes to hear. */
 function song() {
@@ -84,7 +84,7 @@ for (const id of ids) {
     // The tail melts into the beginning, so the loop has no seam.
     await encode([...input, "-filter_complex", `[0]split[a][b];[a]trim=0:${long},setpts=PTS-STARTPTS[body];[b]trim=${long}:${long + blend},setpts=PTS-STARTPTS,format=yuva420p,fade=t=out:st=0:d=${blend}:alpha=1[tail];[body][tail]overlay=eof_action=pass,format=yuv420p[v]`,
         "-map", "[v]", "-c:v", "libx264", "-preset", "veryslow", "-crf", "27", "-movflags", "+faststart", "-an", path.join(target, id + ".mp4")], frames);
-    await encode([...input, "-frames:v", "1", "-c:v", "libwebp", "-quality", "82", path.join(target, id + ".webp")], [frames[Math.round(STILL * FPS)]]);
+    await encode([...input, "-frames:v", "1", "-c:v", "libwebp", "-quality", "82", path.join(target, id + ".webp")], [frames[Math.round((STILLS[id] ?? STILL) * FPS)]]);
     console.log(id, Math.round((Date.now() - began) / 1000) + " s", Math.round(fs.statSync(path.join(target, id + ".mp4")).size / 1024) + " KB");
 }
 await browser.close(); server.close(); fs.rmSync(path.dirname(wav), { recursive: true });

@@ -7,9 +7,9 @@ const Core = require("../assets/js/core.js");
 const { SCENES } = require("../assets/js/scene3d.js");
 const file = name => path.join(__dirname, "..", name);
 
-test("twenty types, each with a name and a sentence in four languages", () => {
-    assert.equal(Types.TYPES.length, 20);
-    assert.equal(new Set(Types.TYPES.map(type => type.id)).size, 20);
+test("thirty-one types, each with a name and a sentence in four languages", () => {
+    assert.equal(Types.TYPES.length, 31);
+    assert.equal(new Set(Types.TYPES.map(type => type.id)).size, 31);
     for (const type of Types.TYPES) for (const language of ["en", "it", "ru", "zh"]) {
         const [name, blurb] = type.text[language];
         assert.ok(name && blurb.length > 5, `${type.id} ${language}`);
@@ -27,7 +27,7 @@ test("a type holds only style values: never lyrics, media, timing or credentials
 });
 
 test("every scene of the engine is in the gallery and every scene type has its scene", () => {
-    const listed = Types.TYPES.filter(type => type.kind === "scene").map(type => type.style.scene3dScene).sort();
+    const listed = Types.TYPES.filter(type => type.kind !== "flat").map(type => type.style.scene3dScene).sort();
     assert.deepEqual(listed, [...SCENES].sort());
 });
 
@@ -51,12 +51,21 @@ test("the type of an open project is recognised, old projects included", () => {
 });
 
 test("every genre has several types, and every type at least one genre", () => {
-    for (const genre of Object.keys(Types.GENRES).filter(key => key !== "all")) {
+    for (const genre of Object.keys(Types.GENRES).filter(key => !["all", "letters", "scenes"].includes(key))) {
         const found = Types.TYPES.filter(type => type.genres.includes(genre));
         assert.ok(found.length >= 3, `${genre}: ${found.length}`);
         assert.ok(found.some(type => type.kind === "flat"), `${genre} needs one that works without 3D`);
     }
     for (const type of Types.TYPES) assert.ok(type.genres.length && type.genres.every(genre => genre in Types.GENRES), type.id);
+});
+
+test("the filters by kind split the gallery in two", () => {
+    const show = key => Types.TYPES.filter(type => Types.fits(type, key)).map(type => type.id);
+    assert.equal(show("all").length, Types.TYPES.length);
+    assert.equal(show("letters").length + show("scenes").length, Types.TYPES.length);
+    for (const id of ["brat", "collage", "poster", "stretch", "pen"]) assert.ok(show("letters").includes(id), id);
+    for (const id of ["campfire", "beach", "glass"]) assert.ok(show("scenes").includes(id), id);
+    assert.deepEqual(show("rock"), Types.TYPES.filter(type => type.genres.includes("rock")).map(type => type.id));
 });
 
 test("saved with the project, a type comes back the same", () => {
@@ -76,5 +85,5 @@ test("each card has its picture and its film, light enough for a phone", () => {
         assert.ok(film > 2000 && film < 450000, `${id}.mp4 ${film}`);
         total += still;
     }
-    assert.ok(total < 600000, `stills ${total}`);
+    assert.ok(total < 900000, `stills ${total}`);
 });

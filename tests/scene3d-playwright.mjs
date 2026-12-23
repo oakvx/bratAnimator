@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const mime = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.json': 'application/json' };
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.hdr': 'application/octet-stream', '.json': 'application/json' };
 const only = process.argv.slice(2); // names of scenes: check just those
 const server = createServer(async (request, response) => {
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
@@ -68,7 +68,7 @@ try {
     });
     assert.ok(supported, 'WebGL2 is required to run this suite');
     const scenes = (await page.evaluate(() => [...BratScene3D.SCENES])).filter(scene => !only.length || only.includes(scene));
-    assert.ok(only.length || scenes.length === 13, scenes.length + ' scenes');
+    assert.ok(only.length || scenes.length === 24, scenes.length + ' scenes');
     for (const scene of scenes) {
         await check(scene + ' loads', async () => assert.equal(await page.evaluate(scene => renderer.prepare(scene), scene), true));
         for (const size of [[240, 240], [180, 320], [320, 180]]) {
