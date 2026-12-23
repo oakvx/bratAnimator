@@ -48,10 +48,11 @@ export function createHost({ gl, canvas, document }) {
         /* Soft light all around, taken from a panorama photograph. */
         light: name => once("light|" + name, async () => {
             const picture = await new HDRLoader().loadAsync(url("models/" + name + ".hdr"));
+            renderer.resetState();     // the engine has drawn in the meantime
             picture.mapping = THREE.EquirectangularReflectionMapping;
             const maker = new THREE.PMREMGenerator(renderer);
             const map = maker.fromEquirectangular(picture).texture;
-            maker.dispose(); picture.dispose();
+            maker.dispose(); picture.dispose(); renderer.resetState();
             return map;
         }),
         picture: (path, { color = true, repeat = 0 } = {}) => once("picture|" + path + color, () => pictures.loadAsync(url(path))).then(map => {
@@ -165,11 +166,14 @@ export function createHost({ gl, canvas, document }) {
     const pass = (fragment, uniforms) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: QUAD, fragmentShader: "precision highp float; in vec2 vUv; out vec4 frag;\n" + fragment,
         uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }])), depthTest: false, depthWrite: false });
     function run(material, values, target) {
+        if (!drawing) renderer.resetState();      // while loading: the engine has drawn in the meantime
         for (const [key, value] of Object.entries(values)) material.uniforms[key].value = value;
         sheet.material = material;
         renderer.setRenderTarget(target);
         renderer.render(screen, flat);
+        if (!drawing) { renderer.setRenderTarget(null); renderer.resetState(); }
     }
+    let drawing = false;
     kit.pass = pass; kit.run = run;
 
     // Contact shading: how much of the sky each point can see, from the depth picture.
@@ -205,6 +209,10 @@ export function createHost({ gl, canvas, document }) {
 
     /* Draws one frame and returns the picture as a raw texture. */
     function render(stage, frame) {
+        drawing = true;
+        try { return paint(stage, frame); } finally { drawing = false; }
+    }
+    function paint(stage, frame) {
         renderer.resetState();
         const at = target(frame.width, frame.height);
         const shot = stage.frame(frame);

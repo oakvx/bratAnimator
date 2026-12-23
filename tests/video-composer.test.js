@@ -166,3 +166,18 @@ test("trusted export preparation reuses loaded media across successive frames an
     assert.equal(composer.loaded(), 0, "editing project must remove stale media");
     composer.dispose();
 });
+
+test("the composer says how many clips it really showed, so words are not drawn twice for an empty one", async () => {
+    // A song kept in a video file has a clip but no picture.
+    const calls = [], ctx = new Proxy({ globalAlpha: 1 }, { get: (target, key) => key in target ? target[key] : (...args) => { calls.push(key); return { width: 10 }; }, set: (target, key, value) => { target[key] = value; return true; } });
+    class Image { set src(value) { this.naturalWidth = value.endsWith("empty") ? 0 : 40; this.naturalHeight = this.naturalWidth; setTimeout(() => this.onload?.(), 0); } decode() { return Promise.resolve(); } }
+    let name = "";
+    const controller = Composer.createController({ environment: { Image, URL: { createObjectURL: () => "blob:" + name, revokeObjectURL() {} } }, loadAsset: async assetId => { name = assetId; return { name: assetId, blob: { size: 10 } }; } });
+    const graphWith = assetId => Tracks.apply(Tracks.empty(), "add-clip", { trackId: "main-video", clip: { kind: "image", duration: 4, source: { kind: "image", assetId } } });
+    const full = graphWith("full"), empty = graphWith("empty");
+    await controller.sync(full); assert.equal(controller.draw(ctx, 100, 100, full, 1, "below"), 1);
+    assert.equal(controller.draw(ctx, 100, 100, full, 20, "below"), 0);
+    await controller.sync(empty).catch(() => {}); calls.length = 0;
+    assert.equal(controller.draw(ctx, 100, 100, empty, 1, "below"), 0); assert.deepEqual(calls, []);
+    controller.dispose();
+});

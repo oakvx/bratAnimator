@@ -835,11 +835,18 @@ void main(){
             for (const part of [item.resolved, ...item.levels, ...item.sums]) { gl.deleteTexture(part.tex); gl.deleteFramebuffer(part.fbo); }
         }
 
+        // The scenes with models share this context, and work in it also between two frames,
+        // while they load: without this, words rasterised next would be kept upside down.
+        function tidy() {
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+            gl.disable(gl.CULL_FACE); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.POLYGON_OFFSET_FILL); gl.colorMask(true, true, true, true); gl.blendEquation(gl.FUNC_ADD);
+        }
         function render({ width, height, time, cues, signal, options, transparent = false }) {
             if (lost || gl.isContextLost()) return null;
             if (!assets) assets = setup();
             const scene = factories.get(options.scene), model = built.get(options.scene);
             if (!scene && !model) return null;
+            tidy();
             width = Math.max(2, Math.round(width)); height = Math.max(2, Math.round(height));
             if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
             const out = target(width, height);
@@ -1005,7 +1012,6 @@ void main(){
 
             gl.bindFramebuffer(gl.FRAMEBUFFER, out.main);
             gl.viewport(0, 0, width, height);
-            gl.disable(gl.CULL_FACE); gl.disable(gl.SCISSOR_TEST);
             g.state();
             gl.clearColor(...(transparent ? [0, 0, 0, 0] : [...colors.bg, 1]));
             gl.clearDepth(1);
@@ -1016,8 +1022,7 @@ void main(){
                     near: g.near, view: g.view, noise, font: face => fontOf(face, options),
                     layout: (words, measure, box) => arrange(words, measure, box) });
                 look = done.look; picture = done.texture;
-                gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-                gl.disable(gl.CULL_FACE); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.POLYGON_OFFSET_FILL); gl.colorMask(true, true, true, true); gl.blendEquation(gl.FUNC_ADD);
+                tidy();
             } else {
                 look = scene(g) || {};
                 gl.bindFramebuffer(gl.READ_FRAMEBUFFER, out.main);

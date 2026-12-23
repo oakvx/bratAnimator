@@ -100,7 +100,7 @@ try {
             for (const value of idle) assert.ok(value > 0.3, 'still: ' + idle.join(', '));
         });
         await check(scene + ' leaves the background transparent for text-only exports', async () => {
-            const alpha = await page.evaluate(scene => { const p = shot({ scene, time: 1.3, transparent: true, loud: false });
+            const alpha = await page.evaluate(scene => { const p = shot({ scene, time: scene === 'beach' ? 2.2 : 1.3, transparent: true, loud: false });     // the beach is written letter by letter: wait for the first line
                 let clear = 0, solid = 0; for (let i = 3; i < p.length; i += 4) { if (p[i] < 8) clear++; if (p[i] > 200) solid++; } return { clear, solid, total: p.length / 4 }; }, scene);
             assert.ok(alpha.clear > alpha.total * 0.2, 'nothing transparent ' + JSON.stringify(alpha));
             assert.ok(alpha.solid > alpha.total * 0.005, 'nothing drawn ' + JSON.stringify(alpha));
@@ -118,6 +118,36 @@ try {
         assert.ok(ink[0] > 600, 'the phrase must be whole when it ends: ' + ink);
         assert.ok(ink[1] > 200, 'the last word needs time to be read: ' + ink);
         assert.equal(ink[2], 0, 'nothing may be left after the wave: ' + ink);
+    });
+    if (scenes.includes('beach')) await check('beach: a fast song is written down in peace, and never leaves the picture', async () => {
+        const seen = await page.evaluate(() => {
+            const lines = Array.from({ length: 12 }, (_, i) => ['no te hagas yo también soy así', 'corro più veloce della strada', 'e non mi fermo mai stanotte'][i % 3].split(' '));
+            const cues = BratScene3D.buildCues(lines.map((texts, k) => { const start = 0.5 + k * 1.8, each = 1.8 / texts.length, timedWords = texts.map((text, i) => ({ text, start: start + i * each, end: start + (i + 1) * each - 0.01 })); return { text: texts.join(' '), timedWords, displayStart: start, vocalEnd: start + 1.79, displayEnd: start + 1.79 }; }), 'line');
+            const signal = { bass: 0, mid: 0, high: 0, level: 0, hit: 0, word: 0, flow: 1, bands: new Float32Array(24) }, options = BratScene3D.normalize({ scene3dScene: 'beach' });
+            const copy = document.createElement('canvas'), pen = copy.getContext('2d', { willReadFrequently: true });
+            const look = (time, w, h) => { copy.width = w; copy.height = h; pen.drawImage(renderer.render({ width: w, height: h, time, cues, signal, options, transparent: true }), 0, 0);
+                const p = pen.getImageData(0, 0, w, h).data; let ink = 0, edge = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (p[(y * w + x) * 4 + 3] > 128) { ink++; if (x < 2 || x > w - 3) edge++; } return { ink, edge }; };
+            const out = { edges: [], amounts: [] };
+            for (const [w, h] of [[240, 180], [135, 240], [320, 180], [180, 180]]) for (let t = 1; t < 13; t += 0.9) if ((t - 0.5) % 5.4 > 1.4 || t < 5) out.edges.push([w + 'x' + h, t.toFixed(1), look(t, w, h).edge]);
+            for (let t = 0.6; t < 12; t += 0.3) out.amounts.push(look(t, 240, 180).ink);
+            return out;
+        });
+        // (While the view goes over to the next page, the old one does leave the picture.)
+        assert.deepEqual(seen.edges.filter(([, , edge]) => edge > 0), [], 'words cut by the edge');
+        // Every time the writing starts again from little, a wave has passed: six lines of 1.8 s are two pages, not six.
+        // (One wave can take two pictures in a row to wash everything away: it counts once.)
+        let fresh = 0; seen.amounts.forEach((ink, i, all) => { const falls = k => k > 0 && all[k] < all[k - 1]; if (falls(i) && !falls(i - 1) && Math.min(ink, all[i + 1] ?? ink) < all[i - 1] * 0.6) fresh++; });
+        assert.ok(fresh <= 2, fresh + ' changes of page in eleven seconds: ' + seen.amounts);
+    });
+    const loaded = scenes.find(scene => ['campfire', 'pond', 'vinyl', 'silk', 'cellar', 'drive', 'beach', 'glass'].includes(scene));
+    if (loaded) await check('words stay upright in a drawn scene after ' + loaded + ' has only been loaded', async () => {
+        const wrong = await page.evaluate(async loaded => {
+            const picture = async before => { const own = BratScene3D.createRenderer({ document }); if (before) await own.prepare(before); await own.prepare('ferro');
+                const drawn = own.render({ width: 240, height: 240, time: 1.5, cues: BratScene3D.buildCues(songs.plain, 'word'), signal: { bass: 0, mid: 0, high: 0, level: 0, hit: 0, word: 0, flow: 1, bands: new Float32Array(24) }, options: BratScene3D.normalize({ scene3dScene: 'ferro', textColor: '#ffffff' }) });
+                const copy = document.createElement('canvas'); copy.width = copy.height = 240; const pen = copy.getContext('2d'); pen.drawImage(drawn, 0, 0); const data = pen.getImageData(0, 0, 240, 240).data; own.dispose(); return data; };
+            return difference(await picture(null), await picture(loaded));
+        }, loaded);
+        assert.equal(wrong, 0, 'the picture changes by ' + wrong);
     });
     await check('sizes can alternate without mixing up pictures', async () => {
         const same = await page.evaluate(() => { const a = shot({ scene: 'chrome', time: 1.3 }); for (const size of [[100, 100], [300, 200], [64, 64], [200, 300]]) shot({ scene: 'city', time: 2, size }); return difference(a, shot({ scene: 'chrome', time: 1.3 })); });
