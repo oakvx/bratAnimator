@@ -301,18 +301,26 @@
             }
         }
 
-        function draw(ctx, width, height, graph, time, position = "all", preparedItems = null) {
+        // Returns how many clips were really shown: a song kept in a video file has no
+        // picture. With mask, they are drawn solid, to know which part they cover.
+        function draw(ctx, width, height, graph, time, position = "all", preparedItems = null, { mask = false } = {}) {
+            let shown = 0;
             // Callers drawing both layers can reuse the same normalized frame.
             for (const item of preparedItems || visualClips(graph, time, position)) {
+                if (!((item.clip.opacity ?? 1) > 0)) continue;
+                const clip = mask ? { ...item.clip, opacity: 1 } : item.clip;
                 if (item.clip.kind === "text") {
-                    drawText(ctx, item.clip, width, height);
+                    drawText(ctx, clip, width, height);
+                    shown++;
                     continue;
                 }
                 const entry = entryFor(item.clip);
                 if (!entry?.media || entry.error || entry.cancelled || !entry.width) continue;
                 if (entry.kind === "video" && entry.media.readyState < 2) continue;
-                drawMedia(ctx, entry.media, entry, item.clip, width, height);
+                drawMedia(ctx, entry.media, entry, clip, width, height);
+                shown++;
             }
+            return shown;
         }
 
         function dispose() {

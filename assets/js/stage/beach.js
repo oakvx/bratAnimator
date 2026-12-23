@@ -7,6 +7,7 @@
  * Units: 1 = the height of the camera (about 1.6 m). The ground is y = -1 and
  * the sea lies towards -z; in the shaders z grows towards the sea. */
 import { follow, stopsOf } from "./follow.js";
+import { layPage, pageAt, pagesOf } from "./pages.js";
 
 const TURN = 207;                                         // where the camera looks, in degrees around the photograph
 const SUN = [0.345, 0.530, -0.775];
@@ -277,13 +278,17 @@ export default async function beach(kit) {
         tint(o.bg, "#d8b886", U("uTint").value, 0.8); tint(o.accent, "#3f8f95", U("uSea").value, 0.9); tint(o.ink, "#6b4a2c", U("uInk").value, 0.6);
 
         /* --------------------------------------------------- where words go */
-        // Two stretches of dry sand, side by side: a phrase on one, the next on the other.
-        const font = f.font("hand"), STRETCH = tall ? 1.24 : 1.42, box = { width: tall ? 1.04 : wide ? 1.46 : 1.24, height: tall ? 0.94 : 0.80, max: 0.50 };
-        const row = (tall ? 1.42 : 1.43) + o.offsetY * 0.9, places_ = [tall ? 0.28 : 0.30, tall ? 1.84 : wide ? 2.20 : 2.00], half = box.width / 2, bottom = row - box.height * STRETCH / 2 - 0.25;
+        // Two stretches of dry sand, side by side: a page on one, the next on the other. On a slow
+        // song a page is a line; on a fast one it is a few, so the waves always come at their own pace.
+        const pages = pagesOf(f.cues), now_ = pageAt(pages, f.current);
+        const font = f.font("hand"), STRETCH = tall ? 1.24 : 1.42, box = { width: tall ? 1.04 : wide ? 1.36 : 1.24, height: tall ? 0.94 : 0.80, max: 0.50 };
+        const row = (tall ? 1.42 : 1.43) + o.offsetY * 0.9, places_ = [tall ? 0.28 : 0.30, tall ? 1.72 : wide ? 1.90 : 1.80], half = box.width / 2, bottom = row - box.height * STRETCH / 2 - 0.25;
         const sideOf = cue => cue.index % 2;
         U("uMid").value.set(places_[0] + half - 0.04, places_[1] - half + 0.04);
         const measure = word => { pen.font = font.css.replace("{size}", 100); return pen.measureText(font.upper ? word.text.toLocaleUpperCase() : word.text).width / 100; };
-        const places = new Map(), tides = new Map(), dryland = new Map(), layout = cue => { if (!places.has(cue)) places.set(cue, f.layout(cue.words, measure, box)); return places.get(cue); };
+        const roomy = { width: box.width * clamp(o.size, 0.3, 1.12), height: box.height * Math.min(1.12, o.size), max: box.max * o.size };
+        const places = new Map(), tides = new Map(), dryland = new Map();
+        const layout = cue => { if (!places.has(cue)) places.set(cue, cue.lines.length > 1 ? { items: layPage(cue, measure, roomy) } : f.layout(cue.words, measure, box)); return places.get(cue); };
 
         // Nobody writes where the sea already is: a phrase that would touch it moves down.
         const centreOf = cue => {
@@ -294,14 +299,14 @@ export default async function beach(kit) {
         };
 
         /* ------------------------------------------------------------ waves */
-        // Every phrase has its wave. It comes down the beach row by row, never before a word
+        // Every page has its wave. It comes down the beach row by row, never before a word
         // has been sung, and is back in the sea before that stretch is written on again.
         const waveOf = cue => {
             if (tides.has(cue)) return tides.get(cue);
-            const next = f.cues[cue.index + 1], again = f.cues[cue.index + 2], free = again ? again.start - cue.end : 9, gap = next ? next.start - cue.end : 1.5;
+            const next = pages[cue.index + 1], again = pages[cue.index + 2], free = again ? again.start - cue.end : 9, gap = next ? next.start - cue.end : 1.5;
             const rise = clamp(free * 0.50, 0.50, 2.0), [cx, cz] = centreOf(cue); let start = -1e9;
             for (const item of layout(cue).items) {
-                const read = Math.max(item.word.end, item.word.start + 0.45) + 0.08 + clamp(gap * 0.3, 0, 0.45), reach = measure(item.word) * item.size / 2, z = cz + (item.y + item.size * 0.45) * STRETCH;
+                const read = Math.max(item.word.end, item.word.start + 0.45) + Math.max(0.30, 0.08 + clamp(gap * 0.3, 0, 0.45)), reach = measure(item.word) * item.size / 2, z = cz + (item.y + item.size * 0.45) * STRETCH;
                 for (const x of [cx + item.x - reach, cx + item.x, cx + item.x + reach]) {
                     const from = shore(x) + 0.05, need = clamp((from - z) / (from - bottom));
                     start = Math.max(start, read - rise * (1 - Math.sqrt(1 - need)));
@@ -311,8 +316,8 @@ export default async function beach(kit) {
             tides.set(cue, tide); return tide;
         };
         const surge = [0, 0], rush = [0, 0], dry = [0, 0], seed = [0.2, 0.57];
-        for (let i = Math.max(0, f.current - 8); i <= f.current; i++) {
-            const cue = f.cues[i], tide = waveOf(cue), k = sideOf(cue), t = time - tide.peak; if (time < tide.start) continue;
+        for (let i = Math.max(0, now_ - 8); i <= now_; i++) {
+            const cue = pages[i], tide = waveOf(cue), k = sideOf(cue), t = time - tide.peak; if (time < tide.start) continue;
             const up = clamp(1 + t / tide.rise), back = clamp(t / tide.fall), now = t < 0 ? 1 - Math.pow(1 - up, 2) : 1 - smooth(back);
             if (now >= surge[k]) { surge[k] = now; rush[k] = t < 0 ? up * (1 - 0.35 * up) * 1.5 : 0.95 * Math.pow(1 - back, 2); seed[k] = (i * 0.37) % 1 + 0.2; }
             if (t >= 0) dry[k] = Math.exp(-Math.max(0, t - 1) / 6);
@@ -324,7 +329,7 @@ export default async function beach(kit) {
         if (sheet.width !== w || sheet.height !== h) { sheet.width = w; sheet.height = h; written.dispose(); for (const t of [...soft, hole]) t.setSize(w >> 1, h >> 1); }
         pen.setTransform(1, 0, 0, 1, 0, 0); pen.fillStyle = "#000"; pen.fillRect(0, 0, w, h); pen.fillStyle = pen.strokeStyle = "#fff"; pen.lineJoin = pen.lineCap = "round"; pen.textAlign = "center"; pen.textBaseline = "alphabetic";
         wave.set(-1e3, 1, -1e3, 1); depth.set(0, 0); fine.set(1.5, 1.5, ((places_[0] + places_[1]) / 2 - rect[0]) / (rect[2] - rect[0]));
-        for (const cue of [f.cues[f.current - 1], f.cues[f.current]]) {
+        for (const cue of [pages[now_ - 1], pages[now_]]) {
             if (!cue) continue;
             const place = layout(cue), tide = waveOf(cue), k = sideOf(cue), centre = centreOf(cue), quick = clamp((cue.end - cue.start) / cue.words.length * 0.9, 0.12, 0.5), size = place.items[0]?.size || 0.3;
             if (time > tide.peak + 2) continue;
@@ -362,9 +367,41 @@ export default async function beach(kit) {
         // Between the lines it looks at the sea; then it bends over each word.
         const angles = (eye, to) => { const x = to[0] - eye[0], z = to[1] - eye[2]; return [Math.atan2(x, z), Math.atan2(-1 - eye[1], Math.hypot(x, z)), ...eye, 0]; };
         const wait = [0.02, tall ? -0.30 : wide ? -0.20 : -0.24, 0, 0, 0, 0];
-        const pose = follow(stopsOf(f.cues, f.current, (word, cue, i) => {
-            const item = layout(cue).items[i], centre = centreOf(cue), x = item.x, z = item.y * STRETCH, eye = [centre[0] * 0.78 + x * 0.42 * cam, (tall ? 0.06 : 0.30) - 0.10 * cam, (tall ? 0.24 : 0.18) + z * 0.26 * cam], to = angles(eye, [centre[0] + x * 0.34 * cam, centre[1] + z * 0.42 * cam]);
-            to[5] = -x * 0.13 * cam;
+        // The writing of the page must stay inside the picture: how far it goes towards the edges, 1 = there.
+        const HALF = Math.tan(24 * Math.PI / 180), sides = HALF * Math.max(1, aspect), ends = new Map();
+        const endsOf = cue => {
+            if (!ends.has(cue)) {
+                const rows = new Map(), centre = centreOf(cue);
+                for (const { x, y, width, size } of layout(cue).items) { const foot = y - size * 0.35, row = rows.get(foot) || [Infinity, -Infinity]; rows.set(foot, [Math.min(row[0], x - width / 2), Math.max(row[1], x + width / 2)]); }
+                ends.set(cue, [...rows].flatMap(([y, row]) => row.map(x => [centre[0] + x, centre[1] + y * STRETCH])));
+            }
+            return ends.get(cue);
+        };
+        const spread = ([a, b, ex, ey, ez, roll], cue) => {
+            const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cr = Math.cos(roll), sr = Math.sin(roll); let most = 0;
+            for (const [x, z] of endsOf(cue)) {
+                const dx = x - ex, dy = -1 - ey, dz = ez - z, right = dx * ca + dz * sa, ahead = dx * sa - dz * ca, deep = Math.max(0.05, ahead * cb + dy * sb), up = dy * cb - ahead * sb;
+                most = Math.max(most, Math.abs(right * cr - up * sr) / deep / sides, cue.lines.length > 1 ? Math.abs(right * sr + up * cr) / deep / (sides / aspect) * 1.12 : 0);
+            }
+            return most;
+        };
+        // Tried in order, the first that holds the whole page is the right one. A single line is followed
+        // from standing height; a page of several is read from nearer, always with the same slope.
+        const ONE = [[1, 0], [0.7, 0], [0.45, 0], [0.2, 0], [0, 0], [0, 0.10], [0, 0.20], [0, 0.32], [0, 0.46]], slope = (tall ? 41 : 46) * Math.PI / 180;
+        const MANY = []; for (let away = 0.95; away < 2.4; away += 0.09) MANY.push([0.6, away], [0.25, away]);
+        const pose = follow(stopsOf(pages, now_, (word, cue, i) => {
+            const item = layout(cue).items[i], centre = centreOf(cue), z = item.y * STRETCH;
+            // Words sung one after the other in a hurry are followed with less swing, or the picture would shake.
+            const many = cue.lines.length > 1, calm = mix(0.30, 1, smooth(((cue.end - cue.start) / cue.words.length - 0.16) / 0.26));
+            let to = null, near = Infinity;
+            for (const [lean, higher] of many ? MANY : ONE) {
+                const x = item.x * lean * calm, look = [centre[0] + x * 0.34 * cam, centre[1] + z * (many ? 0.30 : 0.42) * cam];
+                const eye = many ? [look[0] - x * 0.25 * cam, higher * Math.sin(slope) - 1, look[1] - higher * Math.cos(slope)]
+                    : [centre[0] * mix(1, 0.78, lean) + x * 0.42 * cam, (tall ? 0.06 : 0.30) - 0.10 * cam + higher, (tall ? 0.24 : 0.18) + z * 0.26 * cam], there = angles(eye, look);
+                there[5] = -x * 0.13 * cam;
+                const far = spread(there, cue); if (far < near) { near = far; to = there; }
+                if (far <= 0.93) break;
+            }
             return to;
         }, wait, { lead: 0.16, back: 2.2, stay: 1.3 }), time, 0.26);
         const [yaw, pitch, ex, ey, ez, roll] = pose, breath = [Math.sin(time * 0.37) * 0.012 * cam, Math.sin(time * 0.29 + 1) * 0.010 * cam];

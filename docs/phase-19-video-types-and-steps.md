@@ -61,9 +61,12 @@ and on the sky; the part seen from close is cut out of the 16K original. The
 letters are carved into it with the light of its own sun; the photographed sea
 moves inside its outline; each wave carries a foam photograph. Where the water
 arrives the grooves fill up, fall in and leave smooth wet sand, row by row and
-never before a word has been sung. Lines alternate between two stretches of
-sand, so the next one is written on the dry side. Shell and starfish are museum
-scans. The moving water is the photograph too: two copies of it slide towards
+never before a word has been sung. Pages alternate between two stretches of
+sand, so the next one is written on the dry side. A page is one line in a slow
+song and several in a fast one (`stage/pages.js`): it lasts at least five
+seconds, so a rap does not call a wave for every line. The camera comes as close
+as the whole page allows and never cuts it at the edge. Shell and starfish are
+museum scans. The moving water is the photograph too: two copies of it slide towards
 the shore and take turns, so nothing is bent out of shape and nothing shakes.
 The music only lights up the sun and the glints; it never moves the water.
 
@@ -108,6 +111,19 @@ damped spring, evaluated in closed form, so seeking gives the same picture as
 playing. Reference: the full-screen lyrics of Apple Music and Spicy Lyrics.
 
 Kinetic Collage keeps one stanza per canvas. Two short stanzas in a row share it.
+The wall (`kinetic.js`) opens with a big word and grows around it: every group of
+words joins one side of the block already there, as long as that side, so it is a
+solid block at any time. Six plans (beside, climb, pillar, fall, round, roof) say
+which sides are preferred and whether a word may stand upright; two sheets in a
+row never share one. At every step a few ways of going on are weighed, then the
+best of 200 walls is kept: readable letters, one giant that is a real word, no
+pile of plain rows. The same project and seed always give the same wall.
+
+## Clips under the words
+
+When the background is behind the text only, the words are drawn again in front
+of a clip, and only where a clip really covers the picture. A clip with nothing
+to show (an audio file, a missing one) leaves the scene as it is.
 
 ## Export
 

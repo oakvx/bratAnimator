@@ -323,9 +323,9 @@
         return lo ? scene.first + ":" + lo : "blank";
     }
     // ------------------------------------------------------ wall of words
-    // Words are cut to fill one solid block, in reading order, like a printed
-    // collage: rows, and small stacks inside the rows. The camera starts on
-    // the first word and pulls back as the others land.
+    // Words are cut to fill one solid block, like a printed collage that grows
+    // around its first word. The camera starts on that word and pulls back as
+    // the others land beside, above and below it.
     const FACES = Object.freeze({
         tall: { css: '900 {size}px "Brat Wall Tall", Impact, "Arial Narrow", "Arial Black", sans-serif', upper: true },
         italic: { css: 'italic 900 {size}px "Brat Wall Italic", "Arial Black", Arial, sans-serif', upper: false },
@@ -339,8 +339,8 @@
         { family: "Brat Wall Wide", url: "assets/fonts/scene3d/Unbounded-Latin.woff2", descriptors: { weight: "900" } },
         { family: "Brat Wall Wide", url: "assets/fonts/scene3d/Unbounded-Cyrillic.woff2", descriptors: { weight: "900", unicodeRange: "U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116" } }
     ].map(Object.freeze));
-    const FULL = 44, PART = 30, PAIR = 24, APART = 6, TRIES = 420, LAND = 0.17, LEAD = 0.2;     // the camera moves just before the word
-    const spring = (t, speed = 9) => t <= 0 ? 0 : t > 6 ? 1 : 1 - (1 + speed * t) * Math.exp(-speed * t);
+    const FULL = 36, PART = 30, PAIR = 24, APART = 6, TRIES = 200, LAND = 0.17, LEAD = 0.32;     // the camera moves just before the word
+    const spring = (t, speed = 10) => t <= 0 ? 0 : t > 6 ? 1 : 1 - (1 + speed * t) * Math.exp(-speed * t);
 
     // One stanza, one sheet: when it ends the next one starts on a clean canvas.
     // Two short stanzas share a sheet; one that could not be read any more (a
@@ -382,7 +382,7 @@
             if (together) { last.lines.push(...sheet.lines); last.count += sheet.count; last.paired = true; } else sheets.push({ ...sheet, lines: [...sheet.lines] });
         }
         const pages = sheets.map((sheet, id) => {
-            const words = sheet.lines.flatMap(line => line.words).sort((a, b) => a.start - b.start);
+            const words = sheet.lines.flatMap(line => line.words.map((word, i) => i ? word : { ...word, opens: true })).sort((a, b) => a.start - b.start);
             return { id, words, start: words[0].start, end: Math.max(...sheet.lines.map(line => line.end)) };
         });
         pages.forEach((item, i) => { if (pages[i + 1]) item.end = Math.min(item.end, pages[i + 1].start); });
@@ -392,7 +392,8 @@
     function faceOf(word, index, options, seed) {
         if (options.faces === "project") return { css: "800 {size}px " + options.fontFamily, upper: false };
         const roll = noise(seed, "face:" + index + ":" + word.text) + (0.5 - options.variation) * 0.3;
-        return roll < 0.58 ? FACES.tall : roll < 0.75 ? FACES.italic : roll < 0.91 ? FACES.serif : FACES.wide;
+        // A capital I alone would be a bar.
+        return roll < 0.58 ? ([...word.text].length > 1 ? FACES.tall : FACES.italic) : roll < 0.75 ? FACES.italic : roll < 0.91 ? FACES.serif : FACES.wide;
     }
     function inkOf(ctx, word, face) {
         const text = face.upper ? word.text.toLocaleUpperCase() : word.text;
@@ -403,70 +404,170 @@
         const height = Math.max(up + down, 46), width = Math.max(left + right, 12);
         return { text, face, width, height, left, up: up + (height - up - down) / 2, aspect: width / height };
     }
-    /* Random ways of cutting the block; the best balanced one wins. */
-    function cutWall(inks, target, options, seed) {
-        const count = inks.length;
+    /* How a sheet is built. It starts from one word; the others are added in
+       groups on a side of the block already there (right, below, above, left:
+       those are the weights), and every group is as long as the side it joins.
+       So the wall grows like a crossword and is one solid block at any time.
+       "blocks" is how often a group is a small wall of its own, "turn" whether
+       a word may stand on its side. Two sheets in a row never share a plan. */
+    const PLANS = Object.freeze([
+        { id: "beside", sides: [6, 1, 2, 0], blocks: 0.75, turn: 0 },
+        { id: "climb", sides: [3, 0.4, 5, 0], blocks: 0.45, turn: 0 },
+        { id: "pillar", sides: [5, 2, 1, 1.5], blocks: 0.4, turn: 0.8 },
+        { id: "fall", sides: [3, 4, 0.3, 0.6], blocks: 0.6, turn: 0 },
+        { id: "round", order: [0, 1, 3, 2], sides: [1, 1, 1, 1], blocks: 0.3, turn: 0.25 },
+        { id: "roof", sides: [1, 1, 5, 2], blocks: 0.6, turn: 0.15 }
+    ].map(Object.freeze));
+    function planAt(page, seed) {
+        const round = Math.floor(page / PLANS.length), place = page % PLANS.length;
+        const shuffled = turn => PLANS.map((plan, i) => [noise(seed, "plan:" + turn + ":" + i), plan]).sort((a, b) => a[0] - b[0]).map(item => item[1]);
+        const list = shuffled(round);
+        // The last plan of a round does not open the next one.
+        if (round && list[0] === shuffled(round - 1).at(-1)) list.push(list.shift());
+        return list[place];
+    }
+    const wallPlan = (page, seed = 1337) => planAt(page, seed).id;
+    const dice = source => { let state = hash(source); return () => { state = state + 0x6D2B79F5 | 0; let v = Math.imul(state ^ state >>> 15, state | 1); v ^= v + Math.imul(v ^ v >>> 7, v | 61); return ((v ^ v >>> 14) >>> 0) / 4294967296; }; };
+    const CAN_TURN = /^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{M}'’.,!?-]{4,}$/u;
+    const RIGHT = 0, BELOW = 1, ABOVE = 2, LEFT = 3;
+    // Same height side by side (across), or same width one on top of the other.
+    const join = (kids, across) => ({ kids, across, aspect: across ? kids.reduce((sum, kid) => sum + kid.aspect, 0) : 1 / kids.reduce((sum, kid) => sum + 1 / kid.aspect, 0) });
+    function growWall(inks, plan, target, roll) {
+        const single = (n, turned = false) => ({ n, turned, aspect: turned ? 1 / inks[n].aspect : inks[n].aspect });
+        let turns = plan.turn ? 1 + (inks.length > 26) : 0;
+        // A group as a line of words, some of them paired the other way.
+        const pack = (from, size, across) => {
+            const kids = [];
+            for (let n = from; n < from + size;) {
+                const pair = size > 2 && n + 1 < from + size && roll() < 0.34 ? (n + 2 < from + size && roll() < 0.25 ? 3 : 2) : 1;
+                kids.push(pair === 1 ? single(n) : join(Array.from({ length: pair }, (_, k) => single(n + k)), !across));
+                n += pair;
+            }
+            return kids.length === 1 ? kids[0] : join(kids, across);
+        };
+        // How well the letters of a new group go with the first word, which is 1 tall.
+        // The more words on the sheet, the less some of them can shrink.
+        const floor = clamp(0.34 + inks.length * 0.0085, 0.42, 0.72), roof = clamp(1.75 - inks.length * 0.014, 1.15, 1.6);
+        const fits = (part, width) => {
+            let bad = 0; const sizes = lettersOf(part, width, []);
+            sizes.forEach((size, n) => { bad += Math.max(0, Math.log(floor / size)) * 2.8 + Math.max(0, Math.log(size / (inks[n].text.length < 3 ? 0.75 : roof))) * 1.4; });
+            return bad;
+        };
+        const grow = (from, to, sides, shape, inner) => {
+            // A little word ("ho", "e") opens together with the next one.
+            const open = to - from > 3 && [...inks[from].text].length < 3 ? 2 : 1;
+            let block = pack(from, open, roll() < 0.5), step = Math.floor(roll() * 4), width = block.kids ? 1 / Math.max(...lettersOf(block, 1, []).filter(Boolean)) : block.aspect;
+            for (let n = from + open; n < to; step++) {
+                const rest = to - n, height = width / block.aspect, wide = block.aspect > shape * 1.35, narrow = block.aspect < shape / 1.35;
+                // In the middle of a phrase the voice rarely jumps back to the left or up.
+                const inside = !inks[n].opens;
+                const weights = sides.map((weight, i) => weight * (i === RIGHT || i === LEFT ? (wide ? 0.25 : 1) : (narrow ? 0.25 : 1)) * (inside && i === LEFT ? 0.25 : inside && i === ABOVE ? 0.7 : 1)), all = weights.reduce((a, b) => a + b, 0);
+                let best = null;
+                // A few ways of going on are weighed at every step.
+                for (let k = 0; k < (inner ? 3 : 6); k++) {
+                    let left = roll() * all, side = weights.findIndex(weight => (left -= weight) < 0); if (side < 0) side = RIGHT;
+                    if (!inner && plan.order && roll() < 0.8) side = plan.order[step % 4];
+                    const across = side === RIGHT || side === LEFT;
+                    let part = null, size = 1;
+                    if (across && turns && !inner && roll() < plan.turn && CAN_TURN.test(inks[n].text)) part = single(n, true);
+                    else {
+                        const whole = !inner && rest > 3 && roll() < plan.blocks;
+                        size = whole ? Math.min(rest, 3 + Math.floor(roll() * 7)) : Math.min(rest, 1 + Math.floor(roll() * (across ? 4 : 6)));
+                        // Whole phrases stay together when they can.
+                        for (let i = 1; i < size; i++) if (inks[n + i].opens && roll() < 0.6) size = i;
+                        if (rest - size === 1 && roll() < 0.5) size++;
+                        part = whole && size > 2 ? grow(n, n + size, [3, 3, 0.6, 0], across ? 0.7 + roll() : 1.6 + roll() * 2, true) : pack(n, size, !across);
+                    }
+                    const aspect = across ? block.aspect + part.aspect : 1 / (1 / block.aspect + 1 / part.aspect);
+                    const score = fits(part, across ? height * part.aspect : width) / size + Math.abs(Math.log(aspect / shape)) * 0.35 + roll() * 0.5;
+                    if (!best || score < best.score) best = { score, part, size, side, across };
+                }
+                const { part, size, side, across } = best;
+                if (part.turned) turns--;
+                part.side = side;
+                block = join(side === RIGHT || side === BELOW ? [block, part] : [part, block], across);
+                if (across) width = height * block.aspect;
+                n += size;
+            }
+            return block;
+        };
+        return grow(0, inks.length, plan.sides, target, false);
+    }
+    // How tall the letters of every word are, for a wall that is 1 wide.
+    function lettersOf(node, width, out) {
+        const height = width / node.aspect;
+        if (node.kids) for (const kid of node.kids) lettersOf(kid, node.across ? height * kid.aspect : width, out);
+        else out[node.n] = node.turned ? width : height;
+        return out;
+    }
+    const bandsOf = (node, across) => node.kids && node.across === across ? node.kids.reduce((sum, kid) => sum + bandsOf(kid, across), 0) : 1;
+    /* Many walls are tried; the best one wins: it fills the frame, every word
+       can be read, one word is a giant, and it is not a pile of plain rows. */
+    function cutWall(inks, target, unit, options, plan, seed) {
+        const count = inks.length, roll = dice(seed + ":grow"), least = clamp(0.36 / Math.sqrt(count), 0.05, 0.11), rows = Math.max(2, Math.round(1.7 / target));
+        const longest = Math.max(...inks.map(ink => ink.held)), tiny = inks.map(ink => [...ink.text].length < 3), alive = options.variation;
         let best = null;
         for (let k = 0; k < TRIES; k++) {
-            let salt = 0;
-            const roll = () => noise(seed, k + ":" + salt++);
-            const rows = [], ideal = 1.2 + roll() * 3.4;
-            for (let i = 0; i < count;) {
-                const size = Math.min(count - i, 1 + Math.floor(roll() * ideal * 1.4)), units = [];
-                for (let j = i; j < i + size;) {
-                    const left = i + size - j, stack = size > 2 && left > 1 && roll() < 0.5 ? (left > 2 && roll() < 0.35 ? 3 : 2) : 1;
-                    const list = Array.from({ length: stack }, (_, n) => j + n);
-                    units.push({ list, aspect: 1 / list.reduce((sum, n) => sum + 1 / inks[n].aspect, 0) });
-                    j += stack;
-                }
-                rows.push({ units, aspect: units.reduce((sum, unit) => sum + unit.aspect, 0) });
-                i += size;
+            const root = growWall(inks, plan, target, roll), letters = lettersOf(root, 1, []), sorted = letters.toSorted((a, b) => a - b);
+            const low = sorted[0] * unit, high = sorted[count - 1] * unit, middle = sorted[count >> 1] * unit, giant = inks[letters.indexOf(sorted[count - 1])];
+            let even = 0, spread = 0, mean = 0, loud = 0;
+            for (const size of letters) mean += Math.log(size) / count;
+            for (let i = 0; i < count; i++) { spread += (Math.log(letters[i]) - mean) ** 2 / count; if (tiny[i]) loud += Math.max(0, Math.log(letters[i] * unit / middle / 1.25)); if (i && Math.abs(Math.log(letters[i] / letters[i - 1])) < 0.12) even++; }
+            let score = Math.abs(Math.log(root.aspect / target)) * 2.4 + Math.max(0, Math.log(least / low)) * 5.5 + Math.max(0, Math.log(high / (count < 4 ? 0.9 : 0.6))) * 2;
+            score += Math.abs(Math.sqrt(spread) - (0.14 + 0.66 * alive) * clamp(1.25 - count / 55, 0.55, 1)) * 0.8;
+            if (count > 4) {
+                score += alive * (Math.max(0, bandsOf(root, false) - rows) * 0.45 + Math.max(0, bandsOf(root, true) - 3) * 0.3 + even / count * 0.7 + Math.max(0, Math.log(2.4 * middle / high)) * 0.9);
+                // It opens big: everything else is put around those first words.
+                score += Math.max(0, Math.log(1.7 * middle / (Math.max(letters[0], letters[1]) * unit))) * 0.9;
+                // And soon after a word bursts out larger than the one before.
+                let burst = 0; for (let i = 1; i < Math.min(count, 7); i++) if (!tiny[i]) burst = Math.max(burst, Math.log(letters[i] / letters[i - 1]));
+                score -= alive * 0.75 * Math.min(1, burst / Math.log(1.9));
+                // The giant is a real word, better if the voice stays on it.
+                score += ([...giant.text].length < 3 ? 0.5 : 0) + loud * 0.3 - 0.18 * giant.held / longest;
             }
-            const tall = rows.reduce((sum, row) => sum + 1 / row.aspect, 0);     // height for a width of 1
-            const heights = [];
-            for (const row of rows) for (const unit of row.units) for (const n of unit.list) heights.push(unit.aspect / row.aspect / inks[n].aspect);
-            const logs = heights.map(Math.log), mean = logs.reduce((a, b) => a + b, 0) / count, spread = Math.sqrt(logs.reduce((a, b) => a + (b - mean) ** 2, 0) / count);
-            const small = Math.max(0, Math.log(0.052 / Math.min(...heights))), large = Math.max(0, Math.log(Math.max(...heights) / (count < 3 ? 0.9 : 0.55)));
-            const score = Math.abs(Math.log(1 / tall / target)) * 2.6 + small * 3 + large + Math.abs(spread - (0.12 + 0.62 * options.variation)) * 0.9 + noise(seed, "tie" + k) * 0.05;
-            if (!best || score < best.score) best = { score, rows, tall };
+            if (!best || score < best.score) best = { score, root };
         }
-        return best;
+        return best.root;
     }
-    function measureWall(ctx, words, width, height, options, seed) {
-        const inks = words.map((word, i) => inkOf(ctx, word, faceOf(word, i, options, seed)));
-        const roomW = width * 0.86, roomH = height * (height > width * 1.3 ? 0.74 : 0.82), wall = cutWall(inks, roomW / roomH, options, seed);
+    function measureWall(ctx, words, width, height, options, plan, seed) {
+        const inks = words.map((word, i) => Object.assign(inkOf(ctx, word, faceOf(word, i, options, seed)), { opens: !!word.opens, held: Math.max(0.05, word.end - word.start) }));
+        const roomW = width * 0.86, roomH = height * (height > width * 1.3 ? 0.74 : 0.82), short = Math.min(width, height), root = cutWall(inks, roomW / roomH, roomW / short, options, plan, seed);
         // The cut is close to the frame; a small stretch makes it exact.
-        const squeeze = clamp(roomH / (roomW * wall.tall), 0.82, 1.22), full = roomW * wall.tall * squeeze, fit = Math.min(1, roomH / full) * options.fontScale;
-        const w = roomW * fit, gap = Math.min(width, height) * 0.011;
-        const left = width * (0.5 + options.positionX) - w / 2, nodes = [];
-        let y = height * (0.5 + options.verticalPosition) - full * fit / 2;
-        const boxed = words.length > 5 ? Math.floor(noise(seed, "boxed") * words.length) : -1;
-        for (const row of wall.rows) {
-            const h = w / row.aspect * squeeze;
-            let x = left;
-            for (const unit of row.units) {
-                const uw = w * unit.aspect / row.aspect;
-                let top = y;
-                for (const n of unit.list) {
-                    const ink = inks[n], cell = uw / ink.aspect * squeeze, side = Math.max(gap, Math.min(h * 0.09, uw * 0.12)), box = { x: x + side / 2, y: top + gap / 2, width: Math.max(1, uw - side), height: Math.max(1, cell - gap) };
-                    const pad = n === boxed ? Math.min(box.height, box.width) * 0.09 : 0;
-                    nodes.push({ text: ink.text, start: words[n].start, end: words[n].end, font: ink.face.css.replace("{size}", 100), box, boxed: n === boxed, accent: n !== boxed && noise(seed, "tint:" + n) < 0.16,
-                        ink, scaleX: (box.width - pad * 2) / ink.width, scaleY: (box.height - pad * 2) / ink.height, from: noise(seed, "from:" + n) });
-                    top += cell;
+        const tall = 1 / root.aspect, squeeze = clamp(roomH / (roomW * tall), 0.82, 1.22), full = roomW * tall * squeeze, fit = Math.min(1, roomH / full) * options.fontScale;
+        const gap = short * 0.011, nodes = [], boxed = words.length > 5 ? Math.floor(noise(seed, "boxed") * words.length) : -1;
+        let groups = 0;
+        const place = (node, x, y, w, h, side, group) => {
+            if (node.kids) {
+                let at = 0;
+                for (const kid of node.kids) {
+                    const share = node.across ? kid.aspect / node.aspect : node.aspect / kid.aspect;
+                    // Every group that joined the block is one move of the camera.
+                    const own = kid.side === undefined ? group : ++groups;
+                    place(kid, node.across ? x + at * w : x, node.across ? y : y + at * h, node.across ? w * share : w, node.across ? h : h * share, kid.side ?? side, own);
+                    at += share;
                 }
-                x += uw;
+                return;
             }
-            y += h;
-        }
+            const { n, turned } = node, ink = inks[n], letter = turned ? w : h, along = turned ? h : w, air = Math.max(gap, Math.min(letter * 0.19, along * 0.16));
+            const box = { x: x + (turned ? gap : air) / 2, y: y + (turned ? air : gap) / 2, width: Math.max(1, w - (turned ? gap : air)), height: Math.max(1, h - (turned ? air : gap)) };
+            const pad = n === boxed ? Math.min(box.height, box.width) * 0.09 : 0, inside = turned ? [box.height, box.width] : [box.width, box.height];
+            nodes.push({ text: ink.text, start: words[n].start, end: words[n].end, font: ink.face.css.replace("{size}", 100), box, boxed: n === boxed, accent: n !== boxed && noise(seed, "tint:" + n) < 0.11,
+                ink, turned: turned ? (side === LEFT ? -1 : 1) : 0, scaleX: (inside[0] - pad * 2) / ink.width, scaleY: (inside[1] - pad * 2) / ink.height, side: side ?? RIGHT, group });
+        };
+        const w = roomW * fit, h = full * fit;
+        place(root, width * (0.5 + options.positionX) - w / 2, height * (0.5 + options.verticalPosition) - h / 2, w, h, undefined, 0);
+        nodes.sort((a, b) => a.start - b.start);
         // One camera position for each word: everything said so far, centred and
-        // as large as it fits. After the last word the whole wall is shown.
+        // as large as it fits, with the room the rest of its group is about to
+        // fill. After the last word the whole wall is shown.
         const views = [], bounds = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
-        const closest = 1 + 2.1 * options.motion;
-        nodes.map((node, i) => i).sort((a, b) => nodes[a].start - nodes[b].start).forEach(i => {
-            const { box } = nodes[i];
-            bounds.l = Math.min(bounds.l, box.x); bounds.r = Math.max(bounds.r, box.x + box.width); bounds.t = Math.min(bounds.t, box.y); bounds.b = Math.max(bounds.b, box.y + box.height);
-            const zoom = clamp(Math.min(width * 0.84 / (bounds.r - bounds.l), height * 0.8 / (bounds.b - bounds.t)), 1, closest), k = Math.min(1, options.motion * 3);
-            views.push({ start: nodes[i].start - LEAD, x: width / 2 + ((bounds.l + bounds.r) / 2 - width / 2) * k, y: height / 2 + ((bounds.t + bounds.b) / 2 - height / 2) * k, zoom });
+        const closest = 1 + 5 * options.motion, k = Math.min(1, options.motion * 3);
+        const reach = ({ box }) => { bounds.l = Math.min(bounds.l, box.x); bounds.r = Math.max(bounds.r, box.x + box.width); bounds.t = Math.min(bounds.t, box.y); bounds.b = Math.max(bounds.b, box.y + box.height); };
+        nodes.forEach((node, i) => {
+            reach(node);
+            for (let j = i + 1; i && j < nodes.length && nodes[j].group === node.group && nodes[j].start < node.start + 0.9; j++) reach(nodes[j]);
+            const zoom = clamp(Math.min(width * 0.84 / (bounds.r - bounds.l), height * 0.8 / (bounds.b - bounds.t)), 1, closest);
+            views.push({ start: node.start - LEAD, x: width / 2 + ((bounds.l + bounds.r) / 2 - width / 2) * k, y: height / 2 + ((bounds.t + bounds.b) / 2 - height / 2) * k, zoom });
         });
         views.push({ start: views[views.length - 1].start + LEAD + 0.45, x: width / 2, y: height / 2, zoom: 1 });
         return { nodes, views };
@@ -481,18 +582,23 @@
         const key = "wall" + JSON.stringify([seed, page.id, width, height, options, page.words.map(word => [word.text, word.start])]);
         let wall = cache.get(key);
         if (!wall) {
-            wall = measureWall(ctx, page.words, width, height, options, seed + ":wall:" + page.id);
+            wall = measureWall(ctx, page.words, width, height, options, planAt(page.id, seed), seed + ":wall:" + page.id);
             if (cache.size >= 12) cache.delete(cache.keys().next().value);
             cache.set(key, wall);
         }
         const camera = { x: wall.views[0].x, y: wall.views[0].y, zoom: wall.views[0].zoom, turn: options.motion * 0.022 * Math.sin((time - page.start) * 0.55 + page.id) };
+        // The size of the view is what moves evenly, not the zoom: so what two
+        // views both show stays in the picture all the way from one to the other.
+        let seen = 1 / camera.zoom;
         for (let i = 1; i < wall.views.length && wall.views[i].start < time; i++) {
             const a = wall.views[i - 1], b = wall.views[i], s = spring(time - b.start);
-            camera.x += (b.x - a.x) * s; camera.y += (b.y - a.y) * s; camera.zoom += (b.zoom - a.zoom) * s;
+            camera.x += (b.x - a.x) * s; camera.y += (b.y - a.y) * s; seen += (1 / b.zoom - 1 / a.zoom) * s;
         }
+        camera.zoom = 1 / seen;
         const nodes = wall.nodes.filter(node => time >= node.start).map(node => {
-            const t = clamp((time - node.start) / LAND, 0, 1), left = options.motion ? Math.pow(1 - t, 3) * options.motion : 0, side = node.from < 0.5 ? -1 : 1;
-            return { ...node, sung: time < node.end, pop: 1 + left * 0.55, dx: node.from % 0.5 < 0.25 ? side * left * node.box.width * 0.5 : 0, dy: node.from % 0.5 >= 0.25 ? side * left * node.box.height * 0.6 : 0, turn: side * left * 0.12 };
+            // A word comes in from the side of the wall it joins.
+            const t = clamp((time - node.start) / LAND, 0, 1), left = options.motion ? Math.pow(1 - t, 3) * options.motion : 0, way = node.side === RIGHT || node.side === BELOW ? 1 : -1, aside = node.side === RIGHT || node.side === LEFT;
+            return { ...node, sung: time < node.end, pop: 1 + left * 0.55, dx: aside ? way * left * node.box.width * 0.5 : 0, dy: aside ? 0 : way * left * node.box.height * 0.6, turn: way * left * 0.12 };
         });
         return { nodes, camera };
     }
@@ -507,6 +613,7 @@
             ctx.translate(box.x + box.width / 2 + node.dx, box.y + box.height / 2 + node.dy); ctx.rotate(node.turn); ctx.scale(node.pop, node.pop);
             if (node.boxed) { ctx.fillStyle = accent; ctx.fillRect(-box.width / 2, -box.height / 2, box.width, box.height); }
             ctx.fillStyle = node.boxed ? paper : node.accent || node.sung ? accent : ink;
+            if (node.turned) ctx.rotate(node.turned * Math.PI / 2);
             ctx.scale(node.scaleX, node.scaleY);
             ctx.font = node.font;
             ctx.fillText(node.text, node.ink.left - node.ink.width / 2, node.ink.up - node.ink.height / 2);
@@ -514,6 +621,6 @@
         }
         ctx.restore();
     }
-    return { FONT_FILES, buildWallFrame, drawWall, pagesOf, buildFrame, buildTimelineFrame, buildTimelineFrameTrusted, timelineFrameKeyTrusted,
+    return { FONT_FILES, wallPlan, buildWallFrame, drawWall, pagesOf, buildFrame, buildTimelineFrame, buildTimelineFrameTrusted, timelineFrameKeyTrusted,
         clearGeometryCache, getWords, normalize, rowCounts };
 });

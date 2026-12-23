@@ -1798,6 +1798,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         });
         const lyricOverlayCanvas = document.createElement("canvas");
         const lyricOverlayCtx = lyricOverlayCanvas.getContext("2d");
+        const coveredCanvas = document.createElement("canvas");
+        const coveredCtx = coveredCanvas.getContext("2d");
         function drawScene(ctx, width, height, timeSec, options = {}) {
             if (!BratComposer.hasVisualClipsNormalized(state.multitrack)) {
                 drawLegacyScene(ctx, width, height, timeSec, options);
@@ -1814,14 +1816,22 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 ctx.restore();
             }
             const visualFrame = options.visualFrame || BratComposer.partitionVisualClipsNormalized(state.multitrack, timeSec);
-            const underneath = visualFrame.below;
-            visualComposer.draw(ctx, width, height, state.multitrack, timeSec, "below", visualFrame.below);
-            if (underneath.length && hasLyrics) {
+            const covered = visualComposer.draw(ctx, width, height, state.multitrack, timeSec, "below", visualFrame.below);
+            // The words come back in front of the clips that cover them, and only there:
+            // everywhere else they are already part of the scene (dug in the sand, lit by the fire).
+            if (covered && hasLyrics) {
                 if (lyricOverlayCanvas.width !== width || lyricOverlayCanvas.height !== height) {
                     lyricOverlayCanvas.width = width;
                     lyricOverlayCanvas.height = height;
                 }
                 drawSceneContent(lyricOverlayCtx, width, height, timeSec, { textOnly: true, guides: false, preview: options.preview });
+                if (coveredCanvas.width !== width || coveredCanvas.height !== height) { coveredCanvas.width = width; coveredCanvas.height = height; }
+                else coveredCtx.clearRect(0, 0, width, height);
+                visualComposer.draw(coveredCtx, width, height, state.multitrack, timeSec, "below", visualFrame.below, { mask: true });
+                lyricOverlayCtx.save();
+                lyricOverlayCtx.globalCompositeOperation = "destination-in";
+                lyricOverlayCtx.drawImage(coveredCanvas, 0, 0);
+                lyricOverlayCtx.restore();
                 ctx.drawImage(lyricOverlayCanvas, 0, 0);
             }
             visualComposer.draw(ctx, width, height, state.multitrack, timeSec, "above", visualFrame.above);

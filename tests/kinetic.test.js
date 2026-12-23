@@ -283,3 +283,98 @@ test("wall: a pause inside a marked stanza does not break it, an endless verse i
     assert.equal(rap.length, 4);
     assert.ok(Math.max(...rap) - Math.min(...rap) <= 6, rap.join());
 });
+
+// ---- the wall grows around its first big word, and never twice in the same way
+const verse = "non senti che tremo mentre canto nascondo questa stupida allegria quando mi guardi non senti che tremo mentre canto".split(" ");
+const song = (sheets, count = 18, step = 0.35) => Array.from({ length: sheets }, (_, s) => Array.from({ length: Math.ceil(count / 6) }, (_, l) => {
+    const words = Array.from({ length: Math.min(6, count - l * 6) }, (_, w) => verse[(s * 5 + l * 6 + w) % verse.length]), from = s * 60 + l * 6 * step;
+    return { ...line(words.join(" "), from, from + words.length * step, s * 100 + l), stanzaIndex: s };
+})).flat();
+const wallStyle = { kineticVariation: 60, kineticMotion: 55 };
+// Capitals as narrow as the ones the wall is really set in.
+const wallContext = () => ({ font: "", measureText: text => { const width = Array.from(text).length * 43; return { width, actualBoundingBoxLeft: 0, actualBoundingBoxRight: width, actualBoundingBoxAscent: 78, actualBoundingBoxDescent: 0 }; } });
+const wallOf = (timeline, page, width, height, seed = 1337, look = wallStyle) => { const at = kinetic.pagesOf(timeline)[page]; return kinetic.buildWallFrame(wallContext(), timeline, at.end - 0.001, width, height, look, seed).nodes.toSorted((a, b) => a.start - b.start); };
+const FRAMES = [[1280, 720], [720, 1280], [1000, 1000], [960, 720]];
+
+test("wall: every word is there, inside the frame, and none covers another", () => {
+    for (const count of [1, 2, 3, 5, 9, 18, 30, 36]) for (const [w, h] of FRAMES) {
+        const nodes = wallOf(song(1, count), 0, w, h);
+        assert.equal(nodes.length, count);
+        nodes.forEach((a, i) => {
+            assert.ok(a.box.x >= -1 && a.box.y >= -1 && a.box.x + a.box.width <= w + 1 && a.box.y + a.box.height <= h + 1, `${count} words ${w}x${h}: ${a.text} leaves the frame`);
+            nodes.slice(i + 1).forEach(b => assert.ok(Math.min(a.box.x + a.box.width, b.box.x + b.box.width) - Math.max(a.box.x, b.box.x) < 0.5 || Math.min(a.box.y + a.box.height, b.box.y + b.box.height) - Math.max(a.box.y, b.box.y) < 0.5, `${a.text} covers ${b.text}`));
+        });
+    }
+});
+
+test("wall: at every moment the words said so far are one compact block that grows on its sides", () => {
+    for (const [w, h] of FRAMES) for (let page = 0; page < 6; page++) {
+        const nodes = wallOf(song(6), page, w, h), area = nodes.reduce((sum, { box }) => sum + box.width * box.height, 0);
+        const l = Math.min(...nodes.map(n => n.box.x)), r = Math.max(...nodes.map(n => n.box.x + n.box.width)), t = Math.min(...nodes.map(n => n.box.y)), b = Math.max(...nodes.map(n => n.box.y + n.box.height));
+        assert.ok(area / ((r - l) * (b - t)) > 0.72, "holes in the wall");
+    }
+});
+
+test("wall: the second words go to the side, above and below, not always along a row", () => {
+    const ways = new Set(); let up = 0, bigger = 0, rows = 0; const all = 24;
+    for (let page = 0; page < all; page++) {
+        const nodes = wallOf(song(all), page, 1280, 720), first = nodes[0].box, letters = nodes.map(n => n.turned ? n.box.width : n.box.height);
+        const l = Math.min(...nodes.map(n => n.box.x)), r = Math.max(...nodes.map(n => n.box.x + n.box.width)), t = Math.min(...nodes.map(n => n.box.y)), b = Math.max(...nodes.map(n => n.box.y + n.box.height));
+        ways.add([Math.round((first.x + first.width / 2 - l) / (r - l) * 2), Math.round((first.y + first.height / 2 - t) / (b - t) * 2)].join());
+        if (nodes.some((n, i) => i && n.box.y + n.box.height < first.y + first.height * 0.5)) up++;
+        if (letters.some((size, i) => i && i < 6 && size > letters[i - 1] * 1.5)) bigger++;
+        // How many lines cross the whole wall from side to side without touching a word?
+        const cuts = nodes.map(n => n.box.y + n.box.height + 1).filter(y => y < b - 12 && nodes.every(n => n.box.y >= y - 2 || n.box.y + n.box.height <= y + 2)).sort((a, b) => a - b).filter((y, i, all) => !i || y - all[i - 1] > 6);
+        if (cuts.length >= 3) rows++;
+    }
+    assert.ok(ways.size >= 4, "the first word always stands in the same places: " + [...ways].join(" "));
+    assert.ok(up >= all / 4, "nothing ever goes above the first word: " + up);
+    assert.ok(bigger >= all / 2, "sizes never jump up: " + bigger);
+    assert.ok(rows <= all / 8, "too many walls are plain rows: " + rows);
+});
+
+test("wall: two sheets in a row are never built the same way", () => {
+    for (const seed of [1, 7, 1337]) {
+        const built = Array.from({ length: 20 }, (_, page) => kinetic.wallPlan(page, seed));
+        built.forEach((plan, i) => { if (i) assert.notEqual(plan, built[i - 1]); });
+        assert.ok(new Set(built).size >= 4, built.join());
+    }
+});
+
+test("wall: it opens with a big word and the rest gathers around it", () => {
+    let small = 0; const all = 24;
+    for (let page = 0; page < all; page++) {
+        const letters = wallOf(song(all), page, 1280, 720).map(n => n.turned ? n.box.width : n.box.height), middle = letters.toSorted((a, b) => a - b)[letters.length >> 1];
+        if (Math.max(letters[0], letters[1]) < middle * 1.2) small++;
+    }
+    assert.ok(small <= all / 8, small + " walls open with small words");
+});
+
+test("wall: small words never become the giant when a real word can", () => {
+    let wrong = 0;
+    for (let page = 0; page < 24; page++) { const nodes = wallOf(song(24), page, 1280, 720), big = nodes.reduce((a, b) => (b.turned ? b.box.width : b.box.height) > (a.turned ? a.box.width : a.box.height) ? b : a); if ([...big.text].length < 3) wrong++; }
+    assert.ok(wrong <= 3, wrong + " of 24");
+});
+
+// 20 pixels in a 1080p video, for the longest sheets there are (the first version went down to 7).
+test("wall: letters stay readable and a big sheet is laid out quickly", () => {
+    for (const [w, h] of FRAMES) for (let page = 0; page < 4; page++) {
+        const nodes = wallOf(song(4, 36), page, w, h), smallest = Math.min(...nodes.map(n => n.turned ? n.box.width : n.box.height));
+        assert.ok(smallest > Math.min(w, h) * 0.0185, `${w}x${h} smallest letters ${(smallest / Math.min(w, h)).toFixed(3)}`);
+    }
+    const timeline = song(4, 36), from = performance.now(); for (let page = 0; page < 4; page++) wallOf(timeline, page, 1280, 720);
+    assert.ok((performance.now() - from) / 4 < 120, "slow: " + ((performance.now() - from) / 4).toFixed(0) + " ms a sheet");
+});
+
+test("wall: the camera is there before the word, even in a rap", () => {
+    for (const [w, h] of FRAMES) for (const step of [0.24, 0.4]) {
+        const timeline = song(6, 18, step), cut = [];
+        for (const page of kinetic.pagesOf(timeline)) for (const word of page.words) {
+            const { nodes, camera } = kinetic.buildWallFrame(wallContext(), timeline, word.start + 0.04, w, h, wallStyle, 1337), { box, text } = nodes.toSorted((a, b) => b.start - a.start)[0];
+            const reach = (centre, half, middle, size) => Math.abs(centre + half - middle) * camera.zoom / (size / 2);
+            const far = Math.max(reach(box.x, 0, camera.x, w), reach(box.x + box.width, 0, camera.x, w), reach(box.y, 0, camera.y, h), reach(box.y + box.height, 0, camera.y, h));
+            if (far > 1.05) cut.push(`${text} ${far.toFixed(2)}`);
+        }
+        assert.deepEqual(cut, [], `${w}x${h}, a word every ${step} s`);
+    }
+});
