@@ -848,12 +848,12 @@
 
             <div class="tool-strip" aria-label="LRC tools">
                 <button id="lowercaseLyricsBtn" type="button" title="Convert all lyrics to lowercase without changing timestamps">lowercase lyrics</button>
-                <button id="cleanLrcBtn">clean LRC</button>
-                <button id="normalizeLrcBtn">normalize timestamps</button>
+                <button id="cleanLrcBtn" data-i18n="cleanEmpty">Remove empty lines</button>
+                <button id="normalizeLrcBtn" data-i18n="cleanTimes">Tidy up the times</button>
                 <button id="shiftBackBtn">shift -0.50s</button>
                 <button id="shiftForwardBtn">shift +0.50s</button>
-                <button id="copyLrcBtn" type="button">copy LRC</button>
-                <button id="starterLrcBtn" type="button">starter LRC</button>
+                <button id="copyLrcBtn" type="button" data-i18n="cleanCopy">Copy words and times</button>
+                <button id="starterLrcBtn" type="button" data-i18n="tourWordsTry">Use example words</button>
             </div>
 
             <details class="advanced-block" open>
@@ -995,16 +995,6 @@
                         <option value="white-label">white label</option>
                         <option value="pink">pink</option>
                         <option value="blue">blue</option>
-                        <option value="kinetic-blue">kinetic collage · blue / cream</option>
-                        <option value="poster-aqua">poster · aqua / white</option>
-                        <option value="poster-words">poster words · purple / white</option>
-                        <option value="beautiful-lyrics">cinematic</option>
-                        <option value="scene-chrome">3D · liquid chrome</option>
-                        <option value="scene-tunnel">3D · light tunnel</option>
-                        <option value="scene-particles">3D · particles</option>
-                        <option value="scene-ferro">3D · magnetic fluid</option>
-                        <option value="scene-city">3D · equalizer city</option>
-                        <option value="scene-windows">3D · flying windows</option>
                         <option value="custom">custom</option>
                     </select>
                 </div>
@@ -1040,35 +1030,34 @@
 
             <fieldset id="kineticSettings" class="v5-block kinetic-settings" aria-describedby="kineticHelp" hidden>
                 <legend>kinetic collage</legend>
-                <p id="kineticHelp" class="mini-copy">One complete stanza per canvas. Separate stanzas with a blank line in LRC; the next stanza starts on a clean canvas. Words appear instantly at their timestamps, without fade, flashing or scaling.</p>
+                <p id="kineticHelp" class="mini-copy" data-i18n="optKineticHelp">One verse per screen. Leave an empty line between verses: short ones share a screen, two at a time.</p>
                 <div class="kinetic-setting-grid">
-                    <label for="kineticLookSelect">composition
+                    <label for="kineticLookSelect"><span data-i18n="optLayout">Layout</span>
                         <select id="kineticLookSelect">
-                            <option value="wall">wall of words</option>
-                            <option value="scatter" selected>scattered (first version)</option>
+                            <option value="wall" data-i18n="optWall">Wall of words</option>
+                            <option value="scatter" selected data-i18n="optScatter">Scattered</option>
                         </select>
                     </label>
-                    <label for="kineticFacesSelect" data-kinetic-look="wall">lettering
+                    <label for="kineticFacesSelect" data-kinetic-look="wall"><span data-i18n="optFont">Typeface</span>
                         <select id="kineticFacesSelect">
-                            <option value="mixed" selected>mixed typefaces</option>
-                            <option value="project">the font chosen above</option>
+                            <option value="mixed" selected data-i18n="optMixed">Mixed</option>
+                            <option value="project" data-i18n="optChosen">The one chosen in Letters</option>
                         </select>
                     </label>
-                    <label for="kineticMotionInput" data-kinetic-look="wall">movement
+                    <label for="kineticMotionInput" data-kinetic-look="wall"><span data-i18n="optMove">Movement</span>
                         <output id="kineticMotionValue" for="kineticMotionInput">55%</output>
                         <input id="kineticMotionInput" type="range" min="0" max="100" step="1" value="55" />
                     </label>
-                    <label for="kineticVariationInput">size contrast
+                    <label for="kineticVariationInput"><span data-i18n="optContrast">Big and small words</span>
                         <output id="kineticVariationValue" for="kineticVariationInput">72%</output>
                         <input id="kineticVariationInput" type="range" min="0" max="100" step="1" value="72" />
                     </label>
                 </div>
-                <p class="mini-copy">The blue/cream preset keeps a stable background throughout kinetic playback, including fast rap. Timing comes from LRC or enhanced word timestamps.</p>
             </fieldset>
 
             <fieldset id="posterSettings" class="v5-block kinetic-settings poster-settings" aria-describedby="posterHelp" hidden>
                 <legend>poster</legend>
-                <p id="posterHelp" class="mini-copy">One lyric line per card. Background and text colours swap on every line, and each line gets its own type treatment. Colours come from the background and text colour controls.</p>
+                <p id="posterHelp" class="mini-copy" data-poster-style="cards" data-i18n="optPosterHelp">One line per screen. Background and words swap colours at every line.</p>
                 <div class="kinetic-setting-grid">
                     <label for="posterStyleSelect">poster style
                         <select id="posterStyleSelect">
@@ -1076,38 +1065,37 @@
                             <option value="words">words: phrase built word by word</option>
                         </select>
                     </label>
-                    <label for="posterLookSelect" data-poster-style="cards">look
+                    <label for="posterLookSelect" data-poster-style="cards"><span data-i18n="optLook">Look</span>
                         <select id="posterLookSelect">
-                            <option value="auto" selected>mixed (automatic)</option>
-                            <option value="ghost">ghost: sung word in solid</option>
-                            <option value="duo">duo: capitals + script</option>
-                            <option value="stack">stack: serif word by word</option>
-                            <option value="punch">punch: zooming capitals</option>
+                            <option value="auto" selected data-i18n="optAuto">Mixed</option>
+                            <option value="ghost" data-i18n="optGhost">Outlines that fill up</option>
+                            <option value="duo" data-i18n="optDuo">Capitals and handwriting</option>
+                            <option value="stack" data-i18n="optStack">Elegant, word by word</option>
+                            <option value="punch" data-i18n="optPunch">Big zooming capitals</option>
                         </select>
                     </label>
-                    <label for="posterWipeSelect" data-poster-style="cards">star transition
+                    <label for="posterWipeSelect" data-poster-style="cards"><span data-i18n="optStar">Star between lines</span>
                         <select id="posterWipeSelect">
-                            <option value="first" selected>intro only</option>
-                            <option value="every">every line</option>
-                            <option value="off">off (hard cuts)</option>
+                            <option value="first" selected data-i18n="optFirst">Only at the start</option>
+                            <option value="every" data-i18n="optEvery">On every line</option>
+                            <option value="off" data-i18n="optOff">Never</option>
                         </select>
                     </label>
-                    <span class="inline-check" data-poster-style="cards"><input id="posterStarCheckbox" type="checkbox" checked /><label for="posterStarCheckbox">star mark</label></span>
-                    <span class="inline-check" data-poster-style="words" hidden><input id="posterFlashCheckbox" type="checkbox" checked /><label for="posterFlashCheckbox">colour flash on every word</label></span>
-                    <label for="posterMotionInput" data-poster-style="words" hidden>movement
+                    <span class="inline-check" data-poster-style="cards"><input id="posterStarCheckbox" type="checkbox" checked /><label for="posterStarCheckbox"><span data-i18n="optMark">Little star at the bottom</span></label></span>
+                    <span class="inline-check" data-poster-style="words" hidden><input id="posterFlashCheckbox" type="checkbox" checked /><label for="posterFlashCheckbox"><span data-i18n="optFlash">Flash on every word</span></label></span>
+                    <label for="posterMotionInput" data-poster-style="words" hidden><span data-i18n="optMove">Movement</span>
                         <output id="posterMotionValue" for="posterMotionInput">100%</output>
                         <input id="posterMotionInput" type="range" min="0" max="200" step="5" value="100" />
                     </label>
-                    <span class="inline-check" data-poster-style="words" hidden><input id="posterNotesCheckbox" type="checkbox" checked /><label for="posterNotesCheckbox">music notes in pauses</label></span>
+                    <span class="inline-check" data-poster-style="words" hidden><input id="posterNotesCheckbox" type="checkbox" checked /><label for="posterNotesCheckbox"><span data-i18n="optNotes">Music notes in the pauses</span></label></span>
                 </div>
-                <p class="mini-copy" data-poster-style="words" hidden>Words style: write " / " in a lyric line to force a new row. A line that repeats the previous one and adds words (even after a hyphenated fragment such as "lonta-") keeps building the same phrase. Turn the colour flash off to put the text, with an outline, on a background photo or video.</p>
-                <p class="mini-copy">Mixed look: short lines (1 or 2 words) get capitals with script or a zoom; longer lines get ghost text or serif words. Add images such as a boat or a sun as clips in Tracks.</p>
+                <p class="mini-copy" data-poster-style="words" hidden data-i18n="optSlash">Type " / " inside a line to start a new row.</p>
             </fieldset>
 
             <fieldset id="scene3dSettings" class="v5-block kinetic-settings scene3d-settings" aria-describedby="scene3dHelp" hidden>
                 <legend>3D scene</legend>
-                <p id="scene3dHelp" class="mini-copy">The scene listens to your song: bass, mids, highs and beats move it. Without music it follows the words.</p>
-                <p id="scene3dNotice" class="mini-copy scene3d-notice" role="status" hidden>This browser has no 3D graphics, so the video shows plain text. Turn on hardware acceleration or try another browser.</p>
+                <p id="scene3dHelp" class="mini-copy" data-i18n="optSceneHelp">Bass, voice, highs and beats move the scene. Without a song it follows the words.</p>
+                <p id="scene3dNotice" class="mini-copy scene3d-notice" role="status" hidden data-i18n="optNoGpu">This browser has no 3D graphics, so the video shows plain text. Turn on hardware acceleration or try another browser.</p>
                 <div class="kinetic-setting-grid">
                     <label for="scene3dSceneSelect">scene
                         <select id="scene3dSceneSelect">
@@ -1129,29 +1117,29 @@
                     <label for="scene3dAccentInput">accent colour
                         <input id="scene3dAccentInput" type="color" value="#315f4b" />
                     </label>
-                    <label for="scene3dReactInput">reaction to the music
+                    <label for="scene3dReactInput"><span data-i18n="optReact">Reaction to the music</span>
                         <output id="scene3dReactValue" for="scene3dReactInput">100%</output>
                         <input id="scene3dReactInput" type="range" min="0" max="200" step="5" value="100" />
                     </label>
-                    <label for="scene3dCameraInput">camera movement
+                    <label for="scene3dCameraInput"><span data-i18n="optCamera">Camera movement</span>
                         <output id="scene3dCameraValue" for="scene3dCameraInput">100%</output>
                         <input id="scene3dCameraInput" type="range" min="0" max="200" step="5" value="100" />
                     </label>
-                    <label for="scene3dGlowInput">glow
+                    <label for="scene3dGlowInput"><span data-i18n="optGlow">Glow</span>
                         <output id="scene3dGlowValue" for="scene3dGlowInput">100%</output>
                         <input id="scene3dGlowInput" type="range" min="0" max="200" step="5" value="100" />
                     </label>
-                    <label for="scene3dWordsSelect">words on screen
+                    <label for="scene3dWordsSelect"><span data-i18n="optWords">Words on screen</span>
                         <select id="scene3dWordsSelect">
-                            <option value="auto" selected>automatic (one at a time, grouped when fast)</option>
-                            <option value="word">one word at a time</option>
-                            <option value="line">whole line</option>
+                            <option value="auto" selected data-i18n="optWordsAuto">Automatic</option>
+                            <option value="word" data-i18n="optWord">One word at a time</option>
+                            <option value="line" data-i18n="optLine">The whole line</option>
                         </select>
                     </label>
-                    <label for="scene3dFontSelect">lettering
+                    <label for="scene3dFontSelect"><span data-i18n="optFont">Typeface</span>
                         <select id="scene3dFontSelect">
-                            <option value="scene" selected>made for the scene</option>
-                            <option value="project">project font</option>
+                            <option value="scene" selected data-i18n="optScene">The scene's own</option>
+                            <option value="project" data-i18n="optChosen">The one chosen in Letters</option>
                         </select>
                     </label>
                 </div>
@@ -1170,11 +1158,11 @@
 
             <div class="contrast-tool">
                 <div>
-                    <span class="contrast-kicker">accessibility check</span>
-                    <strong id="contrastRatio">contrast 1.00:1</strong>
-                    <p id="contrastStatus">Choose readable text for the current background.</p>
+                    <span class="contrast-kicker" data-i18n="readTitle">Can you read it?</span>
+                    <strong id="contrastRatio" hidden></strong>
+                    <p id="contrastStatus"></p>
                 </div>
-                <button id="autoContrastBtn" type="button">auto contrast</button>
+                <button id="autoContrastBtn" type="button" data-i18n="readFix">Fix it for me</button>
             </div>
 
             <div class="effect-settings-grid">
@@ -1358,13 +1346,13 @@
             <!-- Phase 7: informative checks only; exportVideo performs final validation. -->
             <section id="exportPreflight" class="export-preflight" aria-labelledby="exportPreflightTitle" data-state="ready">
                 <div class="export-preflight-header">
-                    <h3 id="exportPreflightTitle">Export readiness</h3>
-                    <button id="exportPreflightRefresh" type="button">Check again</button>
+                    <h3 id="exportPreflightTitle" data-i18n="pfTitle">Is everything ready?</h3>
+                    <button id="exportPreflightRefresh" type="button" data-i18n="pfAgain">Check again</button>
                 </div>
                 <p id="exportPreflightSummary" role="status" aria-live="polite">Checking export settings…</p>
                 <ul id="exportPreflightList" class="export-preflight-list"></ul>
-                <button id="exportPreflightFix" type="button" hidden>Fix lyric timing</button>
-                <p class="export-preflight-note">This is a preliminary check. Final codec support, external-media permissions and export range are verified when exporting.</p>
+                <button id="exportPreflightFix" type="button" hidden data-i18n="pfFix">Put the words in time</button>
+                <p class="export-preflight-note" data-i18n="pfNote">The last checks happen while the video is being made.</p>
             </section>
 
             <div class="row">

@@ -124,6 +124,10 @@ export function createHost({ gl, canvas, document }) {
         /* Poses a character at a time, blending its movements. */
         actor(file, root) {
             const mixer = new THREE.AnimationMixer(root), actions = new Map();
+            // The mixer writes a joint only when its value changes, so what a scene bends
+            // by hand must be undone first, or it would add up from frame to frame.
+            const joints = [], clean = new Map();
+            root.traverse(node => { if (node !== root) { joints.push(node); clean.set(node, node.quaternion.clone()); } });
             for (const clip of file.animations) {
                 const action = mixer.clipAction(clip);
                 action.play(); action.setEffectiveWeight(0);
@@ -131,12 +135,14 @@ export function createHost({ gl, canvas, document }) {
             }
             return {
                 pose(moves) {
+                    for (const joint of joints) joint.quaternion.copy(clean.get(joint));
                     for (const [name, { action, length }] of actions) {
                         const move = moves[name];
                         action.setEffectiveWeight(move ? move.weight ?? 1 : 0);
                         if (move) action.time = ((move.time % length) + length) % length;
                     }
                     mixer.update(0);
+                    for (const joint of joints) clean.get(joint).copy(joint.quaternion);
                 }
             };
         },

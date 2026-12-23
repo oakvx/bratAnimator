@@ -1,6 +1,5 @@
 /* Brat Studio V5 — controls, selectable text and progressive disclosure */
 /* Simple mode is an editing density, never an incomplete app: all six sections remain accessible. */
-.v5-short-label { display:none; }
 .v5-field { min-width:0; margin:8px 0; }
 .v5-block { min-width:0; margin:10px 0; }
 .v5-block progress { width:100%; }
@@ -39,10 +38,6 @@
 .kinetic-setting-grid output { font:11px var(--font-mono); }
 .kinetic-setting-grid input[type="range"] { grid-column:1/-1; margin:0; }
 .kinetic-setting-grid select { grid-column:1/-1; width:100%; }
-@media (max-width:700px) {
-  #editCanvasBtn .v5-long-label { display:none; }
-  #editCanvasBtn .v5-short-label { display:inline; }
-}
 
 /* controlli pre-esportazione */
 .export-preflight { margin:8px 0; }
@@ -58,13 +53,3 @@
 .export-preflight-note { margin:6px 0 0; font-size:11px; color:var(--ink-muted); }
 
 /* galleria modelli */
-.editor-template-section { margin:8px 0 10px; }
-.editor-template-heading h3 { margin:0; font-size:12px; font-weight:600; }
-.editor-template-heading p { margin:4px 0 8px; font-size:11px; }
-.editor-template-gallery { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
-.editor-template-gallery button { display:flex; flex-direction:column; align-items:start; gap:3px;
-  min-height:54px; height:auto; text-align:left; white-space:normal; padding:6px 8px; }
-.editor-template-gallery button strong { font-size:12px; }
-.editor-template-gallery button span { font-size:11px; color:var(--ink-soft); }
-.editor-template-section #editorTemplateStatus { margin:8px 0 0; }
-@media (max-width:520px) { .editor-template-gallery { grid-template-columns:1fr; } }

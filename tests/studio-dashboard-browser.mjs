@@ -250,11 +250,11 @@ try {
     await evaluate("applyVideoType('brat',{format:true})");
     assert.equal(await evaluate("document.getElementById('formatPresetSelect').value"),"square");
     await until("document.getElementById('exportPreflight').dataset.state !== 'blocked'");
-    assert.equal(await evaluate("document.getElementById('exportPreflightList').textContent.includes('1 timed lyric line recognized')"),true);
+    assert.equal(await evaluate("document.querySelector('#exportPreflightList [data-check=pfWords]')?.textContent.includes('1')"),true);
     await evaluate("document.getElementById('exportFpsSelect').value='60';document.getElementById('exportFpsSelect').dispatchEvent(new Event('change',{bubbles:true}))");
     // State can already be "warning" because the default audio option is
     // selected but no file is loaded. Wait for the 60-fps row itself.
-    await until("document.getElementById('exportPreflightList').textContent.includes('60 fps')");
+    await until("Boolean(document.querySelector('#exportPreflightList [data-check=pfHeavy]'))");
     assert.equal(await evaluate("document.getElementById('exportPreflight').dataset.state"),"warning");
     await evaluate("document.getElementById('exportFpsSelect').value='30';document.getElementById('exportFpsSelect').dispatchEvent(new Event('change',{bubbles:true}))");
     await until("window.BratEditorWorkspace.store.getActive('guest').then(record => record?.payload?.lyrics?.includes('smoke test lyric'))", 9000);

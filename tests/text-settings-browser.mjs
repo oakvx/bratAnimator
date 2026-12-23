@@ -310,7 +310,7 @@ try {
         try {
             window.BratI18n.applyLanguage('it');
             await new Promise(resolve => setTimeout(resolve, 30));
-            auditAssert(document.getElementById('cleanLrcBtn').textContent === 'pulisci LRC', 'legacy UI remains English');
+            auditAssert(document.getElementById('autoContrastBtn').textContent === 'Sistemalo tu' && document.getElementById('backgroundTargetSelect').options[0].textContent === 'sfondo', 'legacy UI remains English');
             auditAssert(document.getElementById('tiltedElasticBtn').textContent === 'preset inclinato elastico', 'v5 UI untranslated');
             auditAssert(document.getElementById('stageZoomInBtn').textContent === 'Anteprima più grande', 'accessible UI untranslated');
             auditAssert(lyricsInput.value === originalLyrics && plainLyricsInput.value === originalPlainLyrics, 'editable lyrics changed during translation');
@@ -318,7 +318,7 @@ try {
             for (const language of ['en', 'ru', 'zh', 'it', 'en']) {
                 window.BratI18n.applyLanguage(language);
                 await new Promise(resolve => setTimeout(resolve, 10));
-                auditAssert(document.getElementById('cleanLrcBtn').textContent === (language === 'it' ? 'pulisci LRC' : 'clean LRC'), `${language} did not reverse unkeyed Italian labels`);
+                auditAssert(document.getElementById('backgroundTargetSelect').options[0].textContent === (language === 'it' ? 'sfondo' : 'background'), `${language} did not reverse unkeyed Italian labels`);
                 auditAssert(lyricsInput.value === originalLyrics && song.textContent === 'green' && title.textContent === 'play', 'language switch changed user content');
             }
             return { language: document.documentElement.lang, lyricsUnchanged: true, userLabelsUnchanged: true };

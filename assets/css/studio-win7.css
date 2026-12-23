@@ -99,7 +99,6 @@ body.studio-dashboard-open #studioDashboard {display:block;}
   width:35px;height:35px;border-radius:4px;
   box-shadow:0 1px 3px #50768e58;
 }
-#studioDashboard .studio-brand-sub,#studioDashboard .studio-mark {display:none;}
 #studioDashboard .studio-nav-links {display:flex;flex-direction:column;gap:2px; flex:1;}
 #studioDashboard .studio-nav-bottom {display:grid;gap:4px;margin-top:auto;}
 #studioDashboard .studio-nav-link,
@@ -112,7 +111,7 @@ body.studio-dashboard-open #studioDashboard {display:block;}
   background:transparent;border:1px solid transparent;
   border-radius:2px;box-shadow:none;color:#2c536e;text-shadow:none;
 }
-#studioDashboard :is(.studio-nav-link,.studio-classic-shortcuts button) img {object-fit:contain;}
+#studioDashboard :is(.studio-nav-link) img {object-fit:contain;}
 #studioDashboard .studio-nav-link:hover,
 #studioDashboard .studio-nav-account:hover {
   border-color:#b1d4ea;background:#e9f5ff;color:#163e5f;
@@ -177,34 +176,10 @@ body.studio-dashboard-open #studioDashboard {display:block;}
 #studioDashboard .studio-classic-commandbar button {min-height:28px;}
 /* Explorer's file presentation. Button chrome is from 7.css unless
  * the control is deliberately styled as a selectable file row. */
-#studioDashboard .studio-classic-home {
-  display:grid;grid-template-columns:minmax(0,1fr) 175px;
-  align-items:stretch;gap:13px;
-}
-#studioDashboard .studio-classic-directory,
-#studioDashboard .studio-classic-shortcuts,
-#studioDashboard .studio-settings-card,
-#studioDashboard .studio-panel-card {
+#studioDashboard .studio-settings-card{
   border:1px solid var(--brat-win7-border);background:#fff;
   padding:14px;margin:0;min-width:0;
 }
-#studioDashboard .studio-classic-directory {min-height:250px;}
-#studioDashboard .studio-classic-directory h2,
-#studioDashboard .studio-classic-shortcuts h2 {
-  font-size:12px;margin:-14px -14px 12px;
-  padding:8px 11px;
-  border-bottom:1px solid #d8e4ec;
-  background:#f2f7fc;
-}
-#studioDashboard .studio-classic-shortcuts {background:#f4f8fc;}
-#studioDashboard .studio-classic-shortcuts button {
-  display:flex;align-items:center;gap:9px;
-  width:100%;margin-bottom:5px;padding:7px 6px;
-  border:1px solid transparent;
-  background:transparent;box-shadow:none;text-align:left;
-  color:#356487;
-}
-#studioDashboard .studio-classic-shortcuts button:hover {background:#e3f0fc;border-color:#bfd8ee;}
 #studioDashboard .studio-project-grid {
   display:grid;
   grid-template-columns:repeat(auto-fill,minmax(225px,1fr));
@@ -245,10 +220,6 @@ body.studio-dashboard-open #studioDashboard {display:block;}
 }
 #studioDashboard .studio-empty strong {display:block;font-size:13px;margin-bottom:4px;color:#2b526d;}
 #studioDashboard .studio-empty span {font-size:11px;}
-#studioDashboard .studio-panels {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px;}
-#studioDashboard .studio-panel-card {min-height:160px;}
-#studioDashboard .studio-panel-icon {font-size:24px;color:#3870a1;}
-#studioDashboard .studio-panel-card p,
 #studioDashboard .studio-settings-card p {font-size:12px;color:#5b7286;line-height:1.5;margin:3px 0 10px;}
 #studioDashboard .studio-settings-card {margin:0 0 11px;max-width:none;}
 #studioDashboard .studio-settings-actions,
@@ -592,8 +563,6 @@ body.studio-window-maximized #studioDashboard .studio-classic-body-grid {min-hei
     text-align:center;font-size:10px;padding:3px 2px;
   }
   #studioDashboard .studio-main-content {padding-bottom:55px;}
-  #studioDashboard .studio-classic-home {grid-template-columns:1fr;}
-  #studioDashboard .studio-classic-shortcuts {display:none;}
 }
 @media(max-width:580px) {
   :root {--brat-taskbar-height:43px;}

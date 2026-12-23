@@ -157,9 +157,9 @@
     accent.id = "sceneAccentField"; second.id = "secondColourField";
     const colours = row(field("bgColorInput", "colorBack", "is-colour"), field("textColorInput", "colorWords", "is-colour"), second, accent);
     colours.classList.add("colour-pickers");
-    const colors = card("colorsTitle", "", [swatches, colours,
-        more("moreOptions", [parts.querySelector(".contrast-tool"), parts.querySelector(".effect-settings-grid")])
-    ], { part: "design", group: "style-colors" });
+    const colorsMore = more("moreOptions", [parts.querySelector(".contrast-tool"), parts.querySelector(".effect-settings-grid")]);
+    colorsMore.id = "colorsMore";
+    const colors = card("colorsTitle", "", [swatches, colours, colorsMore], { part: "design", group: "style-colors" });
 
     const text = bare("textSettings"), ranges = text.querySelector(".text-settings-ranges"), upload = text.querySelector(".v5-font-upload"), scope = text.querySelector(".v5-scope");
     const appear = field("animationModeSelect", "lettersReveal"); appear.id = "revealField";
@@ -176,7 +176,7 @@
     flowBody.id = "flowSettings";
     const dynamic = tick("beautifulDynamicBgCheckbox", "flowMove"), side = tick("beautifulSideVocalsCheckbox"), wordTick = tick("wordHighlightCheckbox");
     const only = (node, mode) => { if (node) node.dataset.flowMode = mode; return node; };
-    flowBody.append(field("musicAlignSelect", "flowAlign"), only(dynamic, "beautiful"), only(field("beautifulMotionInput", "flowMove"), "beautiful"),
+    flowBody.append(field("musicAlignSelect", "flowAlign"), only(dynamic, "beautiful"), only(field("beautifulMotionInput", "flowSpeed"), "beautiful"),
         only(field("beautifulDepthInput", "flowBlur"), "beautiful"), only(field("beautifulGlowInput", "flowGlow"), "beautiful"),
         more("moreOptions", [field("wordAnimationModeSelect"), field("wordAnimationColorInput", "", "is-colour"), field("wordAnimationIntensityInput"), wordTick,
             field("musicActiveScaleInput"), field("musicDimOpacityInput"), field("musicScrollPositionInput"), only(field("beautifulEdgeFadeInput"), "beautiful"), side, flow.querySelector(".beautiful-note")]));

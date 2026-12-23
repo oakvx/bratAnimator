@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const mime = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2' };
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.json': 'application/json' };
+const only = process.argv.slice(2); // names of scenes: check just those
 const server = createServer(async (request, response) => {
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
     if (pathname === '/') return void response.writeHead(200, { 'Content-Type': 'text/html' }).end('<!doctype html><title>scene3d</title>');
@@ -33,7 +34,7 @@ try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(base + '/');
-    for (const file of ['reactive', 'scene3d', 'scene3d-scenes']) await page.addScriptTag({ url: base + '/assets/js/' + file + '.js' });
+    for (const file of ['reactive', 'scene3d', 'scene3d-scenes', 'scene3d-moods', 'scene3d-stages']) await page.addScriptTag({ url: base + '/assets/js/' + file + '.js' });
     const supported = await page.evaluate(async () => {
         for (const font of BratScene3D.FONT_FILES) {
             const face = new FontFace(font.family, 'url(' + font.url + ')', font.descriptors);
@@ -66,8 +67,10 @@ try {
         return true;
     });
     assert.ok(supported, 'WebGL2 is required to run this suite');
-    const scenes = await page.evaluate(() => [...BratScene3D.SCENES]);
+    const scenes = (await page.evaluate(() => [...BratScene3D.SCENES])).filter(scene => !only.length || only.includes(scene));
+    assert.ok(only.length || scenes.length === 13, scenes.length + ' scenes');
     for (const scene of scenes) {
+        await check(scene + ' loads', async () => assert.equal(await page.evaluate(scene => renderer.prepare(scene), scene), true));
         for (const size of [[240, 240], [180, 320], [320, 180]]) {
             await check(scene + ' ' + size.join('x') + ' draws, moves, hears the music and repeats exactly', async () => {
                 const m = await page.evaluate(({ scene, size }) => {

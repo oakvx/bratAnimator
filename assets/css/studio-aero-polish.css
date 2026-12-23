@@ -51,37 +51,6 @@
   background:linear-gradient(#ffffff,#edf7ff);
 }
 #studioDashboard .studio-dashboard-head h2 {color:#1c486b; font-size:18px;}
-#studioDashboard .studio-addressbar {
-  display:flex;align-items:center;gap:7px;
-  margin:0;
-  padding:7px 14px;
-  background:linear-gradient(#fafdff 0%,#eff7ff 47%,#dbeefa 100%);
-  border-top:1px solid #fff;
-  border-bottom:1px solid #b7ccdc;
-}
-#studioDashboard .studio-addressbar > button {
-  flex:0 0 auto;
-  min-height:27px;
-  padding:3px 10px;
-  white-space:nowrap;
-  border-color:#abc7dd;
-  font-size:11px;
-}
-#studioDashboard .studio-address-path {
-  display:flex;align-items:center;gap:8px;
-  min-height:29px;min-width:0;flex:1;
-  padding:4px 9px;
-  background:#fff;
-  border:1px solid #9dbbd3;
-  box-shadow:inset 0 1px 3px rgba(15,66,104,.12);
-  font-size:12px;color:#466882;
-}
-#studioDashboard .studio-address-path strong {
-  font-weight:600;
-  color:#24516f;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-}
-#studioDashboard .studio-address-separator {font-weight:700;color:#7193aa;}
 #studioDashboard .studio-view {
   min-height:350px;
   padding:12px 15px 19px;
@@ -93,17 +62,9 @@
   background:linear-gradient(#fff,#e5f3ff);
   border-bottom:1px solid #b9d1e2;
 }
-#studioDashboard .studio-classic-directory,
-#studioDashboard .studio-classic-shortcuts,
-#studioDashboard .studio-settings-card,
-#studioDashboard .studio-panel-card {
+#studioDashboard .studio-settings-card{
   border:1px solid #c2d6e3;
   box-shadow:inset 0 1px 0 #fff;
-}
-#studioDashboard .studio-classic-directory h2,
-#studioDashboard .studio-classic-shortcuts h2 {
-  background:linear-gradient(#fcfeff,#edf6fd);
-  color:#315672;
 }
 #studioDashboard :where(button,input,select):focus-visible {
   outline:2px solid #2d85c6;
@@ -283,10 +244,6 @@
   display:flex;align-items:center;justify-content:space-between;
   gap:8px;
 }
-.tutorial-overlay .tutorial-kicker {
-  font:700 10px/1.3 "Segoe UI",Tahoma,sans-serif;
-  color:#59798e;letter-spacing:.07em;
-}
 .tutorial-overlay .tutorial-progress {
   font:700 11px Consolas,monospace;
   color:#2d6b9a;
@@ -371,8 +328,6 @@
 @media(max-width:580px) {
   #studioDashboard .studio-view {padding:10px 10px 16px;}
   #studioDashboard .studio-classic-commandbar {margin:-10px -10px 10px;}
-  #studioDashboard .studio-addressbar {padding:6px 8px;gap:4px;}
-  #studioDashboard .studio-address-path {gap:5px;font-size:11px;min-width:0;}
   #studioDashboard .studio-sound-browser {grid-template-columns:1fr;height:clamp(390px,68dvh,620px);}
   #studioDashboard .studio-sound-tree {display:flex;flex-wrap:wrap;gap:4px;padding:7px;border-right:0;border-bottom:1px solid #bfd6e6;max-height:128px;}
   #studioDashboard .studio-sound-tree h2 {width:100%;margin-bottom:1px;}
@@ -466,60 +421,6 @@
 }
 
 /* Explorer-style links on the start surface — actual navigation actions. */
-#studioDashboard .studio-welcome-panel {
-  margin-top:13px;
-  border:1px solid #bcd1e0;
-  background:#f9fcff;
-  box-shadow:inset 0 1px 0 #fff;
-}
-#studioDashboard .studio-welcome-panel h2 {
-  margin:0;
-  padding:9px 12px;
-  font-size:12px;
-  color:#335c79;
-  border-bottom:1px solid #d1e2ee;
-  background:linear-gradient(#fff,#e9f4fc);
-}
-#studioDashboard .studio-welcome-grid {
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:9px;
-  padding:12px;
-}
-#studioDashboard .studio-welcome-grid button {
-  display:grid;
-  grid-template-columns:29px minmax(0,1fr);
-  grid-template-rows:auto auto;
-  align-items:center;
-  gap:1px 9px;
-  padding:10px;
-  min-height:65px;
-  text-align:left;
-  border:1px solid #bbd6e8;
-  background:linear-gradient(#fff,#eef7fe);
-  box-shadow:inset 0 1px 0 #fff;
-  color:#285273;
-}
-#studioDashboard .studio-welcome-grid button:hover,
-#studioDashboard .studio-welcome-grid button:focus-visible {
-  background:linear-gradient(#fff,#d8edfd);
-  border-color:#65a7d5;
-}
-#studioDashboard .studio-welcome-grid button > span {
-  grid-row:1/3;
-  font-size:24px;
-  color:#437eae;
-  text-align:center;
-}
-#studioDashboard .studio-welcome-grid button > strong {
-  font-size:12px;
-  font-weight:650;
-}
-#studioDashboard .studio-welcome-grid button > small {
-  color:#72899b;
-  font-size:10px;
-  line-height:1.4;
-}
 @media(max-width:980px) {
   #studioDashboard #studioMainWindow.window.glass.active {
     min-height:0;
@@ -527,7 +428,6 @@
   #studioDashboard .studio-classic-body-grid {
     min-height:0;
   }
-  #studioDashboard .studio-welcome-grid {gap:7px;}
 }
 @media(max-width:580px) {
   #studioDashboard .studio-sound-browser {
@@ -542,14 +442,5 @@
   }
   #studioDashboard .studio-sound-content {
     min-height:0;
-  }
-  #studioDashboard .studio-welcome-grid {
-    grid-template-columns:1fr;
-    padding:8px;
-  }
-  #studioDashboard .studio-welcome-grid button {
-    min-height:48px;
-    grid-template-columns:26px minmax(0,1fr);
-    padding:7px 9px;
   }
 }

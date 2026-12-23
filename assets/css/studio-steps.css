@@ -143,8 +143,19 @@
 .colour-pickers { margin-top:14px; }
 #panel .is-colour input[type="color"] { display:block; width:100%; height:34px; min-height:34px; padding:3px; border:1px solid #8e9aa4; border-radius:3px; background:#fff; cursor:pointer; }
 
+#panel .effect-settings-grid { grid-template-columns:1fr; margin-top:12px; }
+#panel .contrast-tool { margin:0; }
+#panel .contrast-kicker { font-weight:600; }
+#panel .contrast-tool p { font-size:var(--step-small); }
+
+#panel :is(.range-grid label > span > span:first-child,.v5-field label,label.label) { display:inline-block; }
+#panel :is(.range-grid label > span > span:first-child,.v5-field label,label.label)::first-letter { text-transform:uppercase; }
+
 /* ---------- step 4 ---------- */
-#studioEditorChrome #panel .export-big { display:block; width:100%; min-height:48px; margin:14px 0 4px; font-size:17px; }
+#studioEditorChrome #panel .export-big { display:block; width:100%; min-height:48px; margin:14px 0 4px; font-size:17px; font-weight:600;
+  color:#101800; border-color:#5c8a00; background:linear-gradient(#b4ee3f 0 45%,#8ACE00 45% 100%); box-shadow:inset 0 0 0 1px #ffffff80; }
+#studioEditorChrome #panel .export-big:hover:not(:disabled) { background:linear-gradient(#c6f75d 0 45%,#97dd08 45% 100%); }
+#studioEditorChrome #panel .export-big:disabled { opacity:.55; }
 #exportProgress { display:block; width:100%; }
 
 /* ---------- back / next ---------- */
@@ -209,6 +220,7 @@ body.studio-dashboard-open:has(#studioHomeView:not([hidden])) #studioDashboard .
   #studioEditorChrome .step-footer { position:static; margin-top:0; }
   #studioEditorChrome .stage-shapes button { min-height:34px; padding-inline:8px; }
   .studio-tl-note { display:none; }
+  #editCanvasBtn [data-i18n] { display:none; }
 }
 @media (max-width:899px) {
   #studioDashboard .studio-home { padding:14px 12px 24px; }

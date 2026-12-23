@@ -49,6 +49,19 @@
         for (const chip of palettes.children) chip.setAttribute("aria-pressed", String(chip.dataset.colours === chosen));
     }
 
+    // Which general controls change the picture of each kind (measured, see tests/editor-v5-browser.mjs).
+    const EFFECT = {
+        blurInput: ["brat", "music", "beautiful"], verticalPositionInput: ["brat", "kinetic", "poster", "scene3d"], stretchInput: ["brat"],
+        letterSpacingInput: ["brat", "music"], lineSpacingInput: ["brat"], backgroundFillTypeSelect: ["brat", "music", "beautiful", "kinetic"],
+        colorSwapEnabledCheckbox: ["brat", "music", "beautiful"]
+    };
+    function fontMatters(mode) {
+        if (mode === "poster") return false;
+        if (mode === "beautiful") return Boolean(state.fonts?.length);
+        if (mode === "kinetic") return $("kineticLookSelect").value === "scatter" || $("kineticFacesSelect").value === "project";
+        return mode !== "scene3d" || $("scene3dFontSelect").value === "project";
+    }
+
     // Only what the chosen type really uses is on screen.
     function syncStyle() {
         const mode = state.style.lyricsMode || "brat", flow = mode === "beautiful" || mode === "music", scene = mode === "scene3d", fill = state.style.backgroundFill?.type || "solid";
@@ -63,8 +76,16 @@
         $("editCanvasBtn").hidden = mode !== "brat";
         $("sceneAccentField").hidden = !scene;
         $("secondColourField").hidden = scene || fill === "solid";
+        for (const [id, modes] of Object.entries(EFFECT)) $(id).closest("fieldset.effect-setting, label").hidden = !modes.includes(mode);
+        const font = fontMatters(mode);
+        for (const node of [$("fontFamilySelect"), document.querySelector('label[for="fontFamilySelect"]')]) node.hidden = !font;
+        document.querySelector(".v5-scope").hidden = !["brat", "music", "beautiful"].includes(mode);
+        document.querySelector(".v5-font-upload").hidden = !font && mode !== "beautiful";
+        document.querySelector(".contrast-tool").hidden = scene;
+        $("colorsMore").hidden = scene;
         syncPalettes();
         gallery.refresh();
+        window.dispatchEvent(new Event("brat:style-shown"));
     }
 
     // ---- 2 · Words that have no times yet

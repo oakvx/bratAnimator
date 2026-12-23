@@ -1052,12 +1052,15 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
 
         function updateBackgroundStatus(message = "") {
             if (!backgroundStatus) return;
+            backgroundStatus.hidden = !message && (state.background?.kind || "none") === "none";
             if (message) {
                 backgroundStatus.textContent = message;
                 return;
             }
-            const bg = state.background || {};
-            if (!bg.kind || bg.kind === "none") {
+            const bg = state.background || {}, empty = !bg.kind || bg.kind === "none";
+            if (clearBackgroundBtn) clearBackgroundBtn.hidden = empty;
+            if (useArtworkBgBtn) useArtworkBgBtn.hidden = !(state.metadata?.artworkUrl || state.metadata?.thumbnailUrl);
+            if (empty) {
                 backgroundStatus.textContent = "no background image or video";
                 return;
             }
@@ -3149,13 +3152,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 "white-label": { bgColor: "#f6f6f2", textColor: "#111111", fontScale: 0.96, blur: 0.15, verticalPosition: 0, stretch: 1, letterSpacing: 0, lineSpacing: 0.96, wordAnimation: { mode: "fade", intensity: 0.55, color: "#111111" } },
                 pink: { bgColor: "#ff8fcb", textColor: "#111111", fontScale: 1.04, blur: 0.55, verticalPosition: 0, stretch: 0.96, letterSpacing: 0, lineSpacing: 0.92, wordAnimation: { mode: "pop", intensity: 0.68, color: "#ffffff" } },
                 blue: { bgColor: "#6db7ff", textColor: "#06111f", fontScale: 1.02, blur: 0.45, verticalPosition: 0, stretch: 0.98, letterSpacing: 0, lineSpacing: 0.92, wordAnimation: { mode: "scale", intensity: 0.62, color: "#ffffff" } },
-                "kinetic-blue": { lyricsMode: "kinetic", bgColor: "#205392", textColor: "#f8f5ed", backgroundFill: { type: "solid", color2: "#205392", angle: 135 }, colorSwap: { enabled: false, unit: "line", interval: 1 }, fontFamily: "Arial, Helvetica, sans-serif", fontScale: 1, blur: 0, stretch: 1, letterSpacing: 0, kineticWords: 6, kineticVariation: 72, kineticMotion: 0 },
-                "poster-aqua": { lyricsMode: "poster", bgColor: "#fdfdfd", textColor: "#10cbd0", backgroundFill: { type: "solid", color2: "#fdfdfd", angle: 135 }, colorSwap: { enabled: false, unit: "line", interval: 1 }, fontScale: 1, blur: 0, verticalPosition: 0, stretch: 1, letterSpacing: 0, posterLook: "auto", posterWipe: "first", posterStar: true, posterStyle: "cards" },
-                "poster-words": { lyricsMode: "poster", bgColor: "#ffffff", textColor: "#8a0091", backgroundFill: { type: "solid", color2: "#ffffff", angle: 135 }, colorSwap: { enabled: false, unit: "line", interval: 1 }, fontScale: 1, blur: 0, verticalPosition: 0, stretch: 1, letterSpacing: 0, posterStyle: "words", posterFlash: true, posterNotes: true, posterMotion: 1 },
-                "beautiful-lyrics": { bgColor: "#07090d", textColor: "#f5f5f7", fontFamily: APPLE_LIKE_FONT_STACK, fontScale: 1.00, blur: 0.00, verticalPosition: 0, stretch: 1, letterSpacing: -2, lineSpacing: 1.00, lyricsMode: "beautiful", musicAlign: "left", musicActiveScale: 1.16, musicDimOpacity: 0.34, musicScrollPosition: 0.36, musicWordHighlight: true, wordAnimation: { mode: "progress", intensity: 0.86, color: "#ffffff" }, beautifulDynamicBg: true, beautifulSideVocals: true, beautifulMotion: 0.86, beautifulDepth: 0.96, beautifulGlow: 0.88, beautifulEdgeFade: 0.92 },
-                "beautiful-live": { bgColor: "#07090d", textColor: "#f5f5f7", fontFamily: APPLE_LIKE_FONT_STACK, fontScale: 1.00, blur: 0.00, verticalPosition: 0, stretch: 1, letterSpacing: -2, lineSpacing: 1.00, lyricsMode: "beautiful", musicAlign: "center", musicActiveScale: 1.22, musicDimOpacity: 0.20, musicScrollPosition: 0.52, musicWordHighlight: true, wordAnimation: { mode: "glow", intensity: 0.90, color: "#ffffff" }, beautifulDynamicBg: true, beautifulSideVocals: true, beautifulMotion: 0.86, beautifulDepth: 0.96, beautifulGlow: 0.88, beautifulEdgeFade: 0.92 }
             };
-            const next = presets[preset] || window.BratVideoTypes?.get(String(preset).replace(/^scene-/, ""))?.style;
+            const next = presets[preset];
             if (!next) return;
             writeStyleControls({ ...state.style, ...next }, state.animationMode);
             setTheme("custom");
@@ -3584,13 +3582,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             const snapshots = loadSnapshots();
             snapshotList.innerHTML = "";
 
-            if (!snapshots.length) {
-                const empty = document.createElement("div");
-                empty.className = "snapshot-empty";
-                empty.textContent = "No snapshots yet.";
-                snapshotList.appendChild(empty);
-                return;
-            }
+            snapshotList.hidden = !snapshots.length;
+            if (!snapshots.length) return;
 
             snapshots.forEach((snapshot) => {
                 const item = document.createElement("div");
@@ -4009,9 +4002,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             }
             compatFastMp4.textContent = status.fast ? "supported" : (status.reason || "not supported");
             compatMediaRecorder.textContent = status.fallback ? "supported" : "not supported";
-            compatRecommendation.textContent = status.fast
-                ? dims.width + "×" + dims.height + " · " + fps + " fps · accelerated MP4" + (includeAudio ? " + AAC" : "")
-                : dims.width + "×" + dims.height + " · " + fps + " fps · real-time fallback" + (includeAudio ? " with audio" : "");
+            compatRecommendation.textContent = dims.width + "×" + dims.height + " · " + fps + " fps";
         }
 
         function saveProjectSettings() {
@@ -4430,9 +4421,7 @@ async function updateExportEstimate() {
                 fast = capability.fast;
             } catch (_) {}
             const estimated = estimateExportSeconds(duration, size, fps, fast);
-            exportEstimate.textContent = fast
-                ? "estimated time: about " + formatClock(estimated) + " • accelerated MP4" + (includeAudio ? " with AAC" : "") + " (depends on decoding workload)"
-                : "estimated time: about " + formatClock(Math.max(estimated, duration)) + " • real-time compatibility recording";
+            exportEstimate.textContent = translateUi(fast ? "estFast" : "estSlow", "about {t}").replace("{t}", formatClock(fast ? estimated : Math.max(estimated, duration)));
 
         }
 
@@ -6028,12 +6017,12 @@ async function updateExportEstimate() {
         if (!contrastRatio || !contrastStatus) return;
         const ratio = getMinimumContrast(textColorInput?.value || '#000000');
         const passesAA = ratio >= 4.5;
-        contrastRatio.textContent = `${getConfiguredBackgroundColors().length > 1 ? 'minimum ' : ''}contrast ${ratio.toFixed(2)}:1`;
-        contrastStatus.textContent = passesAA
-            ? 'AA ready for standard text.'
-            : 'Low contrast: use auto contrast before export.';
-        contrastRatio.classList.toggle('is-pass', passesAA);
-        contrastRatio.classList.toggle('is-fail', !passesAA);
+        contrastRatio.textContent = `${ratio.toFixed(1)}:1`;
+        const key = passesAA ? 'readGood' : 'readBad';
+        contrastStatus.dataset.i18n = key;
+        contrastStatus.textContent = window.BratI18n?.t(key) || '';
+        contrastStatus.classList.toggle('is-pass', passesAA);
+        contrastStatus.classList.toggle('is-fail', !passesAA);
     }
 
     function applyAutomaticContrast() {
@@ -6155,6 +6144,7 @@ async function updateExportEstimate() {
     );
 
     updateContrastBadge();
+    window.addEventListener("brat:style-shown", updateContrastBadge);
     updateZoomLabel();
     updateStageTransport();
 })();
