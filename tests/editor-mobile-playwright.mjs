@@ -33,7 +33,6 @@ try {
         const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
         await context.addInitScript(() => {
             try {
-                sessionStorage.setItem('bratAnimator.permissionNotice.dismissed.v1', 'true');
                 localStorage.setItem('bratAnimator.tutorial.seen.v1', 'true');
             } catch {}
         });

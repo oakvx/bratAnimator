@@ -176,9 +176,10 @@
                 "price": "0",
                 "priceCurrency": "EUR",
                 "availability": "https://schema.org/InStock",
-                "description": "Free to use in your browser; permissions required for publishing and redistribution under the terms."
+                "description": "Free to use in your browser, for personal and commercial work. The only condition is to credit the project."
             },
-            "description": "Free to use Brat-style video editor in the browser with lyrics, image and video overlays, local audio mixing, a multitrack timeline, and MP4/WebM export. Publishing or redistributing content requires permission under the site terms."
+            "description": "Free to use Brat-style video editor in the browser with lyrics, image and video overlays, local audio mixing, a multitrack timeline, and MP4/WebM export. Reuse and commercial use are allowed with credit to the project.",
+            "license": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "@type": "HowTo",
@@ -227,7 +228,7 @@
                     "name": "Is Brat Animator a free video editor?",
                     "acceptedAnswer": {
                         "@type": "Answer",
-                        "text": "Yes. You can use Brat Animator for free in your browser, without installing video editing software. Publishing or publicly sharing content requires permission under the site's terms."
+                        "text": "Yes. You can use Brat Animator for free in your browser, without installing video editing software. You can publish the videos you make, commercially too: just credit the project."
                     }
                 },
                 {
@@ -259,7 +260,7 @@
                     "name": "Can I use or redistribute this project?",
                     "acceptedAnswer": {
                         "@type": "Answer",
-                        "text": "You can use Brat Animator freely. Publishing, public sharing, redistribution, self-hosting, commercial use, or integration requires explicit written permission from the author."
+                        "text": "Yes. You can use, change, host and redistribute Brat Animator, commercially too, under the Creative Commons Attribution 4.0 licence: just credit the project."
                     }
                 },
                 {
@@ -602,6 +603,7 @@
                 </div>
                 <p>Un editor di video Brat con timeline multitraccia, testo sincronizzato, composizione e audio locale.</p>
                 <p>Interfaccia Aero realizzata con la libreria open-source 7.css. Questo ambiente simula un desktop nel browser e non è Windows.</p>
+                <p><span data-i18n="aboutLicense">Use Brat Animator however you like, for paid work too. Just credit it:</span> <strong>Brat Animator by oakvx</strong> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
                 <p data-i18n="aboutModels">The 3D scenes use open models and photographs by Poly Haven, KayKit, the Smithsonian and Eric Chadwick / Darmstadt Graphics Group (car, CC BY 4.0, simplified).</p>
                 <p><a href="assets/models/CREDITS.md" target="_blank" rel="noopener" data-i18n="aboutCredits">Models and licences</a></p>
                 <p><a href="terms.html" target="_blank" rel="noopener">Condizioni d'uso</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
@@ -773,7 +775,6 @@
                     <ul role="menu">
                         <li role="menuitem"><button id="tutorialBtn" type="button"><span data-i18n="menuTour">Guida introduttiva</span> <kbd>F1</kbd></button></li>
                         <li role="menuitem"><button id="commandPaletteBtn" type="button" aria-haspopup="dialog" aria-controls="commandPalette"><span data-i18n="menuFind">Cerca un comando…</span> <kbd>Ctrl+K</kbd></button></li>
-                        <li role="menuitem"><a id="permissionLink" href="mailto:oakvx@icloud.com?subject=Brat%20Animator%20permission%20request&amp;body=Hi%20oakvx%2C%0A%0AI%27d%20like%20to%20ask%20permission%20to%20publish%20or%20use%20something%20made%20with%20Brat%20Animator.%0A" data-i18n="requestPermission">Richiedi autorizzazione</a></li>
                         <li role="menuitem" class="has-divider"><button type="button" data-win7-command="about" data-i18n="menuAbout">Informazioni su Brat Animator</button></li>
                     </ul>
                 </li>
@@ -1610,26 +1611,6 @@
         </div>
       </div>
     </div>
-    <div id="permissionNotice" class="permission-notice-overlay win7 hidden" role="dialog" aria-modal="true" aria-labelledby="permissionNoticeTitle" aria-describedby="permissionNoticeBody">
-        <div class="window active permission-notice-card" tabindex="-1">
-            <div class="title-bar">
-                <div class="title-bar-text" data-i18n="permissionNoticeKicker">usage note</div>
-                <div class="title-bar-controls"><button id="permissionNoticeClose" type="button" aria-label="Close" title="Chiudi"></button></div>
-            </div>
-            <div class="window-body">
-                <h2 id="permissionNoticeTitle" data-i18n="permissionNoticeTitle">usage and publishing permissions</h2>
-                <p id="permissionNoticeBody" data-i18n="permissionNoticeText">
-                    You can use Brat Animator without creating an account. To publish, share publicly, redistribute,
-                    self-host, commercialize, or integrate anything made with it, please ask permission first.
-                </p>
-                <section class="field-row permission-notice-actions">
-                    <a id="permissionNoticeRequestLink" href="mailto:oakvx@icloud.com?subject=Brat%20Animator%20permission%20request&body=Hi%20oakvx%2C%0A%0AI%27d%20like%20to%20ask%20permission%20to%20publish%20or%20use%20something%20made%20with%20Brat%20Animator.%0A" data-i18n="permissionNoticePermission">ask permission</a>
-                    <button id="permissionNoticeAckBtn" type="button" class="default" data-i18n="permissionNoticeAcknowledge">i understand</button>
-                </section>
-            </div>
-        </div>
-    </div>
-
     <div id="tutorialOverlay" class="tutorial-overlay win7 hidden" role="dialog" aria-modal="false" aria-labelledby="tutorialTitle" aria-describedby="tutorialBody">
         <div class="tutorial-card window glass active win7">
             <div class="title-bar">

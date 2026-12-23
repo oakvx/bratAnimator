@@ -44,7 +44,7 @@ try {
     const test = async (name, run) => { try { console.log(`PASS ${name}: ${JSON.stringify(await run())}`); } catch (error) { failures += 1; console.error(`FAIL ${name}: ${error.stack || error}`); } };
     const upload = async (selector, file) => { const document = await cdp('DOM.getDocument'); const node = await cdp('DOM.querySelector', { nodeId: document.root.nodeId, selector }); assert.ok(node.nodeId, selector); await cdp('DOM.setFileInputFiles', { nodeId: node.nodeId, files: [file] }); };
     await cdp('Page.enable'); await cdp('Runtime.enable');
-    await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `sessionStorage.setItem('bratAnimator.permissionNotice.dismissed.v1','true');localStorage.setItem('bratAnimator.tutorial.seen.v1','true');window.auditAssert=(condition,detail)=>{if(!condition)throw new Error(detail)};` });
+    await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('bratAnimator.tutorial.seen.v1','true');window.auditAssert=(condition,detail)=>{if(!condition)throw new Error(detail)};` });
     await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
     await cdp('Page.navigate', { url: origin });
     await poll(() => document.readyState === 'complete' && !!window.BratEditor, 'v5 editor ready');
@@ -99,7 +99,6 @@ try {
         document.getElementById('commandPaletteBtn').click();
         document.getElementById('commandPaletteClose').click();
         auditAssert(palette.classList.contains('hidden'), 'x did not close the palette');
-        auditAssert(document.querySelector('#permissionNotice .window .title-bar'), 'permission notice is not a 7.css window');
         BratGuidedTour.close();
         return 'ok';
     }));

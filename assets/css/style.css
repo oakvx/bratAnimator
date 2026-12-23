@@ -157,9 +157,8 @@ kbd { font:11px var(--font-mono); opacity:.7; }
   padding:3px 6px; color:var(--ink-muted); font-size:11px; text-align:center; }
 
 /* overlay: guida, comandi, permessi, player esterno */
-.permission-notice-overlay,.command-palette,.tutorial-overlay { position:fixed; inset:0; z-index:1500; }
-.permission-notice-overlay,.command-palette { display:grid; place-items:center; padding:12px; background:rgba(0,0,0,.35); }
-.permission-notice-open { overflow:hidden; }
+.command-palette,.tutorial-overlay { position:fixed; inset:0; z-index:1500; }
+.command-palette { display:grid; place-items:center; padding:12px; background:rgba(0,0,0,.35); }
 .tutorial-overlay { pointer-events:none; }
 .tutorial-card { pointer-events:auto; }
 .tutorial-focus { position:relative; z-index:1400; outline:2px dotted var(--accent-strong); outline-offset:3px; }
