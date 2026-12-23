@@ -50,7 +50,7 @@
             style: { lyricsMode: "brat", bgColor: "#8ACE00", textColor: "#000000", blur: 1.05, stretch: 0.94 },
             text: { en: ["Brat classic", "Blurry black words on acid green."], it: ["Brat classico", "Parole nere e sfocate su verde acido."],
                 ru: ["Brat классика", "Размытые чёрные слова на кислотно-зелёном."], zh: ["Brat 经典", "荧光绿底上的模糊黑字。"] } },
-        { id: "pond", kind: "scene", genres: ["indie", "slow", "songs"], format: "vertical", animation: "word", style: scene("pond", "#7fb7c9", "#fffaf0", "#f2b134", { scene3dCamera: 0.8 }),
+        { id: "pond", kind: "scene", genres: ["indie", "slow", "songs"], format: "vertical", animation: "word", style: scene("pond", "#7fb7c9", "#fffaf0", "#f2b134", { scene3dWords: "line", scene3dCamera: 0.8 }),
             text: { en: ["Pond", "The letters fall into the pond and splash, among ducks and koi."], it: ["Laghetto", "Le lettere cadono nel laghetto e fanno splash, tra papere e carpe."],
                 ru: ["Пруд", "Буквы падают в пруд с брызгами среди уточек и карпов."], zh: ["池塘", "字母落入池塘溅起水花，伴着小鸭和锦鲤。"] } },
         { id: "collage", kind: "flat", genres: ["rap", "indie", "pop", "rock"], format: "vertical", animation: "word",

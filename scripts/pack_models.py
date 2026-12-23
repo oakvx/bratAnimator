@@ -307,6 +307,22 @@ def merge(paths, target, picture, size=1024):
     save(result, out.blob, target)
 
 
+def bundle(path, target):
+    """A model that is already light: the same data in a single file."""
+    model, out = Model(path), Writer()
+    result = model.json
+    views = [out.add(model.view(i)[0], v.get("target")) for i, v in enumerate(result["bufferViews"])]
+    for i, v in enumerate(result["bufferViews"]):
+        if "byteStride" in v:
+            out.views[views[i]]["byteStride"] = v["byteStride"]
+    for image in result.get("images", []):
+        if "uri" in image:
+            data = open(os.path.join(model.dir, image.pop("uri")), "rb").read()
+            image["bufferView"] = out.add(data)
+    result["bufferViews"] = out.views
+    save(result, out.blob, target)
+
+
 def radiance(source, target, width):
     """Shrinks a Radiance .hdr panorama."""
     data = open(source, "rb").read()
@@ -377,6 +393,14 @@ if __name__ == "__main__":
     merge([(n, f"{autumn}/{n}.gltf") for n in names], out("models/autumn.glb"), autumn + "/halloweenbits_texture.png")
     merge([("mug", people + "/Assets/gltf/mug_full.gltf")], out("models/mug.glb"), people + "/Assets/gltf/barbarian_texture.png", 256)
     pack(khronos + "/Models/CarConcept/glTF-WEBP/CarConcept.gltf", out("models/car.glb"), drop=r"Engine|HoodUnder|HoodInterior|Pedal|Emblem|License|Underside$|RearHatch", texture=512, quality=80)
+    pond = site + "/assets/lago/"
+    bundle(pond + "papera.gltf", out("models/duck.glb"))
+    bundle(pond + "arbusto.gltf", out("models/shrub.glb"))
+    pebbles = Image.open(pond + "sassi.jpg").convert("RGB")
+    pebbles.save(out("textures/pebbles.webp"), "WEBP", quality=84, method=6)
+    for i in (1, 2, 3):
+        for part in ("", "-nor"):
+            Image.open(f"{pond}ninfea-{i}{part}.webp").save(out(f"textures/lily-{i}{part}.webp"), "WEBP", quality=88, method=6)
     for name in ("interno-caldo", "notte"):
         radiance(f"{site}/gioco/asset/hdr/{name}.hdr", out(f"models/{ {'interno-caldo': 'workshop', 'notte': 'night'}[name] }.hdr"), 512)
     for source, name, size in (("mattoni", "bricks", 1024), ("legno-scuro", "planks", 1024), ("cemento", "concrete", 1024), ("parquet", "parquet", 1024)):

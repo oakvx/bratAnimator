@@ -96,8 +96,49 @@ const inside = (p, loop) => {
     return hit;
 };
 
+/* Moves an outline into the ink by the same distance everywhere. Sides that
+ * become too short to exist are dropped and their ends meet in one point, so
+ * the number of points never changes and rings can be joined one to one. */
+function inset(loop, edge, by) {
+    const n = loop.length;
+    if (!by) return loop;
+    const live = Array.from({ length: n }, (_, i) => i);
+    const meet = (i, j) => {                                   // where two moved sides cross
+        const a = edge[i], b = edge[j], ca = a[0] * loop[i][0] + a[1] * loop[i][1] - by, cb = b[0] * loop[j][0] + b[1] * loop[j][1] - by, d = a[0] * b[1] - a[1] * b[0];
+        const corner = loop[j], sum = [a[0] + b[0], a[1] + b[1]], l = Math.hypot(...sum) || 1e-9, m = [sum[0] / l, sum[1] / l], reach = m[0] * b[0] + m[1] * b[1];
+        if ((i + 1) % n === j && (Math.abs(d) < 0.05 || reach < 0.4 && d < 0)) return [corner[0] - m[0] * by / Math.max(0.4, reach), corner[1] - m[1] * by / Math.max(0.4, reach)];
+        if (Math.abs(d) < 0.05) { const q = loop[(i + 1) % n]; return [(q[0] + corner[0]) / 2 - m[0] * by, (q[1] + corner[1]) / 2 - m[1] * by]; }
+        return [(ca * b[1] - cb * a[1]) / d, (a[0] * cb - b[0] * ca) / d];
+    };
+    let ends = [];
+    for (;;) {
+        const k = live.length;
+        ends = live.map((e, i) => meet(live[(i - 1 + k) % k], e));
+        if (k <= 3) break;
+        let worst = -1e-7, where = -1;
+        for (let i = 0; i < k; i++) {
+            const a = ends[i], b = ends[(i + 1) % k], e = edge[live[i]], along = (b[0] - a[0]) * -e[1] + (b[1] - a[1]) * e[0];
+            if (along < worst) { worst = along; where = i; }
+        }
+        if (where < 0) break;
+        live.splice(where, 1);
+    }
+    // Every original corner goes to the end of the next side still alive.
+    const points = new Array(n);
+    live.forEach((e, i) => { const before = live[(i - 1 + live.length) % live.length]; for (let k = (before + 1) % n; ; k = (k + 1) % n) { points[k] = ends[i]; if (k === e) break; } });
+    return points;
+}
+
 /* depth, bevel in ems; steps = rings of the rounded edge. */
-export function solid(loops, { depth, bevel, steps = 4 }) {
+export function solid(loops, options) {
+    // A rounded edge wider than a thin stroke would cross itself: use less of it.
+    for (const share of [1, 0.6, 0.3, 0]) {
+        const made = build(loops, { ...options, bevel: options.bevel * share });
+        if (made || !share) return made || build(loops, { ...options, bevel: 0 }, true);
+    }
+}
+
+function build(loops, { depth, bevel, steps = 4 }, anyway = false) {
     const position = [], normal = [];
     const push = (p, z, n) => { position.push(p[0], p[1], z); normal.push(n[0], n[1], n[2]); };
     const outlines = [];
@@ -106,17 +147,16 @@ export function solid(loops, { depth, bevel, steps = 4 }) {
             const q = loop[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1e-9;
             return [(q[1] - p[1]) / l, -(q[0] - p[0]) / l, l];
         });
-        // Each point knows its miter, and two normals where the outline has a corner.
+        // Two normals where the outline has a corner, one where it is smooth.
         const joint = loop.map((p, i) => {
             const a = edge[(i - 1 + n) % n], b = edge[i], sum = [a[0] + b[0], a[1] + b[1]], l = Math.hypot(...sum) || 1e-9;
-            const m = [sum[0] / l, sum[1] / l], stretch = 1 / Math.max(0.5, m[0] * b[0] + m[1] * b[1]), sharp = a[0] * b[0] + a[1] * b[1] < 0.80;
-            return { p, m, stretch, before: sharp ? a : m, after: sharp ? b : m };
+            const m = [sum[0] / l, sum[1] / l], sharp = a[0] * b[0] + a[1] * b[1] < 0.80;
+            return { before: sharp ? a : m, after: sharp ? b : m };
         });
-        const inset = by => joint.map(j => [j.p[0] - j.m[0] * by * j.stretch, j.p[1] - j.m[1] * by * j.stretch]);
         const rings = [];
         for (let k = 0; k <= steps; k++) {
             const t = k / steps * Math.PI / 2;
-            rings.push({ points: inset(bevel * (1 - Math.sin(t))), z: depth / 2 - bevel * (1 - Math.cos(t)), out: Math.sin(t), up: Math.cos(t) });
+            rings.push({ points: inset(loop, edge, bevel * (1 - Math.sin(t))), z: depth / 2 - bevel * (1 - Math.cos(t)), out: Math.sin(t), up: Math.cos(t) });
         }
         rings.push({ points: rings[steps].points, z: -depth / 2, out: 1, up: 0 });
         for (let k = 0; k + 1 < rings.length; k++) for (let i = 0; i < n; i++) {
@@ -135,9 +175,14 @@ export function solid(loops, { depth, bevel, steps = 4 }) {
         home?.holes.push(h);
     }
     for (const o of outer) for (const [name, z, up] of [["face", depth / 2, 1], ["back", -depth / 2, -1]]) {
-        const v = points => points.map(p => new Vector2(p[0], p[1])), contour = v(o[name]), cut = o.holes.map(h => v(h[name]));
-        const all = [...contour, ...cut.flat()];
-        for (const t of ShapeUtils.triangulateShape(contour, cut)) for (const i of up > 0 ? t : [t[0], t[2], t[1]]) push([all[i].x, all[i].y], z, [0, 0, up]);
+        const v = points => points.filter((p, i) => { const q = points[(i + 1) % points.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-6; }).map(p => new Vector2(p[0], p[1]));
+        const contour = v(o[name]), cut = o.holes.map(h => v(h[name])).filter(h => h.length > 2), all = [...contour, ...cut.flat()];
+        const triangles = contour.length > 2 ? ShapeUtils.triangulateShape(contour, cut) : [];
+        // The triangles must cover the face exactly, or the outline crosses itself.
+        const size = list => area(list.map(p => [p.x, p.y])), whole = size(contour) + cut.reduce((sum, h) => sum + size(h), 0);
+        const covered = triangles.reduce((sum, t) => sum + Math.abs(size(t.map(i => all[i]))), 0);
+        if (!anyway && Math.abs(covered - whole) > 0.004 + 0.02 * Math.abs(whole)) return null;
+        for (const t of triangles) for (const i of up > 0 ? t : [t[0], t[2], t[1]]) push([all[i].x, all[i].y], z, [0, 0, up]);
     }
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new Float32BufferAttribute(position, 3));
@@ -153,7 +198,7 @@ export function createLetters(document) {
     const canvas = document.createElement("canvas"), pen = canvas.getContext("2d", { willReadFrequently: true });
     const cache = new Map();
     const set = (font, pixels) => { pen.font = font.css.replace("{size}", pixels); pen.textAlign = "left"; pen.textBaseline = "alphabetic"; };
-    function build(label, font, options) {
+    function word(label, font, options) {
         let pixels = PIXELS;
         set(font, pixels);
         let box = pen.measureText(label);
@@ -177,7 +222,7 @@ export function createLetters(document) {
     function get(text, font, { depth = 0.2, bevel = 0.028, steps = 4 } = {}) {
         const label = font.upper ? text.toLocaleUpperCase() : text, key = [font.css, label, depth, bevel, steps].join("|");
         if (cache.has(key)) { const item = cache.get(key); cache.delete(key); cache.set(key, item); return item; }
-        const item = build(label, font, { depth, bevel, steps });
+        const item = word(label, font, { depth, bevel, steps });
         cache.set(key, item);
         if (cache.size > 220) { const [old, value] = cache.entries().next().value; value.geometry.dispose(); cache.delete(old); }
         return item;
