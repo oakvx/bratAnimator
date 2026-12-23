@@ -80,7 +80,7 @@ export default async function silk(kit) {
         metal.forEach((m, i) => { m.color.copy(ink).lerp(accent, i * 0.05); m.emissive.copy(ink).multiplyScalar(0.20); });
         words.start();
         for (const cue of f.near(0, 0.55)) {
-            const place = f.layout(cue.words, word => kit.letters.get(word.text, font, shape).width, box), leave = clamp((time - cue.end) / 0.5), gone = leave * leave * (3 - 2 * leave);
+            const place = f.layout(cue.words, word => kit.letters.get(word.text, font, shape).width, box), leave = clamp((time - cue.leave) / Math.min(0.5, cue.room)), gone = leave * leave * (3 - 2 * leave);
             place.items.forEach((item, i) => {
                 const word = item.word, age = time - word.start + 0.04;
                 if (age < 0) return;

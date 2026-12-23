@@ -292,7 +292,7 @@ export default async function campfire(kit) {
         const aim = [0, tall ? 1.72 : 1.06, 0.1], wide = f.aspect > 1.3, away = tall ? 4.3 : wide ? 3.7 : 4.0, size = f.view(away, 0.4189);
         words.start();
         for (const cue of f.near(0, 0.6)) {
-            const gone = smooth((time - cue.end) / 0.6), font = f.font("serif");
+            const gone = smooth((time - cue.leave) / Math.min(0.6, cue.room)), font = f.font("serif");
             const box = { width: size.width * (wide ? 0.8 : 0.9), height: size.height * (tall ? 0.21 : wide ? 0.19 : 0.23), max: size.short * (wide ? 0.19 : 0.23) };
             const place = f.layout(cue.words, word => kit.letters.get(word.text, font, { depth: 0.24, bevel: 0.03 }).width, box);
             const low = Math.min(...place.items.map(item => item.y - item.size * 0.62));

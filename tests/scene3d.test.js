@@ -118,3 +118,14 @@ test("bundled scene fonts exist and carry their licence", () => {
         assert.match(fs.readFileSync(path.join(root, "assets/fonts/scene3d", name), "utf8"), /SIL Open Font License/i);
     }
 });
+
+test("words leave before the next ones land, and take their time when nothing follows", () => {
+    const cues = Scene3D.buildCues([line([["uno", 1, 1.5], ["due", 1.5, 3]]), line([["tre", 3, 3.4]]), line([["quattro", 5, 6]])], "line");
+    const [first, second, last] = cues;
+    assert.ok(first.leave > 2.5 && first.leave < 3, "leaves at " + first.leave);
+    assert.ok(first.leave + first.room > 3 && first.leave + first.room < 3.2, "gone at " + (first.leave + first.room));
+    for (const cue of [second, last]) assert.deepEqual([cue.leave, cue.room], [cue.end, Infinity]);
+    // Rap: a very short word is still readable for most of its time.
+    for (const cue of Scene3D.buildCues([line([["a", 1, 1.1], ["b", 1.1, 1.2], ["c", 1.2, 1.3]])], "word").slice(0, 2))
+        assert.ok(cue.leave >= cue.start + (cue.end - cue.start) * 0.69 && cue.room > 0.1);
+});

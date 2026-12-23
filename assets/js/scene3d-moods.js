@@ -93,7 +93,7 @@
             for (const side of [-1, 1]) prop(cylinder(g, 8), M.chain(boat, between(g, [-0.2, 0.32, side * 0.36], [-0.55 + oar, 0.02, side * 1.05], 0.018)), [0.46, 0.25, 0.12]);
 
             for (const cue of cues) {
-                const out = clamp((time - cue.end) / 0.42);
+                const out = clamp((time - cue.leave) / Math.min(0.42, cue.room));
                 const place = g.layout(cue, "serif", { width: frame.width * (tall ? 0.86 : 0.74), height: frame.height * (tall ? 0.22 : 0.3), max: frame.short * 0.30 });
                 place.items.forEach((item, index) => {
                     const age = time - item.word.start;

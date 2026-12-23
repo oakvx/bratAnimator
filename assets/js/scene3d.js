@@ -110,6 +110,11 @@
             if (next) cue.end = Math.min(cue.end, next.start);
             cue.end = Math.max(cue.end, cue.start + 0.04);
             cue.index = index;
+            // When the next words follow at once, these start to go during their
+            // last syllable and are gone (after `room` seconds) as the others land.
+            const word = cue.words[cue.words.length - 1], tight = next && next.start - cue.end < 0.3;
+            cue.leave = tight ? Math.max(cue.end - 0.3, cue.end - (cue.end - Math.max(word.start, cue.start)) * 0.3) : cue.end;
+            cue.room = tight ? cue.end + 0.12 - cue.leave : Infinity;
         });
         byMode.set(mode, cues);
         return cues;

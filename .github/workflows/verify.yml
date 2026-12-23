@@ -163,6 +163,8 @@ jobs:
           echo "CHROME_PATH=$CHROME_PATH" >> "$GITHUB_ENV"
       - name: Install headless Playwright test runner
         run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.58.2
+      - name: Install Chinese and Japanese fonts (the scenes are checked with them)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
       - name: Draw every scene and compare pixels
         run: node tests/scene3d-playwright.mjs ${{ matrix.scenes }}
 

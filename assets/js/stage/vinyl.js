@@ -206,7 +206,7 @@ export default async function vinyl(kit) {
             place.items.forEach((item, i) => {
                 const word = item.word, born = word.start - 0.16, rise = clamp((time - born) / Math.min(0.62, Math.max(0.24, (word.end - word.start) + 0.12)));
                 if (time < born) return;
-                const row = (item.y - low) / Math.max(0.01, item.size * 1.12), gone = smooth((time - cue.end + 0.10 - 0.06 * (rows - item.y) / item.size) / 0.55);
+                const row = (item.y - low) / Math.max(0.01, item.size * 1.12), quick = cue.room < 0.6, gone = smooth(quick ? (time - cue.leave) / cue.room : (time - cue.end + 0.10 - 0.06 * (rows - item.y) / item.size) / 0.55);
                 if (gone >= 1) return;
                 const up = 1 + 2.1 * Math.pow(rise - 1, 3) + 1.1 * Math.pow(rise - 1, 2), shine = clamp(1 - (time - word.end) / 0.6), base = FACE + (tall ? 0.62 : 0.5) + item.size * 0.42;
                 const mesh = words.next(kit.letters.get(word.text, font, shape).geometry, steps[Math.round(shine * 6)]);
