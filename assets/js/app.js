@@ -1597,13 +1597,13 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         window.addEventListener("brat:studio-view", () => requestAnimationFrame(wakeSceneIdle));
 
         // Fonts and audio analysis must be in place before the first frame.
-        async function prepareDisplayMode() {
+        async function prepareDisplayMode({ tell = false } = {}) {
             const mode = state.style.lyricsMode;
+            if (tell) exportStatus.textContent = translateUi("exReady");
             if (mode === "poster") await ensurePosterFonts();
             if (mode === "kinetic" && state.style.kineticLook === "wall") await ensureKineticFonts();
             if (mode === "beautiful") await ensureFlowFonts();
             if (mode === "scene3d") {
-                exportStatus.textContent = translateUi("sceneListening", "listening to the music…");
                 await getSceneView()?.ready(state.style);
             }
         }
@@ -2293,7 +2293,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             const query = searchQueryInput.value.trim();
 
             if (!query) {
-                alert("Write a search query first.");
+                alert(translateUi("sayQuery"));
+                searchQueryInput.focus();
                 return;
             }
 
@@ -2561,7 +2562,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
 
         
         function translateUi(key, fallback = key) {
-            return window.BratI18n?.t(key) || fallback;
+            const text = window.BratI18n?.t(key);
+            return text && text !== key ? text : fallback;
         }
 
 
@@ -3409,7 +3411,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         function startTapSync() {
             const lines = plainLyricsInput.value.split("\n").map(line => line.trim()).filter(Boolean);
             if (!lines.length) {
-                alert("Paste plain lyrics first.");
+                alert(translateUi("sayPlain"));
+                plainLyricsInput.focus();
                 return;
             }
             state.tapSync = { active: true, startedAt: performance.now(), lines, stamps: [], index: 0 };
@@ -3462,10 +3465,10 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 restoreProjectSettings(payload);
                 renderLrcRows();
                 applyFormatPreset();
-                exportStatus.textContent = "project JSON imported";
+                exportStatus.textContent = translateUi("sayOpened");
                 setProjectFeatureStatus("project JSON imported");
             } catch (error) {
-                alert("Invalid project JSON.");
+                alert(translateUi("sayProject"));
             }
         }
 
@@ -3925,7 +3928,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         }
 
         async function exportPreviewFrames() {
-            await prepareDisplayMode();
+            await prepareDisplayMode({ tell: true });
             const dims = getExportDimensions();
             const duration = Math.max(getPlaybackDuration(), 1);
             for (const [index, ratio] of [0.15, 0.5, 0.85].entries()) {
@@ -3939,13 +3942,13 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                     if (blob) downloadBlob(blob, `${buildExportFileBase()}-frame-${index + 1}.png`);
                 }, "image/png");
             }
-            exportStatus.textContent = "3 preview frames exported";
+            exportStatus.textContent = translateUi("exFrames");
         }
 
         async function exportPreviewClip() {
-            await prepareDisplayMode();
+            await prepareDisplayMode({ tell: true });
             if (typeof MediaRecorder === "undefined") {
-                alert("WebM preview export requires MediaRecorder support.");
+                alert(translateUi("exNoVideo"));
                 return;
             }
             const dims = getExportDimensions();
@@ -3970,7 +3973,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             await done;
             stream.getTracks().forEach(track => track.stop());
             downloadBlob(new Blob(chunks, { type: "video/webm" }), `${buildExportFileBase()}-preview.webm`);
-            exportStatus.textContent = "5s WebM preview exported";
+            exportStatus.textContent = translateUi("exClip");
         }
 
         function setExportProgress(percent, visible = true) {
@@ -4000,7 +4003,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             } catch (error) {
                 status = { fast: false, fallback: typeof MediaRecorder !== "undefined", reason: error.message };
             }
-            compatFastMp4.textContent = status.fast ? "supported" : (status.reason || "not supported");
+            compatFastMp4.textContent = status.fast ? "supported" : "not supported";
+            compatFastMp4.title = status.reason || "";
             compatMediaRecorder.textContent = status.fallback ? "supported" : "not supported";
             compatRecommendation.textContent = dims.width + "×" + dims.height + " · " + fps + " fps";
         }
@@ -4431,7 +4435,7 @@ async function updateExportEstimate() {
 
         async function exportVideo() {
             if (state.exportInProgress) return;
-            await prepareDisplayMode();
+            await prepareDisplayMode({ tell: true });
             if (state.exportInProgress) return;
             if (window.BratEditor && (lyricsInput.value.trim() || !BratComposer.hasVisualClipsNormalized(state.multitrack)) && !await window.BratEditor.prepareExport()) return;
 
@@ -4442,24 +4446,24 @@ async function updateExportEstimate() {
             );
 
             if (!lyricsInput.value.trim() && !canPlayWithoutLyrics()) {
-                alert("Paste LRC lyrics or add a visual clip first.");
+                alert(translateUi("exNeedWords"));
                 return;
             }
 
             if (lyricsInput.value.trim() && !parsed.length) {
-                alert("Invalid format. Use [MM:SS.xx] text.");
+                alert(translateUi("sayTimes"));
                 return;
             }
 
             const includeAudio = shouldIncludeAudioInExport();
 
             if (state.background?.kind !== "none" && state.backgroundExportSafe === false) {
-                alert("The selected remote background is not CORS-enabled, so the browser cannot export it. Use a local upload or another permitted URL.");
+                alert(translateUi("exRemote"));
                 return;
             }
 
             if (typeof MediaRecorder === "undefined" && !canAttemptFastExport()) {
-                alert("This browser does not support video export.");
+                alert(translateUi("exNoVideo"));
                 return;
             }
 
@@ -4521,7 +4525,7 @@ async function updateExportEstimate() {
                     width: dims.width, height: dims.height, fps, start: exportWindow.start, end: exportWindow.end
                 });
                 const audio = includeAudio ? getAudioSettingsFromControls() : null;
-                exportStatus.textContent = "preparing multitrack audio…";
+                exportStatus.textContent = translateUi("exSound");
                 const mix = await trackAudioMixer.prepare(state.multitrack, exportWindow);
                 const audioClips = [...mix.clips];
                 // A file added through the legacy Timing panel must be merged only
@@ -4539,6 +4543,7 @@ async function updateExportEstimate() {
                 }
                 if (mix.warnings.length) updateTrackAudioStatus(mix.warnings.join(" "), true);
                 let warning = "";
+                let exportStarted = 0;
                 let preparedVisual = null;
                 let keyTimeline = null;
                 let timelineRevision = 0;
@@ -4574,25 +4579,31 @@ async function updateExportEstimate() {
                     },
                     onWarning: message => {
                         warning = String(message || "");
-                        if (warning) exportStatus.textContent = warning;
+                        if (warning) { console.warn(warning); exportStatus.textContent = translateUi("exSlow"); }
                     },
                     onProgress: ({ mode, stage, percent }) => {
-                        exportStatus.textContent = (mode === "fast" ? "fast MP4" : "real-time") + " export • " + stage + " • " + Math.round(percent) + "%";
+                        if (stage === "mixing-audio") exportStatus.textContent = translateUi("exSound");
+                        else {
+                            if (percent <= 0 || !exportStarted) exportStarted = performance.now();
+                            const left = (performance.now() - exportStarted) / 1000 * (100 - percent) / Math.max(1, percent);
+                            exportStatus.textContent = translateUi(mode === "fast" ? "exMaking" : "exRecording").replace("{n}", Math.round(percent))
+                                + (percent > 4 && percent < 100 ? " · " + translateUi("exLeft").replace("{t}", formatClock(Math.ceil(left))) : "");
+                        }
                         setExportProgress(percent, true);
                     }
                 });
                 downloadBlob(output.blob, buildExportFileBase() + "." + output.extension);
-                exportStatus.textContent = "export complete: " + output.extension.toUpperCase() + " (" + output.mode + ")" + (warning && output.mode === "realtime" ? " • compatibility fallback" : "") + (mix.warnings.length ? " • " + mix.warnings.length + " audio warning(s) in Tracks" : "");
+                exportStatus.textContent = translateUi("exDone").replace("{type}", output.extension.toUpperCase()) + (mix.warnings.length ? " " + translateUi("exLostSound") : "");
             } catch (error) {
                 console.error(error);
-                exportStatus.textContent = error?.message || "export failed";
+                exportStatus.textContent = translateUi("exFailed").replace("{why}", error?.message || "");
             } finally {
                 restoreUIState();
             }
         }
 
         async function exportCurrentFramePng() {
-            await prepareDisplayMode();
+            await prepareDisplayMode({ tell: true });
             if (window.BratEditor && (lyricsInput.value.trim() || !BratComposer.hasVisualClipsNormalized(state.multitrack)) && !await window.BratEditor.prepareExport(false)) return;
             const dims = getExportDimensions();
             const frameCanvas = document.createElement("canvas");
@@ -4609,7 +4620,7 @@ async function updateExportEstimate() {
             frameCanvas.toBlob((blob) => {
                 if (!blob) return;
                 downloadBlob(blob, `${buildExportFileBase()}.png`);
-                exportStatus.textContent = "PNG frame exported";
+                exportStatus.textContent = translateUi("exPicture");
             }, "image/png");
         }
 
@@ -4734,12 +4745,12 @@ async function updateExportEstimate() {
             );
 
             if (!lyricsInput.value.trim()) {
-                alert("Paste LRC lyrics first.");
+                alert(translateUi("exNeedWords"));
                 return;
             }
 
             if (!parsed.length) {
-                alert("Invalid format. Use [MM:SS.xx] text.");
+                alert(translateUi("sayTimes"));
                 return;
             }
 

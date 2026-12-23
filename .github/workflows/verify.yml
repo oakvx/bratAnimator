@@ -138,6 +138,34 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  scene3d-playwright:
+    name: 3D scenes / ${{ matrix.scenes }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        scenes:
+          - chrome tunnel particles ferro city windows gulf
+          - campfire pond
+          - vinyl silk
+          - cellar drive
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Resolve Chromium
+        shell: bash
+        run: |
+          CHROME_PATH="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$CHROME_PATH"
+          echo "CHROME_PATH=$CHROME_PATH" >> "$GITHUB_ENV"
+      - name: Install headless Playwright test runner
+        run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.58.2
+      - name: Draw every scene and compare pixels
+        run: node tests/scene3d-playwright.mjs ${{ matrix.scenes }}
+
   tiktok-edge-check:
     name: Type-check TikTok Edge Function
     runs-on: ubuntu-latest

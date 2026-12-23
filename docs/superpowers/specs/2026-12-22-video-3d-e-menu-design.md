@@ -74,3 +74,12 @@ sono nascosti nella scheda Stile senza anteprima e ogni scheda mostra circa 40 c
   stesso fotogramma a parità di tempo.
 - Schermate di ogni tipo e di ogni passo, su PC e telefono, guardate a occhio.
 - Tutti i test esistenti passano; quelli sul layout seguono la nuova struttura.
+
+## Aggiornamento · 2026-12-23
+
+Durante il lavoro Gabri ha allargato la richiesta: generi musicali diversi e più
+morbidi, modelli 3D professionali, il laghetto del proprio sito, Cinematic identico ad
+Apple Music, Kinetic Collage una strofa per schermata (due se corte), menu rifatto.
+Sono quindi arrivate altre sette scene, per un totale di venti tipi, e i modi esistenti
+sono stati rimessi in ordine. Lo stato finale è in
+[phase-19](../../phase-19-video-types-and-steps.md).

@@ -22,7 +22,7 @@ no backend. no uploads. no build step. no framework.
   <img alt="PWA" src="https://img.shields.io/badge/PWA-offline%20ready-5A0FC8?style=flat-square">
   <img alt="No backend" src="https://img.shields.io/badge/uploads-zero-8ACE00?style=flat-square">
   <img alt="Build step" src="https://img.shields.io/badge/build%20step-none-8ACE00?style=flat-square">
-  <img alt="Renderer" src="https://img.shields.io/badge/renderer-Canvas%202D-8ACE00?style=flat-square">
+  <img alt="Renderer" src="https://img.shields.io/badge/renderer-Canvas%202D%20%2B%20WebGL2-8ACE00?style=flat-square">
 </p>
 
 **App:** <https://oakvx.github.io/bratAnimator/> · **License:** all rights reserved (see [LICENSE](./LICENSE))
@@ -70,11 +70,13 @@ No `npm install`. No bundler. No Node server. Open the page and you're in the st
 
 ## The short version
 
+- **Twenty kinds of video.** Thirteen 3D scenes that move with the music (campfire, pond, turntable, night drive, liquid chrome…) and seven typographic ones, chosen from a gallery of moving previews.
+- **Four steps.** Type → Words & music → Style → Export. Each step shows the essentials; the rest is under *More options*.
 - **Deterministic to the frame.** Geometry is a pure function of project state, media timestamp and a persisted seed. No accumulated animation state — preview and export produce identical frames from the same compositor.
 - **Real MP4, zero upload.** WebCodecs H.264 (+ optional AAC) encoded in the browser, mixed offline via Web Audio, muxed with vendored `mp4-muxer`. MediaRecorder as the compatibility path. PNG frames on demand.
 - **Multitrack timeline.** Video, overlays, lyrics and audio on a versioned clip/track graph — trim, split, move, snap, per-clip transforms, embedded-audio mixing, gesture-level undo.
 - **Local-first.** Snapshots and media blobs live in IndexedDB; portable `.brat.zip` archives via fflate; guest and authenticated libraries stay logically separate.
-- **The shell is Windows 7.** Vendored 7.css, a searchable Start menu, a nine-step guided tour on <kbd>F1</kbd> — and a control panel to retheme the whole desktop.
+- **The shell is Windows 7.** Vendored 7.css, a searchable Start menu, a five-step guided tour on <kbd>F1</kbd> — and a control panel to retheme the whole desktop.
 - **Offline PWA.** Precached shell. The app keeps working when the network doesn't.
 
 ## Stack
@@ -83,7 +85,7 @@ No `npm install`. No bundler. No Node server. Open the page and you're in the st
 | --- | --- |
 | Runtime | Browser-native ECMAScript (ES2022+), HTML5, CSS3 |
 | UI | Vanilla DOM; 7.css v0.21.0 (MIT, bundled locally); ARIA tabs |
-| Rendering | Canvas 2D; timestamp-driven scene evaluation |
+| Rendering | Canvas 2D compositor; WebGL2 and vendored three.js for the 3D scenes; timestamp-driven evaluation |
 | Media | Web Audio API, HTMLMediaElement, MediaRecorder, WebCodecs (`VideoEncoder`) |
 | Export | MP4 via vendored `mp4-muxer`; WebM / local recording; PNG frames |
 | Persistence | IndexedDB (project snapshots, media blobs); `localStorage` (preferences, fallback) |
@@ -105,6 +107,8 @@ flowchart TD
     UI --> VIS["Visual motion<br/>kinetic · motion · editor-v5 · editor-templates"]
     UI --> MT["Multitrack graph<br/>multitrack · multitrack-ui"]
     TL --> CMP["Canvas 2D compositor"]
+    UI --> S3D["3D scenes<br/>video-types · reactive · scene3d · stage/"]
+    S3D --> CMP
     VIS --> CMP
     MT --> CMP
     CMP --> EXP["Export<br/>export · export-plan · export-engine · export-preflight"]
@@ -125,9 +129,13 @@ Design properties:
 
 ## Rendering model
 
-Five text modes: **Brat**, **Music**, **Cinematic**, **Kinetic Collage** and **Poster**.
+Six modes: **Brat**, **Music** (karaoke), **Cinematic**, **Kinetic Collage**, **Poster** and **3D scene**. The type gallery offers twenty ready-made looks built on them.
 
-Kinetic Collage uses resolution-independent 2D word packing: variable font sizes, adjacency constraints and safe canvas margins. Each stanza gets its own stable, isolated canvas; stanzas are separated by blank LRC lines or `[Verse]` / `[Chorus]` headings. Words appear at their timestamps with no fade, scale or automatic palette swap — the whole stanza is auto-fitted rather than split after a fixed word count. Preview and export share the same compositor and cached geometry.
+**3D scenes** hear the song: bass, voice, highs and beats come from an offline analysis, so preview and export see the same numbers at the same time. Without a song the scene follows the words. Six scenes are drawn by shaders, seven by three.js with professional open-licence models. Details: [phase 19](docs/phase-19-video-types-and-steps.md) · [models and licences](assets/models/CREDITS.md).
+
+**Cinematic** follows the full-screen lyrics of Apple Music: large lines on the left, a soft light running along each word, springs between lines, blur with distance, dots in the pauses and swelling held notes.
+
+Kinetic Collage uses resolution-independent 2D word packing: variable font sizes, adjacency constraints and safe canvas margins. Each stanza gets its own stable, isolated canvas and two short ones in a row share it; stanzas are separated by blank LRC lines or `[Verse]` / `[Chorus]` headings. Words appear at their timestamps with no fade, scale or automatic palette swap — the whole stanza is auto-fitted rather than split after a fixed word count. Preview and export share the same compositor and cached geometry.
 
 **Poster** shows one lyric line per card. Background and text colours swap on every line and each line gets one of four type treatments: *ghost* (outlined line, sung word filled), *duo* (pale condensed capitals with script on top), *stack* (serif words fading in one by one) and *punch* (capitals slamming in from a two-frame zoom). The intro star rises, grows and turns until it fills the frame. Timings were measured frame by frame on a reference clip; a 4:3 format preset matches it. Start a lyric line with `{ghost}`, `{duo}`, `{stack}` or `{punch}` to pick its look. A second poster style, *words*, builds each phrase word by word in a condensed sans. The first word flashes large. Rows slide with motion blur when a word joins them and snap when a new row starts, and a slow "camera" zoom restarts on every word. The background can cut and flicker on every word, or sit on a photo or video with outlined text. Music notes appear in pauses. The fonts are bundled OFL subsets (Inter Tight, Stint Ultra Condensed, Young Serif, Allura, Roboto Condensed) under `assets/fonts/poster/`, loaded only in this mode and awaited before export. Details: [phase 18](docs/phase-18-poster-mode.md).
 
@@ -144,7 +152,7 @@ Three ways out. All client-side.
 | Path | Mechanism | Notes |
 | --- | --- | --- |
 | Fast MP4 | WebCodecs H.264 video + optional AAC audio, mixed offline via Web Audio, multiplexed with local `mp4-muxer` | Enabled only after runtime codec/capability probes (phase 13) |
-| Recording fallback | Canvas capture + Web Audio mixer + `MediaRecorder` | Real-time; container and codecs depend on the browser |
+| Recording fallback | Canvas capture + Web Audio mixer + `MediaRecorder` | Real-time; late frames are skipped so the picture stays with the sound; container and codecs depend on the browser |
 | Frames | PNG export | |
 
 The fast path is gated by `VideoEncoder.isConfigSupported()` (see `assets/js/export.js`):
@@ -171,7 +179,7 @@ Yes, the UI is a Windows 7 desktop. It's not a joke, and it's not a skin: it's t
 
 **Personalization.** In **Start → Pannello di controllo → Personalizzazione di Windows 7** you can add original boot frames, wallpaper, Start button, icons and sounds. The browser saves the files locally and serves them offline. Guides: [theme files](docs/windows7-desktop-edition.md#file-del-tema) · [WAV table](assets/sounds/windows7/README.md).
 
-**Guided onboarding.** A **nine-step interactive tutorial** launches from **? Guida** (dashboard/home), the editor's **Help** button, or <kbd>F1</kbd>. It navigates the real editor, introduces audio and project backup, and offers optional undoable actions (example lyrics, a sample text layer). Native Aero window controls and progress navigation throughout.
+**Guided onboarding.** A **five-step interactive tutorial** launches from **? Guida** (dashboard/home), the editor's **Help** button, or <kbd>F1</kbd>. It walks through the four steps of the real editor and offers undoable example words. Native Aero window controls and progress navigation throughout.
 
 ## Timeline & multitrack
 
@@ -265,14 +273,20 @@ node bench/performance.mjs         # optional JS hot-path microbenchmarks
 CHROME_PATH=/usr/bin/google-chrome node tests/studio-dashboard-browser.mjs
 CHROME_PATH=/usr/bin/google-chrome node tests/editor-v5-browser.mjs
 CHROME_PATH=/usr/bin/google-chrome node tests/export-format-browser.mjs
+
+# 3D scenes: draw, move, hear the music, repeat exactly (needs playwright-core)
+CHROME_PATH=/usr/bin/google-chrome node tests/scene3d-playwright.mjs            # all, or: … campfire pond
 ```
 
-CI requires all nine Chrome suites, Node unit and syntax checks, TypeScript validation and Deno checks of the Edge Function. Real IndexedDB assertions live in the browser suites. **The custom Pages workflow runs after successful verification on main**, and skips superseded commits. GitHub Pages must use **Settings → Pages → Build and deployment → GitHub Actions** as its source; branch-based Pages publishing, if still enabled, is an independent deploy path that the workflow cannot gate. `workflow_dispatch` is a deliberate maintainer override. A green pipeline does not replace manual Safari iOS / Firefox media tests or real provider OAuth tests.
+CI requires all nine Chrome suites, the layout and 3D scene checks, Node unit and syntax checks, TypeScript validation and Deno checks of the Edge Function. Real IndexedDB assertions live in the browser suites. **The custom Pages workflow runs after successful verification on main**, and skips superseded commits. GitHub Pages must use **Settings → Pages → Build and deployment → GitHub Actions** as its source; branch-based Pages publishing, if still enabled, is an independent deploy path that the workflow cannot gate. `workflow_dispatch` is a deliberate maintainer override. A green pipeline does not replace manual Safari iOS / Firefox media tests or real provider OAuth tests.
 
 ## Repository layout
 
 ```text
 assets/js/            editor, media, timeline, storage, auth, UI modules
+assets/js/stage/      three.js scenes with models, loaded when first used
+assets/models/        3D models and lights, with their credits
+assets/types/         moving previews of the type gallery
 assets/css/           editor CSS; isolated Win7 dashboard layout (studio-win7.css)
 vendor/               bundled third-party JS (mp4-muxer, fflate, js-yaml) and 7.css
 supabase/             migrations and Edge Function
@@ -310,11 +324,12 @@ sw.js                 service worker
 | Editor layout audit (phase 17) | [phase-17-editor-layout-audit.md](docs/phase-17-editor-layout-audit.md) |
 | Professional Timeline (phase 17) | [phase-17-professional-timeline.md](docs/phase-17-professional-timeline.md) |
 | Poster mode (phase 18) | [phase-18-poster-mode.md](docs/phase-18-poster-mode.md) |
+| Video types, 3D scenes, four steps (phase 19) | [phase-19-video-types-and-steps.md](docs/phase-19-video-types-and-steps.md) |
 | Supabase and TikTok | [supabase-tiktok-setup.md](docs/supabase-tiktok-setup.md) |
 
 ## License
 
-**All rights reserved.** Public visibility grants no right to reuse, redistribute or modify. See [LICENSE](./LICENSE). Third-party dependencies keep their own licenses.
+**All rights reserved.** Public visibility grants no right to reuse, redistribute or modify. See [LICENSE](./LICENSE). Third-party dependencies keep their own licenses; the 3D models are listed in [assets/models/CREDITS.md](assets/models/CREDITS.md).
 
 ---
 

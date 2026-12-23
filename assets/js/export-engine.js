@@ -303,15 +303,21 @@
                 sources = scheduleAudio(audioContext, destination, audioClips, plan, audioContext.currentTime + 0.03);
             }
             const began = performance.now();
-            for (let index = 0; index < plan.totalFrames; index++) {
+            const last = plan.totalFrames - 1, half = Math.max(1, Math.floor(plan.fps / 2));
+            // The sound keeps going while a slow computer draws: frames that are
+            // already late are skipped, so the picture stays with the music.
+            for (let index = 0, told = -half; index <= last;) {
                 aborted(signal);
                 const frameInfo = Plan.frameAt(plan, index);
                 await prepareFrame?.(frameInfo.sourceTime);
                 await renderFrame(context, canvas.width, canvas.height, frameInfo.sourceTime);
-                if (index % Math.max(1, Math.floor(plan.fps / 2)) === 0 || index === plan.totalFrames - 1) {
+                if (index - told >= half || index === last) {
+                    told = index;
                     onProgress({ mode: "realtime", stage: "recording", percent: (index + 1) / plan.totalFrames * 100 });
                 }
                 await wait(Math.max(0, began + Math.min(plan.duration, (index + 1) / plan.fps) * 1000 - performance.now()));
+                const due = Math.floor((performance.now() - began) / 1000 * plan.fps);
+                index = index === last ? last + 1 : Math.min(last, Math.max(index + 1, due));
             }
             await wait(120);
             recorder.stop();
