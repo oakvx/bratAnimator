@@ -154,7 +154,9 @@ export default async function drive(kit) {
             const lead = clamp((cue.end - cue.start) * 0.9 + 0.12, 0.42, 0.85), come = clamp((time - cue.start + lead) / lead), pass = clamp((time - cue.end + 0.12) / 0.55);
             if (pass >= 1) continue;
             const place = f.layout(cue.words, word => kit.letters.get(word.text, font, shape).width, box), high = Math.max(...place.items.map(i => i.y + i.size * 0.55)), low = Math.min(...place.items.map(i => i.y - i.size * 0.55)), half = Math.max(...place.items.map(i => Math.abs(i.x) + i.width / 2));
-            const z = HOLD - 95 * Math.pow(1 - come, 2.6) + (time - cue.start) * 0.35 * (come >= 1 ? 1 : 0) + pass * pass * (away + 6), base = (tall ? 2.75 : wide ? 2.05 : 2.2) - o.offsetY * 5, frame = frames[used++], x0 = drift * 0.35;
+            // The sign creeps closer while it is read, but never so close or so far aside that a letter leaves the picture.
+            const near = Math.min(Math.max(0, time - cue.start) * 0.35, Math.max(0, away - 2 * half * away / (0.86 * view.width))), gap = away - near, middle = mix(eye[0], look[0], gap / (eye[2] - look[2])), spare = Math.max(0, 0.43 * view.width * gap / away - half);
+            const z = HOLD - 95 * Math.pow(1 - come, 2.6) + near * (come >= 1 ? 1 : 0) + pass * pass * (away + 6), base = (tall ? 2.75 : wide ? 2.05 : 2.2) - o.offsetY * 5, frame = frames[used++], x0 = middle + clamp(drift * 0.35 - middle, -spare, spare);
             frame.g.visible = true; frame.g.position.set(x0, base - low, z);
             const w = Math.max(half + 0.5, 6.75), t = high + 0.22, b = high + 0.62;
             frame.top.position.y = b; frame.low.position.y = t; frame.top.scale.x = frame.low.scale.x = w * 2;
