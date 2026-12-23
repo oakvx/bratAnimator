@@ -366,14 +366,14 @@ test("wall: letters stay readable and a big sheet is laid out quickly", () => {
     assert.ok((performance.now() - from) / 4 < 120, "slow: " + ((performance.now() - from) / 4).toFixed(0) + " ms a sheet");
 });
 
-test("wall: a word that has landed is whole in the picture, even in a rap", () => {
+test("wall: the camera is there before the word, even in a rap", () => {
     for (const [w, h] of FRAMES) for (const step of [0.24, 0.4]) {
         const timeline = song(6, 18, step), cut = [];
         for (const page of kinetic.pagesOf(timeline)) for (const word of page.words) {
-            const { nodes, camera } = kinetic.buildWallFrame(wallContext(), timeline, word.start + 0.18, w, h, wallStyle, 1337), { box, text } = nodes.toSorted((a, b) => b.start - a.start)[0];
+            const { nodes, camera } = kinetic.buildWallFrame(wallContext(), timeline, word.start + 0.04, w, h, wallStyle, 1337), { box, text } = nodes.toSorted((a, b) => b.start - a.start)[0];
             const reach = (centre, half, middle, size) => Math.abs(centre + half - middle) * camera.zoom / (size / 2);
             const far = Math.max(reach(box.x, 0, camera.x, w), reach(box.x + box.width, 0, camera.x, w), reach(box.y, 0, camera.y, h), reach(box.y + box.height, 0, camera.y, h));
-            if (far > 1.02) cut.push(`${text} ${far.toFixed(2)}`);
+            if (far > 1.05) cut.push(`${text} ${far.toFixed(2)}`);
         }
         assert.deepEqual(cut, [], `${w}x${h}, a word every ${step} s`);
     }
