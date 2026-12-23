@@ -819,6 +819,27 @@
 
     // Executes a display list. textOnly skips background fills (used when the
     // host masks lyrics with media or draws clips underneath).
+    // Letters of bundled fonts are made of overlapping pieces: a plain stroke
+    // shows the seams inside them. Drawing twice the line and then cutting out
+    // the letter leaves only the outer contour.
+    let sheet = null;
+    function drawOutline(ctx, item) {
+        const line = item.lineWidth || 1, page = ctx.canvas?.ownerDocument;
+        ctx.strokeStyle = item.color;
+        if (!page || !ctx.getTransform) { ctx.lineWidth = line; ctx.strokeText(item.text, item.x, item.y); return; }
+        sheet = sheet || page.createElement("canvas");
+        const { width, height } = ctx.canvas;
+        if (sheet.width !== width || sheet.height !== height) { sheet.width = width; sheet.height = height; }
+        const s = sheet.getContext("2d");
+        s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = "source-over"; s.clearRect(0, 0, width, height);
+        s.setTransform(ctx.getTransform());
+        s.font = ctx.font; s.textAlign = ctx.textAlign; s.textBaseline = ctx.textBaseline; s.lineJoin = "round";
+        if ("letterSpacing" in ctx) s.letterSpacing = ctx.letterSpacing;
+        s.strokeStyle = item.color; s.lineWidth = line * 2; s.strokeText(item.text, item.x, item.y);
+        s.globalCompositeOperation = "destination-out"; s.fillStyle = "#000"; s.fillText(item.text, item.x, item.y);
+        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(sheet, 0, 0); ctx.restore();
+    }
+
     function drawOps(ctx, ops, width, height, drawOptions = {}) {
         let depth = 0;
         ctx.save();
@@ -897,9 +918,7 @@
                 }
                 ctx.lineJoin = "round";
                 if (item.mode === "stroke") {
-                    ctx.strokeStyle = item.color;
-                    ctx.lineWidth = item.lineWidth || 1;
-                    ctx.strokeText(item.text, item.x, item.y);
+                    drawOutline(ctx, item);
                 } else {
                     if (item.outline) {
                         // Text over photos and video: dark outline and shadow.

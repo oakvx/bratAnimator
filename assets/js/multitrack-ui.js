@@ -236,7 +236,7 @@
     }));
     byId("mtDeleteTrack").addEventListener("click", () => {
         const track = selection().track;
-        if (track && window.confirm("Delete track and all its clips?")) run("remove-track", { trackId: track.id });
+        if (track && window.confirm(window.BratI18n.t("askTrack"))) run("remove-track", { trackId: track.id });
     });
     byId("mtAddClip").addEventListener("click", () => {
         const { track } = selection();
@@ -272,7 +272,7 @@
     });
     byId("mtDeleteClip").addEventListener("click", () => {
         const { clip } = selection();
-        if (clip && window.confirm("Delete selected clip?")) run("remove-clip", { clipId: clip.id });
+        if (clip && window.confirm(window.BratI18n.t("askClip"))) run("remove-clip", { clipId: clip.id });
     });
     window.addEventListener("brat:multitrack-changed", render);
     window.BratMultitrackUI = Object.freeze({ render });

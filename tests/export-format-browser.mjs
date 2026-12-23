@@ -99,7 +99,7 @@ try {
                 formatPresetSelect.value = preset;
                 formatPresetSelect.dispatchEvent(new Event('change', { bubbles: true }));
             }
-            return { selected: formatPresetSelect.value, dimensions: getExportDimensions(), preview: { width: previewCanvas.width, height: previewCanvas.height }, label: document.getElementById('stageFormatLabel').textContent };
+            return { selected: formatPresetSelect.value, dimensions: getExportDimensions(), preview: { width: previewCanvas.width, height: previewCanvas.height }, label: statusFormat.textContent, shape: document.querySelector('.stage-shapes [aria-pressed="true"]')?.dataset.presetQuick };
         };
         window.auditDecode = async ({ blob, filename }) => {
             auditAssert(blob.size > 0, `empty export ${filename}`);
@@ -193,7 +193,7 @@ try {
     await test('quick preset immediately refreshes the visible format label', () => evaluate(() => {
         auditSelect('square', 1080);
         const selected = auditSelect('vertical', 1080, true);
-        auditAssert(selected.label === `${selected.dimensions.width} × ${selected.dimensions.height}`, JSON.stringify(selected));
+        auditAssert(selected.label === `${selected.dimensions.width}×${selected.dimensions.height}`, JSON.stringify(selected));
         return selected;
     }));
     await test('vertical WebM preview has actual selected dimensions', () => evaluate(async () => {
@@ -203,7 +203,7 @@ try {
         return output;
     }));
     await test('cover PNG is always 3000 by 3000', () => evaluate(async () => {
-        auditSelect('cover', 720, true);
+        auditSelect('cover', 720);
         const output = await auditExport('png');
         auditAssert(output.width === 3000 && output.height === 3000, JSON.stringify(output));
         return output;

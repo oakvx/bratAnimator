@@ -115,7 +115,7 @@
             lanes.append(lane);
         }
         if (!graph.tracks.length) {
-            lanes.append(el("p", "studio-tl-empty", "Add a track in the Timeline tab to begin."));
+            lanes.append(el("p", "studio-tl-empty", window.BratI18n.t("noTracks")));
         }
     }
     function redrawPlayhead() {

@@ -38,7 +38,14 @@ jobs:
           node --check assets/js/multitrack-ui.js
           node --check assets/js/timeline-core.js
           node --check assets/js/timeline-editor.js
-          node --check assets/js/editor-templates.js
+          node --check assets/js/video-types.js
+          node --check assets/js/i18n-steps.js
+          node --check assets/js/lyrics-spread.js
+          node --check assets/js/editor-steps.js
+          node --check assets/js/flow-lyrics.js
+          node --check assets/js/reactive.js
+          for file in assets/js/scene3d*.js; do node --check "$file"; done
+          for file in assets/js/stage/*.js assets/js/flat/*.js; do node --input-type=module --check < "$file"; done
           node --check assets/js/editor-tabs.js
           node --check assets/js/editor-window.js
           node --check assets/js/tiktok-link.js
@@ -130,6 +137,39 @@ jobs:
           path: artifacts/editor-layout/*.png
           if-no-files-found: ignore
           retention-days: 7
+
+  scene3d-playwright:
+    name: 3D scenes / ${{ matrix.scenes }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        scenes:
+          - chrome tunnel particles ferro city windows gulf
+          - campfire pond
+          - vinyl silk
+          - cellar drive
+          - beach
+          - glass groovy stretch cutout pen
+          - dots echo gravity editorial jazz
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Resolve Chromium
+        shell: bash
+        run: |
+          CHROME_PATH="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$CHROME_PATH"
+          echo "CHROME_PATH=$CHROME_PATH" >> "$GITHUB_ENV"
+      - name: Install headless Playwright test runner
+        run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.58.2
+      - name: Install Chinese and Japanese fonts (the scenes are checked with them)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+      - name: Draw every scene and compare pixels
+        run: node tests/scene3d-playwright.mjs ${{ matrix.scenes }}
 
   tiktok-edge-check:
     name: Type-check TikTok Edge Function

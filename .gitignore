@@ -10,3 +10,4 @@ node_modules/
 # See assets/sounds/windows7/README.md for local setup and rights guidance.
 assets/sounds/windows7/*.wav
 assets/sounds/windows7/*.WAV
+__pycache__/

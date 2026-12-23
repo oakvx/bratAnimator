@@ -28,6 +28,9 @@
             maxWords: clamp(Math.round(finite(style?.kineticWords, 6)), 2, 9),
             variation: clamp(finite(style?.kineticVariation, 72), 0, 100) / 100,
             motion: clamp(finite(style?.kineticMotion, 55), 0, 100) / 100,
+            // "scatter" is the first version, kept for the projects made with it.
+            look: style?.kineticLook === "wall" ? "wall" : "scatter",
+            faces: style?.kineticFaces === "project" ? "project" : "mixed",
             fontScale: clamp(finite(style?.fontScale, 1), 0.1, 2),
             fontFamily: String(style?.fontFamily || "Arial, Helvetica, sans-serif"),
             positionX: clamp(finite(style?.positionX, 0), -0.25, 0.25),
@@ -319,6 +322,198 @@
         }
         return lo ? scene.first + ":" + lo : "blank";
     }
-    return { buildFrame, buildTimelineFrame, buildTimelineFrameTrusted, timelineFrameKeyTrusted,
+    // ------------------------------------------------------ wall of words
+    // Words are cut to fill one solid block, in reading order, like a printed
+    // collage: rows, and small stacks inside the rows. The camera starts on
+    // the first word and pulls back as the others land.
+    const FACES = Object.freeze({
+        tall: { css: '900 {size}px "Brat Wall Tall", Impact, "Arial Narrow", "Arial Black", sans-serif', upper: true },
+        italic: { css: 'italic 900 {size}px "Brat Wall Italic", "Arial Black", Arial, sans-serif', upper: false },
+        serif: { css: '400 {size}px "Brat Wall Serif", Georgia, serif', upper: false },
+        wide: { css: '900 {size}px "Brat Wall Wide", "Arial Black", sans-serif', upper: false }
+    });
+    const FONT_FILES = Object.freeze([
+        { family: "Brat Wall Tall", url: "assets/fonts/scene3d/Anton-Latin.woff2", descriptors: { weight: "400 900" } },
+        { family: "Brat Wall Italic", url: "assets/fonts/poster/InterTight-BlackItalic.woff2", descriptors: { style: "italic", weight: "900" } },
+        { family: "Brat Wall Serif", url: "assets/fonts/poster/YoungSerif-Regular.woff2", descriptors: { weight: "400" } },
+        { family: "Brat Wall Wide", url: "assets/fonts/scene3d/Unbounded-Latin.woff2", descriptors: { weight: "900" } },
+        { family: "Brat Wall Wide", url: "assets/fonts/scene3d/Unbounded-Cyrillic.woff2", descriptors: { weight: "900", unicodeRange: "U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116" } }
+    ].map(Object.freeze));
+    const FULL = 44, PART = 30, PAIR = 24, APART = 6, TRIES = 420, LAND = 0.17, LEAD = 0.2;     // the camera moves just before the word
+    const spring = (t, speed = 9) => t <= 0 ? 0 : t > 6 ? 1 : 1 - (1 + speed * t) * Math.exp(-speed * t);
+
+    // One stanza, one sheet: when it ends the next one starts on a clean canvas.
+    // Two short stanzas share a sheet; one that could not be read any more (a
+    // long rap verse) is cut at its lines into sheets of about the same size.
+    const pageCache = new WeakMap();
+    function stanzasOf(timeline) {
+        const marked = timeline.some(line => line?.stanzaIndex > 0), stanzas = [];
+        let last = null;
+        for (const line of timeline) {
+            const words = String(line?.text || "").trim() ? getWords(line) : [];
+            if (!words.length) { last = null; continue; }
+            const fresh = !last || (marked ? last.stanzaIndex !== line.stanzaIndex : startsNewStanza(last, line));
+            if (fresh) stanzas.push({ lines: [], count: 0 });
+            const stanza = stanzas[stanzas.length - 1];
+            stanza.lines.push({ words, end: finite(line.displayEnd, words[words.length - 1].end) });
+            stanza.count += words.length;
+            last = line;
+        }
+        return stanzas;
+    }
+    function sheetsOf(stanza) {
+        if (stanza.count <= FULL) return [stanza];
+        const parts = Math.ceil(stanza.count / PART), sheets = [];
+        let before = 0;
+        for (const line of stanza.lines) {
+            const index = Math.min(parts - 1, Math.floor((before + line.words.length / 2) / stanza.count * parts));
+            (sheets[index] ||= { lines: [], count: 0, cut: true }).lines.push(line);
+            sheets[index].count += line.words.length;
+            before += line.words.length;
+        }
+        return sheets.filter(Boolean);
+    }
+    function pagesOf(timeline) {
+        if (pageCache.has(timeline)) return pageCache.get(timeline);
+        const sheets = [];
+        for (const sheet of stanzasOf(timeline).flatMap(sheetsOf)) {
+            const last = sheets[sheets.length - 1], end = last && Math.max(...last.lines.map(line => line.end));
+            const together = last && !last.paired && !last.cut && !sheet.cut && last.count + sheet.count <= PAIR && sheet.lines[0].words[0].start - end <= APART;
+            if (together) { last.lines.push(...sheet.lines); last.count += sheet.count; last.paired = true; } else sheets.push({ ...sheet, lines: [...sheet.lines] });
+        }
+        const pages = sheets.map((sheet, id) => {
+            const words = sheet.lines.flatMap(line => line.words).sort((a, b) => a.start - b.start);
+            return { id, words, start: words[0].start, end: Math.max(...sheet.lines.map(line => line.end)) };
+        });
+        pages.forEach((item, i) => { if (pages[i + 1]) item.end = Math.min(item.end, pages[i + 1].start); });
+        pageCache.set(timeline, pages);
+        return pages;
+    }
+    function faceOf(word, index, options, seed) {
+        if (options.faces === "project") return { css: "800 {size}px " + options.fontFamily, upper: false };
+        const roll = noise(seed, "face:" + index + ":" + word.text) + (0.5 - options.variation) * 0.3;
+        return roll < 0.58 ? FACES.tall : roll < 0.75 ? FACES.italic : roll < 0.91 ? FACES.serif : FACES.wide;
+    }
+    function inkOf(ctx, word, face) {
+        const text = face.upper ? word.text.toLocaleUpperCase() : word.text;
+        ctx.font = face.css.replace("{size}", 100);
+        const box = ctx.measureText(text);
+        const left = box.actualBoundingBoxLeft || 0, right = box.actualBoundingBoxRight || box.width || 1, up = box.actualBoundingBoxAscent || 72, down = box.actualBoundingBoxDescent || 0;
+        // Thin words such as "e" or "-" keep a reasonable height.
+        const height = Math.max(up + down, 46), width = Math.max(left + right, 12);
+        return { text, face, width, height, left, up: up + (height - up - down) / 2, aspect: width / height };
+    }
+    /* Random ways of cutting the block; the best balanced one wins. */
+    function cutWall(inks, target, options, seed) {
+        const count = inks.length;
+        let best = null;
+        for (let k = 0; k < TRIES; k++) {
+            let salt = 0;
+            const roll = () => noise(seed, k + ":" + salt++);
+            const rows = [], ideal = 1.2 + roll() * 3.4;
+            for (let i = 0; i < count;) {
+                const size = Math.min(count - i, 1 + Math.floor(roll() * ideal * 1.4)), units = [];
+                for (let j = i; j < i + size;) {
+                    const left = i + size - j, stack = size > 2 && left > 1 && roll() < 0.5 ? (left > 2 && roll() < 0.35 ? 3 : 2) : 1;
+                    const list = Array.from({ length: stack }, (_, n) => j + n);
+                    units.push({ list, aspect: 1 / list.reduce((sum, n) => sum + 1 / inks[n].aspect, 0) });
+                    j += stack;
+                }
+                rows.push({ units, aspect: units.reduce((sum, unit) => sum + unit.aspect, 0) });
+                i += size;
+            }
+            const tall = rows.reduce((sum, row) => sum + 1 / row.aspect, 0);     // height for a width of 1
+            const heights = [];
+            for (const row of rows) for (const unit of row.units) for (const n of unit.list) heights.push(unit.aspect / row.aspect / inks[n].aspect);
+            const logs = heights.map(Math.log), mean = logs.reduce((a, b) => a + b, 0) / count, spread = Math.sqrt(logs.reduce((a, b) => a + (b - mean) ** 2, 0) / count);
+            const small = Math.max(0, Math.log(0.052 / Math.min(...heights))), large = Math.max(0, Math.log(Math.max(...heights) / (count < 3 ? 0.9 : 0.55)));
+            const score = Math.abs(Math.log(1 / tall / target)) * 2.6 + small * 3 + large + Math.abs(spread - (0.12 + 0.62 * options.variation)) * 0.9 + noise(seed, "tie" + k) * 0.05;
+            if (!best || score < best.score) best = { score, rows, tall };
+        }
+        return best;
+    }
+    function measureWall(ctx, words, width, height, options, seed) {
+        const inks = words.map((word, i) => inkOf(ctx, word, faceOf(word, i, options, seed)));
+        const roomW = width * 0.86, roomH = height * (height > width * 1.3 ? 0.74 : 0.82), wall = cutWall(inks, roomW / roomH, options, seed);
+        // The cut is close to the frame; a small stretch makes it exact.
+        const squeeze = clamp(roomH / (roomW * wall.tall), 0.82, 1.22), full = roomW * wall.tall * squeeze, fit = Math.min(1, roomH / full) * options.fontScale;
+        const w = roomW * fit, gap = Math.min(width, height) * 0.011;
+        const left = width * (0.5 + options.positionX) - w / 2, nodes = [];
+        let y = height * (0.5 + options.verticalPosition) - full * fit / 2;
+        const boxed = words.length > 5 ? Math.floor(noise(seed, "boxed") * words.length) : -1;
+        for (const row of wall.rows) {
+            const h = w / row.aspect * squeeze;
+            let x = left;
+            for (const unit of row.units) {
+                const uw = w * unit.aspect / row.aspect;
+                let top = y;
+                for (const n of unit.list) {
+                    const ink = inks[n], cell = uw / ink.aspect * squeeze, side = Math.max(gap, Math.min(h * 0.09, uw * 0.12)), box = { x: x + side / 2, y: top + gap / 2, width: Math.max(1, uw - side), height: Math.max(1, cell - gap) };
+                    const pad = n === boxed ? Math.min(box.height, box.width) * 0.09 : 0;
+                    nodes.push({ text: ink.text, start: words[n].start, end: words[n].end, font: ink.face.css.replace("{size}", 100), box, boxed: n === boxed, accent: n !== boxed && noise(seed, "tint:" + n) < 0.16,
+                        ink, scaleX: (box.width - pad * 2) / ink.width, scaleY: (box.height - pad * 2) / ink.height, from: noise(seed, "from:" + n) });
+                    top += cell;
+                }
+                x += uw;
+            }
+            y += h;
+        }
+        // One camera position for each word: everything said so far, centred and
+        // as large as it fits. After the last word the whole wall is shown.
+        const views = [], bounds = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
+        const closest = 1 + 2.1 * options.motion;
+        nodes.map((node, i) => i).sort((a, b) => nodes[a].start - nodes[b].start).forEach(i => {
+            const { box } = nodes[i];
+            bounds.l = Math.min(bounds.l, box.x); bounds.r = Math.max(bounds.r, box.x + box.width); bounds.t = Math.min(bounds.t, box.y); bounds.b = Math.max(bounds.b, box.y + box.height);
+            const zoom = clamp(Math.min(width * 0.84 / (bounds.r - bounds.l), height * 0.8 / (bounds.b - bounds.t)), 1, closest), k = Math.min(1, options.motion * 3);
+            views.push({ start: nodes[i].start - LEAD, x: width / 2 + ((bounds.l + bounds.r) / 2 - width / 2) * k, y: height / 2 + ((bounds.t + bounds.b) / 2 - height / 2) * k, zoom });
+        });
+        views.push({ start: views[views.length - 1].start + LEAD + 0.45, x: width / 2, y: height / 2, zoom: 1 });
+        return { nodes, views };
+    }
+    function buildWallFrame(ctx, timeline, time, width, height, style, seed = 1337) {
+        const empty = { nodes: [], camera: { x: width / 2, y: height / 2, zoom: 1, turn: 0 } };
+        if (!ctx || !(width > 0) || !(height > 0) || !Array.isArray(timeline)) return empty;
+        const options = normalize(style), page = pagesOf(timeline).findLast(item => time >= item.start);
+        if (!page || time >= page.end) return empty;
+        let cache = geometryCache.get(ctx);
+        if (!cache) geometryCache.set(ctx, cache = new Map());
+        const key = "wall" + JSON.stringify([seed, page.id, width, height, options, page.words.map(word => [word.text, word.start])]);
+        let wall = cache.get(key);
+        if (!wall) {
+            wall = measureWall(ctx, page.words, width, height, options, seed + ":wall:" + page.id);
+            if (cache.size >= 12) cache.delete(cache.keys().next().value);
+            cache.set(key, wall);
+        }
+        const camera = { x: wall.views[0].x, y: wall.views[0].y, zoom: wall.views[0].zoom, turn: options.motion * 0.022 * Math.sin((time - page.start) * 0.55 + page.id) };
+        for (let i = 1; i < wall.views.length && wall.views[i].start < time; i++) {
+            const a = wall.views[i - 1], b = wall.views[i], s = spring(time - b.start);
+            camera.x += (b.x - a.x) * s; camera.y += (b.y - a.y) * s; camera.zoom += (b.zoom - a.zoom) * s;
+        }
+        const nodes = wall.nodes.filter(node => time >= node.start).map(node => {
+            const t = clamp((time - node.start) / LAND, 0, 1), left = options.motion ? Math.pow(1 - t, 3) * options.motion : 0, side = node.from < 0.5 ? -1 : 1;
+            return { ...node, sung: time < node.end, pop: 1 + left * 0.55, dx: node.from % 0.5 < 0.25 ? side * left * node.box.width * 0.5 : 0, dy: node.from % 0.5 >= 0.25 ? side * left * node.box.height * 0.6 : 0, turn: side * left * 0.12 };
+        });
+        return { nodes, camera };
+    }
+    function drawWall(ctx, frame, width, height, { ink, accent, paper }) {
+        const { camera } = frame;
+        ctx.save();
+        ctx.translate(width / 2, height / 2); ctx.rotate(camera.turn); ctx.scale(camera.zoom, camera.zoom); ctx.translate(-camera.x, -camera.y);
+        ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+        for (const node of frame.nodes) {
+            const { box } = node;
+            ctx.save();
+            ctx.translate(box.x + box.width / 2 + node.dx, box.y + box.height / 2 + node.dy); ctx.rotate(node.turn); ctx.scale(node.pop, node.pop);
+            if (node.boxed) { ctx.fillStyle = accent; ctx.fillRect(-box.width / 2, -box.height / 2, box.width, box.height); }
+            ctx.fillStyle = node.boxed ? paper : node.accent || node.sung ? accent : ink;
+            ctx.scale(node.scaleX, node.scaleY);
+            ctx.font = node.font;
+            ctx.fillText(node.text, node.ink.left - node.ink.width / 2, node.ink.up - node.ink.height / 2);
+            ctx.restore();
+        }
+        ctx.restore();
+    }
+    return { FONT_FILES, buildWallFrame, drawWall, pagesOf, buildFrame, buildTimelineFrame, buildTimelineFrameTrusted, timelineFrameKeyTrusted,
         clearGeometryCache, getWords, normalize, rowCounts };
 });

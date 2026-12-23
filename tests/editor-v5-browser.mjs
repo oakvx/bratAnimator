@@ -54,8 +54,11 @@ try {
         BratEditorNav.openTab('canvas');
         const tab = document.querySelector('.editor-tab[aria-selected="true"]');
         auditAssert(tab?.dataset.openTab === 'style', `wrong tab ${tab?.dataset.openTab}`);
-        auditAssert(!document.getElementById('section-canvas').hidden && !document.getElementById('section-design').hidden, 'style sections hidden');
-        auditAssert(document.getElementById('section-lyrics').hidden, 'text section still visible');
+        auditAssert(!document.getElementById('step-style').hidden, 'style step hidden');
+        auditAssert(document.getElementById('step-text').hidden, 'text step still visible');
+        BratEditorNav.openTab('timeline');
+        auditAssert(document.querySelector('.editor-tab[aria-selected="true"]').dataset.openTab === 'text', 'the old timeline tab lost its home');
+        BratEditorNav.openTab('canvas');
         auditAssert(document.querySelectorAll('.editor-tab').length === 4, 'expected 4 tabs');
         BratEditorNav.openTab('lyrics');
         return tab.dataset.openTab;
@@ -64,20 +67,19 @@ try {
         if (!panel.classList.contains('hidden')) togglePanelBtn.click();
         auditAssert(panel.classList.contains('hidden'), 'panel did not hide');
         auditAssert(togglePanelBtn.getAttribute('aria-checked') === 'false', 'panel menu check stale');
-        const view = [...document.querySelectorAll('#editorMenuBar > [aria-haspopup="true"]')][2];
+        const view = [...document.querySelectorAll('#editorMenuBar > [aria-haspopup="true"]')][0];
         view.click();
         auditAssert(view.getAttribute('aria-expanded') === 'true', 'view menu did not open');
-        document.getElementById('textSettingsBtn').click();
+        document.querySelector('#editorMenuBar [data-win7-command="snapshot"]').click();
         auditAssert(view.getAttribute('aria-expanded') === 'false', 'menu stayed open');
         auditAssert(!panel.classList.contains('hidden'), 'panel still hidden');
-        auditAssert(document.querySelector('.editor-tab[aria-selected="true"]').dataset.openTab === 'style', 'wrong tab');
-        document.querySelector('#editorMenuBar [data-win7-command="snapshot"]').click();
         auditAssert(document.querySelector('.editor-tab[aria-selected="true"]').dataset.openTab === 'export', 'snapshot did not open export tab');
         document.querySelector('#editorMenuBar .lang-btn[data-lang="it"]').click();
         auditAssert(document.documentElement.lang === 'it', 'language menu failed');
         auditAssert(document.querySelector('#editorMenuBar .lang-btn[data-lang="it"]').getAttribute('aria-checked') === 'true', 'language check stale');
         auditAssert(document.querySelector('.editor-tab[aria-selected="true"]').dataset.openTab === 'export', 'language switch changed the active tab');
-        auditAssert(document.querySelector('#section-lyrics > .section-title').textContent.trim() === 'Trova il testo', `section title not localized: ${document.querySelector('#section-lyrics > .section-title').textContent}`);
+        const heading = document.querySelector('#step-export [data-i18n="outTitle"]').textContent.trim();
+        auditAssert(heading === 'Crea il video', `step title not localized: ${heading}`);
         document.querySelector('#editorMenuBar .lang-btn[data-lang="en"]').click();
         BratEditorNav.openTab('lyrics');
         return 'ok';
@@ -115,6 +117,65 @@ try {
         document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', code: 'KeyZ', ctrlKey: true, bubbles: true, cancelable: true }));
         return { before, after };
     }));
+    await test('everything that replaces the words or the look can be undone', () => evaluate(() => {
+        const words = '[00:01.00] mine\n[00:03.00] do not lose me';
+        for (const id of ['starterLrcBtn', 'loadDemoBtn', 'randomStyleBtn']) {
+            lyricsInput.value = words; lyricsInput.dispatchEvent(new Event('input', { bubbles: true }));
+            const steps = state.undoStack.length, look = JSON.stringify(state.style);
+            document.getElementById(id).click();
+            auditAssert(state.undoStack.length === steps + 1, `${id} is not one undo step`);
+            document.getElementById('undoBtn').click();
+            auditAssert(lyricsInput.value.includes('do not lose me'), `${id} lost the words`);
+            auditAssert(JSON.stringify(state.style) === look, `${id} kept its look`);
+        }
+        return 'ok';
+    }));
+    await test('the Style step shows a general control only where it changes the picture', () => evaluate(async () => {
+        BratStudio.show('editor');
+        lyricsInput.value = '[00:00.50] stanotte resto qui con te\n[00:02.50] le luci si accendono piano\n[00:04.60] balliamo ancora\n[00:06.50] fino a domani';
+        rebuildTimelineFromCurrentInputs();
+        const changes = {
+            blurInput: { blur: 4 }, verticalPositionInput: { verticalPosition: 0.2 }, stretchInput: { stretch: 1.4 }, letterSpacingInput: { letterSpacing: 12 }, lineSpacingInput: { lineSpacing: 1.4 },
+            backgroundFillTypeSelect: { backgroundFill: { type: 'linear', color2: '#00ffff', angle: 90 } }, colorSwapEnabledCheckbox: look => ({ colorSwap: { enabled: !look.colorSwap.enabled, unit: 'line', interval: 1 } }),
+            fontFamilySelect: { fontFamily: 'Georgia, serif' }
+        };
+        const picture = () => [2.95, 3.2, 4.9].map(time => {
+            renderPreviewAt(time);
+            const pixels = previewCanvas.getContext('2d').getImageData(0, 0, previewCanvas.width, previewCanvas.height).data;
+            let sum = 0;
+            for (let i = 0; i < pixels.length; i += 4) sum = (sum * 31 + pixels[i] * 7 + pixels[i + 1] * 3 + pixels[i + 2]) | 0;
+            return sum;
+        }).join();
+        const wrong = [];
+        for (const type of ['brat', 'elastic', 'cinematic', 'karaoke', 'collage', 'poster', 'words']) {
+            applyVideoType(type, {});
+            BratEditorNav.openTab('style');
+            document.querySelectorAll('#panel .editor-section.active details').forEach(node => { node.open = true; });
+            await document.fonts.ready;
+            await new Promise(resolve => setTimeout(resolve, 250));
+            const look = structuredClone(state.style), before = picture();
+            auditAssert(picture() === before, type + ' does not repeat');
+            for (const [id, change] of Object.entries(changes)) {
+                const visible = document.getElementById(id).getClientRects().length > 0;
+                writeStyleControls({ ...structuredClone(look), ...(typeof change === 'function' ? change(look) : change) }, state.animationMode);
+                if ((picture() !== before) !== visible) wrong.push(type + ' ' + id + (visible ? ' does nothing' : ' is hidden but works'));
+            }
+            writeStyleControls(look, state.animationMode);
+        }
+        auditAssert(!wrong.length, wrong.join(' · '));
+        return 'ok';
+    }));
+    await test('the car scene shows how to credit its author, the others do not', () => evaluate(async () => {
+        const credit = document.getElementById('sceneCredit');
+        for (const [type, shown] of [['drive', true], ['city', false], ['brat', false]]) {
+            applyVideoType(type, {});
+            BratEditorNav.openTab('style');
+            await new Promise(resolve => setTimeout(resolve, 60));
+            auditAssert(credit.getClientRects().length > 0 === shown, type);
+        }
+        auditAssert(/Eric Chadwick.*CC BY 4\.0/.test(credit.textContent), credit.textContent);
+        return 'ok';
+    }));
     await test('menubar keys stay inside the menu and arrows walk the submenu', () => evaluate(() => {
         const key = (target, k) => target.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k === ' ' ? 'Space' : k, bubbles: true, cancelable: true }));
         const file = document.querySelector('#editorMenuBar > [aria-haspopup="true"]');
@@ -136,18 +197,22 @@ try {
         BratEditorWindow.menu.close();
         return 'ok';
     }));
-    await test('fresh startup and simple/advanced preference', () => evaluate(() => {
-        if (document.body.dataset.uiMode !== 'simple') throw new Error(`Fresh users should start simple, got ${document.body.dataset.uiMode}`);
-        const select = document.getElementById('editorModeSelect'); select.value = 'advanced'; select.dispatchEvent(new Event('change', { bubbles: true }));
-        if (document.body.dataset.uiMode !== 'advanced' || localStorage.getItem('bratAnimator.editorMode') !== 'advanced') throw new Error('advanced mode not persisted');
-        return { mode: document.body.dataset.uiMode };
+    await test('fresh startup shows the first step, short, with the rest folded away', () => evaluate(() => {
+        BratEditorNav.openTab('type');
+        const cards = [...document.querySelectorAll('#typeGallery .type-card')];
+        auditAssert(cards.length === 31, `${cards.length} cards`);
+        auditAssert(cards.filter(card => card.getAttribute('aria-pressed') === 'true').length === 1, 'exactly one type is chosen');
+        document.getElementById('stepNextBtn').click();
+        auditAssert(document.querySelector('.editor-tab[aria-selected="true"]').dataset.openTab === 'text', 'next did not move on');
+        const open = [...document.querySelectorAll('#step-type details[open], #step-text details[open]')].map(node => node.id || node.className);
+        auditAssert(open.length === 0, `folded parts are open: ${open}`);
+        return { cards: cards.length };
     }));
     await evaluate(() => {
         window.auditAssert = (condition, detail) => { if (!condition) throw new Error(detail); };
         window.auditInput = (id, value, event = 'change') => { const input = document.getElementById(id); if (input.type === 'checkbox') input.checked = value; else input.value = String(value); input.dispatchEvent(new Event(event, { bubbles: true })); };
         window.auditHash = canvas => { let hash = 2166136261; for (const byte of canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data) hash = Math.imul(hash ^ byte, 16777619); return hash >>> 0; };
         window.auditDownload = action => new Promise((resolve, reject) => { const timer = setTimeout(() => reject(new Error(`download timeout: ${exportStatus.textContent} / ${document.getElementById('packageStatus').textContent}`)), 30000); downloadBlob = (blob, filename) => { clearTimeout(timer); window.auditLastDownload = { blob, filename }; resolve({ blob, filename }); }; action(); });
-        auditInput('editorModeSelect', 'advanced');
         stopPlayback();
         restoreProjectSettings(BratCore.migrateProjectPayload({ version: 5, lyrics: '[00:00.00] this first phrase is intentionally long enough to wrap across several visual rows in the preview and remain readable\n[00:02.00] second phrase\n[00:04.00] final phrase', style: { fontScale: 1, blur: 0, lyricsMode: 'brat', safeZones: false }, animationMode: 'line', exportSize: '720', exportFps: '24', formatPreset: 'square', seed: 1234 }));
         startFromZeroCheckbox.checked = false; useAudioTimingCheckbox.checked = false; includeAudioInExportCheckbox.checked = false;
@@ -271,11 +336,11 @@ try {
         await evaluate(() => { window.auditReloadMarker = true; });
         await cdp('Page.reload', { ignoreCache: true }); await poll(() => !window.auditReloadMarker && document.readyState === 'complete' && !!window.BratEditor, 'reload');
         await evaluate(() => window.BratStudio.show('editor'));
-        return evaluate(() => { const result = { language: document.documentElement.lang, mode: document.body.dataset.uiMode, savedLanguage: localStorage.getItem('bratAnimator.language'), savedMode: localStorage.getItem('bratAnimator.editorMode') }; auditAssert(result.language === 'it' && result.mode === 'advanced', `preferences lost on reload: ${JSON.stringify(result)}`); return result; });
+        return evaluate(() => { const result = { language: document.documentElement.lang, savedLanguage: localStorage.getItem('bratAnimator.language') }; auditAssert(result.language === 'it', `preferences lost on reload: ${JSON.stringify(result)}`); return result; });
     });
     for (const [label, width, height, mobile] of [['desktop', 1440, 1000, false], ['mobile', 390, 844, true], ['narrow', 320, 844, true]]) {
         await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
-        await test(`${label} v5 settings fit viewport`, () => evaluate(async width => { BratEditorNav.openTab('design'); document.getElementById('textSettings').scrollIntoView({ block: 'start', behavior: 'instant' }); window.dispatchEvent(new Event('resize')); await document.fonts.ready; await Promise.all(document.getAnimations().filter(animation => Number.isFinite(animation.effect?.getTiming().iterations)).map(animation => animation.finished.catch(() => {}))); await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); const offenders = [...document.querySelectorAll('body *')].filter(node => { const rect = node.getBoundingClientRect(); return rect.width > 0 && rect.right > width + 1; }).slice(0, 8).map(node => ({ tag: node.tagName, id: node.id, class: node.className, right: node.getBoundingClientRect().right })); auditAssert(document.documentElement.scrollWidth <= width + 1, `horizontal overflow ${document.documentElement.scrollWidth}/${width}: ${JSON.stringify(offenders)}`); for (const id of ['editorModeSelect','styleScopeSelect','phraseSelect','fontScaleInput','entranceModeSelect','randomAngleInput']) { const node = document.getElementById(id); const rect = node.getBoundingClientRect(); auditAssert(rect.width > 0 && rect.left >= -1 && rect.right <= innerWidth + 1, `clipped ${id}: ${JSON.stringify(rect.toJSON())}`); } return { width: innerWidth, scrollWidth: document.documentElement.scrollWidth }; }, width));
+        await test(`${label} v5 settings fit viewport`, () => evaluate(async width => { BratEditorNav.openTab('design'); document.getElementById('textSettings').scrollIntoView({ block: 'start', behavior: 'instant' }); window.dispatchEvent(new Event('resize')); await document.fonts.ready; await Promise.all(document.getAnimations().filter(animation => Number.isFinite(animation.effect?.getTiming().iterations)).map(animation => animation.finished.catch(() => {}))); await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); const offenders = [...document.querySelectorAll('body *')].filter(node => { const rect = node.getBoundingClientRect(); return rect.width > 0 && rect.right > width + 1; }).slice(0, 8).map(node => ({ tag: node.tagName, id: node.id, class: node.className, right: node.getBoundingClientRect().right })); auditAssert(document.documentElement.scrollWidth <= width + 1, `horizontal overflow ${document.documentElement.scrollWidth}/${width}: ${JSON.stringify(offenders)}`); for (const id of ['styleScopeSelect','phraseSelect','fontScaleInput','entranceModeSelect','randomAngleInput']) { const node = document.getElementById(id); const rect = node.getBoundingClientRect(); node.closest('details') && (node.closest('details').open = true); auditAssert(rect.width > 0 && rect.left >= -1 && rect.right <= innerWidth + 1, `clipped ${id}: ${JSON.stringify(rect.toJSON())}`); } return { width: innerWidth, scrollWidth: document.documentElement.scrollWidth }; }, width));
         const screenshot = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }); const screenshotPath = path.join(artifacts, `${label}-editor-v5.png`); await writeFile(screenshotPath, Buffer.from(screenshot.data, 'base64')); console.log(`Screenshot: ${screenshotPath}`);
     }
     await test('no uncaught JavaScript errors', async () => { assert.deepEqual(runtimeErrors, []); return runtimeErrors; });

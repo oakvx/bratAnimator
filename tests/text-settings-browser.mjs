@@ -106,19 +106,18 @@ try {
         state.pausedElapsedSec = 5;
         renderPreviewAt(5);
     });
-    await test('both settings triggers reopen hidden panel and focus text size', () => evaluate(() => {
-        for (const id of ['textSettingsBtn', 'stageTextSettingsBtn']) {
-            BratEditorNav.openTab('lyrics');
-            if (!panel.classList.contains('hidden')) togglePanelBtn.click();
-            document.getElementById(id).click();
-            auditAssert(!panel.classList.contains('hidden'), `${id} left panel hidden`);
-            auditAssert(document.getElementById('section-design').classList.contains('active'), `${id} opened wrong tab`);
-            auditAssert(document.getElementById('tab-style').getAttribute('aria-selected') === 'true', 'style aria-selected stale');
-            auditAssert(document.activeElement === fontScaleInput, `${id} did not focus slider`);
-            auditAssert(togglePanelBtn.getAttribute('aria-expanded') === 'true', 'panel aria-expanded stale');
-            auditAssert(document.getElementById(id).getAttribute('aria-controls') === 'textSettings', 'trigger target missing');
-        }
-        return ['header', 'stage'];
+    await test('the text settings command reopens a hidden panel and focuses text size', () => evaluate(() => {
+        BratEditorNav.openTab('lyrics');
+        if (!panel.classList.contains('hidden')) togglePanelBtn.click();
+        const input = document.getElementById('commandPaletteInput');
+        document.getElementById('commandPaletteBtn').click();
+        input.value = 'text settings'; input.dispatchEvent(new Event('input', { bubbles: true }));
+        document.querySelector('#commandPaletteList button').click();
+        auditAssert(!panel.classList.contains('hidden'), 'panel left hidden');
+        auditAssert(document.getElementById('tab-style').getAttribute('aria-selected') === 'true', 'wrong step');
+        auditAssert(document.activeElement === fontScaleInput, 'did not focus slider');
+        auditAssert(togglePanelBtn.getAttribute('aria-expanded') === 'true', 'panel aria-expanded stale');
+        return document.activeElement.id;
     }));
     await test('10% updates preview, output, autosave and project restore', () => evaluate(async () => {
         const baseline = auditHash(previewCanvas);
@@ -262,10 +261,10 @@ try {
         return results;
     }));
     const locales = {
-        en: { settings: 'settings', textSettings: 'text settings', textSize: 'text size', smallerText: 'smaller text', largerText: 'larger text', resetTextSettings: 'reset text' },
-        it: { settings: 'impostazioni', textSettings: 'impostazioni testo', textSize: 'dimensione testo', smallerText: 'riduci testo', largerText: 'ingrandisci testo', resetTextSettings: 'ripristina testo' },
-        ru: { settings: 'настройки', textSettings: 'настройки текста', textSize: 'размер текста', smallerText: 'уменьшить текст', largerText: 'увеличить текст', resetTextSettings: 'сбросить настройки текста' },
-        zh: { settings: '设置', textSettings: '文字设置', textSize: '文字大小', smallerText: '缩小文字', largerText: '放大文字', resetTextSettings: '重置文字设置' }
+        en: { size: 'Size', textSettings: 'text settings', textSize: 'text size', smallerText: 'smaller text', largerText: 'larger text', resetTextSettings: 'reset text' },
+        it: { size: 'Grandezza', textSettings: 'impostazioni testo', textSize: 'dimensione testo', smallerText: 'riduci testo', largerText: 'ingrandisci testo', resetTextSettings: 'ripristina testo' },
+        ru: { size: 'Размер', textSettings: 'настройки текста', textSize: 'размер текста', smallerText: 'уменьшить текст', largerText: 'увеличить текст', resetTextSettings: 'сбросить настройки текста' },
+        zh: { size: '大小', textSettings: '文字设置', textSize: '文字大小', smallerText: '缩小文字', largerText: '放大文字', resetTextSettings: '重置文字设置' }
     };
     for (const [label, width, height, mobile] of [['desktop', 1440, 900, false], ['mobile', 390, 844, true], ['narrow', 320, 844, true]]) {
         await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
@@ -273,44 +272,26 @@ try {
         for (const [language, expected] of Object.entries(locales)) {
             await test(`${label} ${language} localized settings fit viewport`, () => evaluate(async (language, expected, viewportWidth) => {
                 document.querySelector(`[data-lang="${language}"]`).click();
-                // On 320px screens the topbar intentionally hides its
-                // settings control; the stage retains a visible equivalent.
-                const visibleSettingsTrigger = 'stageTextSettingsBtn';
-                if (visibleSettingsTrigger === 'stageTextSettingsBtn') {
-                    const stageButton = document.getElementById(visibleSettingsTrigger);
-                    stageButton.scrollIntoView({ behavior: 'instant', block: 'center' });
-                    const stageRect = stageButton.getBoundingClientRect();
-                    auditAssert(stageRect.width > 0 && stageRect.top >= 0 && stageRect.bottom <= innerHeight, 'mobile stage settings button cannot be reached');
-                }
-                document.getElementById(visibleSettingsTrigger).click();
+                BratEditorNav.openTab('text');
+                BratEditorNav.openTab('design');
+                document.getElementById('textSettings').scrollIntoView({ block: 'start', behavior: 'instant' });
                 window.dispatchEvent(new Event('resize'));
                 await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-                auditAssert(document.getElementById('textSettingsBtn').textContent === expected.textSettings, 'menu translation missing');
-                auditAssert(document.getElementById('stageTextSettingsBtn').textContent === expected.textSettings, 'stage translation missing');
                 auditAssert(document.querySelector('#textSettings legend').textContent === expected.textSettings, 'legend translation missing');
-                auditAssert(document.querySelector('label[for="fontScaleInput"]').textContent === expected.textSize, 'size label translation missing');
+                auditAssert(document.querySelector('label[for="fontScaleInput"]').textContent === expected.size, 'size label translation missing');
                 auditAssert(textSizeDecreaseBtn.getAttribute('aria-label') === expected.smallerText, 'decrease aria-label untranslated');
                 auditAssert(textSizeIncreaseBtn.getAttribute('aria-label') === expected.largerText, 'increase aria-label untranslated');
                 auditAssert(resetTextSettingsBtn.textContent === expected.resetTextSettings, 'reset translation missing');
                 auditAssert(document.querySelector('.text-size-presets').getAttribute('aria-label') === expected.textSize, 'preset aria-label untranslated');
                 for (const id of fontScaleInput.getAttribute('aria-describedby').split(/\s+/)) auditAssert(Boolean(document.getElementById(id)?.textContent), `missing description ${id}`);
-                const trigger = document.getElementById(visibleSettingsTrigger);
-                const rect = trigger.getBoundingClientRect();
-                const legend = document.querySelector('#textSettings legend').getBoundingClientRect();
-                const header = document.getElementById('editorToolbar').getBoundingClientRect();
-                // The stage trigger scrolls out of view when it opens text
-                // settings far below the preview. That is expected behavior:
-                // don't require both distant elements to remain in the viewport.
-                auditAssert(rect.width > 0 && rect.left >= -1 && rect.right <= innerWidth + 1 &&
-                    (visibleSettingsTrigger !== 'textSettingsBtn' || (rect.top >= -1 && rect.bottom <= innerHeight + 1)),
-                    `clipped settings trigger: ${JSON.stringify(rect.toJSON())}`);
-                auditAssert(legend.top >= header.bottom - 1 && legend.bottom <= innerHeight, `settings legend behind header: ${JSON.stringify({ legend: legend.toJSON(), header: header.toJSON() })}`);
-                auditAssert(trigger.scrollWidth <= trigger.clientWidth + 1, 'settings trigger text clipped');
+                const slider = fontScaleInput.getBoundingClientRect();
+                auditAssert(slider.width > 60 && slider.left >= -1 && slider.right <= innerWidth + 1 && slider.top >= 0 && slider.bottom <= innerHeight,
+                    `text size cannot be reached: ${JSON.stringify(slider.toJSON())}`);
                 auditAssert(innerWidth <= viewportWidth + 1 && document.documentElement.scrollWidth <= viewportWidth + 1, JSON.stringify({ requestedWidth: viewportWidth, width: innerWidth, scrollWidth: document.documentElement.scrollWidth }));
-                return { width: innerWidth, scrollWidth: document.documentElement.scrollWidth, trigger: rect.toJSON(), language: document.documentElement.lang };
+                return { width: innerWidth, scrollWidth: document.documentElement.scrollWidth, language: document.documentElement.lang };
             }, language, expected, width));
         }
-        await evaluate(() => { document.querySelector('[data-lang="en"]').click(); document.getElementById('textSettingsBtn').click(); auditInput('fontScaleInput', 50); });
+        await evaluate(() => { document.querySelector('[data-lang="en"]').click(); BratEditorNav.openTab('design'); document.getElementById('textSettings').scrollIntoView(); auditInput('fontScaleInput', 50); });
         await new Promise(resolve => setTimeout(resolve, 180));
         const screenshot = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
         const screenshotPath = path.join(artifacts, `${label}-text-settings.png`);
@@ -329,15 +310,15 @@ try {
         try {
             window.BratI18n.applyLanguage('it');
             await new Promise(resolve => setTimeout(resolve, 30));
-            auditAssert(document.getElementById('cleanLrcBtn').textContent === 'pulisci LRC', 'legacy UI remains English');
+            auditAssert(document.getElementById('autoContrastBtn').textContent === 'Sistemalo tu' && document.getElementById('backgroundTargetSelect').options[0].textContent === 'sfondo', 'legacy UI remains English');
             auditAssert(document.getElementById('tiltedElasticBtn').textContent === 'preset inclinato elastico', 'v5 UI untranslated');
-            auditAssert(document.getElementById('stageZoomInBtn').getAttribute('aria-label') === 'aumenta zoom anteprima', 'accessible UI untranslated');
+            auditAssert(document.getElementById('stageZoomInBtn').textContent === 'Anteprima più grande', 'accessible UI untranslated');
             auditAssert(lyricsInput.value === originalLyrics && plainLyricsInput.value === originalPlainLyrics, 'editable lyrics changed during translation');
             auditAssert(song.textContent === 'green' && title.textContent === 'play' && preset.textContent === 'help', 'user labels were translated');
             for (const language of ['en', 'ru', 'zh', 'it', 'en']) {
                 window.BratI18n.applyLanguage(language);
                 await new Promise(resolve => setTimeout(resolve, 10));
-                auditAssert(document.getElementById('cleanLrcBtn').textContent === (language === 'it' ? 'pulisci LRC' : 'clean LRC'), `${language} did not reverse unkeyed Italian labels`);
+                auditAssert(document.getElementById('backgroundTargetSelect').options[0].textContent === (language === 'it' ? 'sfondo' : 'background'), `${language} did not reverse unkeyed Italian labels`);
                 auditAssert(lyricsInput.value === originalLyrics && song.textContent === 'green' && title.textContent === 'play', 'language switch changed user content');
             }
             return { language: document.documentElement.lang, lyricsUnchanged: true, userLabelsUnchanged: true };

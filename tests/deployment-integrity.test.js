@@ -21,7 +21,7 @@ test("all local stylesheet/script entrypoint assets exist and are available offl
         assert.ok(fs.existsSync(path.join(root,asset)),asset+" missing from filesystem");
         assert.ok(cached.has(asset),asset+" missing from offline cache");
     }
-    assert.ok(cached.has("assets/js/editor-templates.js"));
+    assert.ok(cached.has("assets/js/video-types.js"));
     assert.ok(cached.has("assets/js/export-preflight.js"));
 });
 

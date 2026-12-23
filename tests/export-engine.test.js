@@ -268,3 +268,31 @@ test("fast export reuses certified canvas pixels without skipping timestamps or 
         Plan.frameAt(plan, index).timestamp, key ?? "dynamic-" + index, index % 8 === 0
     ]));
 });
+
+test("the fallback recording keeps pace with the music on a slow computer and draws every frame on a fast one", async () => {
+    class MediaRecorder {
+        constructor() { this.state = "inactive"; this.mimeType = "video/webm"; }
+        start() { this.state = "recording"; }
+        stop() { this.state = "inactive"; this.ondataavailable?.({ data: new Blob(["x"]) }); this.onstop?.(); }
+        static isTypeSupported() { return true; }
+    }
+    const canvas = { width: 64, height: 64, captureStream: () => ({ addTrack() {}, getTracks: () => [] }) };
+    const record = async cost => {
+        const plan = Plan.create({ width: 64, height: 64, fps: 20, start: 2, end: 3 }), times = [], told = [];
+        const began = performance.now();
+        const result = await Engine.renderRealtime({ plan, canvas, context: {}, environment: { MediaRecorder }, onProgress: step => told.push(step.percent),
+            renderFrame: async (_, width, height, time) => { times.push(time); await new Promise(resolve => setTimeout(resolve, cost)); } });
+        assert.equal(result.extension, "webm");
+        return { times: times.slice(1), told, took: performance.now() - began };
+    };
+    const fast = await record(0), slow = await record(180);
+    assert.ok(fast.times.length >= 17, fast.times.length + " frames"); // 20 when nothing else keeps the computer busy
+    assert.ok(slow.times.length < 10, slow.times.length + " frames");
+    assert.ok(slow.took < 1900, "one second of music took " + slow.took + " ms");
+    for (const run of [fast, slow]) {
+        assert.equal(run.times[0], 2);
+        assert.equal(run.times.at(-1), 2.95);
+        assert.ok(run.times.every((time, i) => !i || time > run.times[i - 1]));
+        assert.equal(run.told.at(-1), 100);
+    }
+});

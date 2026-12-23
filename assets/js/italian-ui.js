@@ -71,86 +71,33 @@
         "Unlock the track before editing its clips.": "Sblocca la traccia prima di modificarne le clip.",
         "Unlock this track first.": "Prima sblocca questa traccia.",
         // intestazioni e descrizioni dei gruppi creati da editor-layout.js
-        "Find lyrics": "Trova il testo",
-        "Search a song": "Cerca una canzone",
-        "Use a provider or paste a song link; the resulting lyrics can be edited in the next tab.": "Scegli una fonte o incolla il link di una canzone; il testo trovato si modifica nella sezione successiva.",
-        "Lyrics & timing": "Testo e tempi",
-        "Projects & backups": "Progetti e backup",
-        "Style & effects": "Stile ed effetti",
-        "Canvas & format": "Area video e formato",
         "Export": "Esporta",
         "Timeline & tracks": "Timeline e tracce",
-        "Source text": "Testo di partenza",
-        "Paste, import or normalize time-coded lyrics.": "Incolla, importa o normalizza un testo con i tempi.",
-        "Phrase editor": "Editor delle frasi",
-        "Fine-tune individual lines and generate timestamps.": "Rifinisci le singole righe e genera i timestamp.",
-        "Timing reference": "Riferimento per i tempi",
-        "Use local audio/video to analyze beats and align the lyrics.": "Usa un audio o video locale per analizzare i battiti e allineare il testo.",
-        "Synchronize & playback": "Sincronizza e riproduci",
-        "Looks & animation": "Aspetto e animazione",
-        "Typography": "Tipografia",
-        "Colors & effects": "Colori ed effetti",
-        "Lyric animation": "Animazione del testo",
-        "Background media": "Sfondo",
-        "Presets & utilities": "Preset e strumenti",
-        "Output shape": "Formato di uscita",
-        "Use the same aspect ratio for the preview and the video export.": "Anteprima ed esportazione usano le stesse proporzioni.",
-        "Safe zones & preview": "Zone sicure e anteprima",
         "Import & organize tracks": "Importa e organizza le tracce",
-        "Use local video, image and audio files. Tracks are rendered from back to front.": "Usa file video, immagine e audio locali. Le tracce si sovrappongono dal fondo verso l'alto.",
         "Select & arrange clips": "Seleziona e disponi le clip",
         "Audio properties": "Proprietà audio",
-        "Track/clip gain, fade-in, fade-out and soundtrack playback.": "Volume di traccia e clip, dissolvenze in entrata e uscita, riproduzione della colonna sonora.",
         "Visual properties": "Proprietà visive",
-        "Edit overlays, position, scale, rotation and opacity.": "Modifica sovrapposizioni, posizione, scala, rotazione e opacità.",
-        "Import media, arrange clips and choose the properties of the selected layer. All changes are stored locally.": "Importa i media, disponi le clip e scegli le proprietà del livello selezionato. Tutto resta salvato in questo browser.",
-        "Media files remain in this browser. File limit: 512 MiB each.": "I file restano in questo browser. Limite: 512 MiB per file.",
-        "Output settings": "Impostazioni di uscita",
-        "Choose the destination format, resolution, frame rate and optional legacy audio.": "Scegli formato, risoluzione, fotogrammi al secondo e l'audio facoltativo.",
-        "Render & download": "Genera e scarica",
-        "Preflight checks": "Controlli prima dell'esportazione",
-        "Advanced browser/codec checks; review these if an export fails.": "Controlli avanzati su browser e codec: guardali se un'esportazione non riesce.",
-        "Export your current arrangement as video or still frames. Timing and audio are taken from the same timeline.": "Esporta il montaggio come video o come fotogrammi. Tempi e audio vengono dalla stessa timeline.",
-        "Audio/video tracks are mixed automatically. Legacy Timing audio is optional.": "Le tracce audio e video vengono mixate in automatico. L'audio della sezione Tempi è facoltativo.",
         "Snapshots": "Snapshot",
-        "Save named editing states and recover your work in this browser.": "Salva stati del lavoro con un nome e recuperali in questo browser.",
-        "Portable files & data": "File portabili e dati",
-        "JSON saves settings only; complete bundles include locally available media.": "Il JSON salva solo le impostazioni; il progetto completo include anche i media locali.",
-        "External reference video": "Video di riferimento esterno",
         "kinetic collage": "collage cinetico", "kinetic collage (stacked words)": "collage cinetico (parole sfalsate)",
-        "kinetic collage · blue / cream": "collage cinetico · blu / crema",
-        "poster (mixed type, colour swap)": "poster (caratteri misti, colori alternati)", "poster · aqua / white": "poster · acqua / bianco",
-        "poster": "poster", "look": "stile", "star transition": "transizione a stella", "star mark": "stellina",
-        "mixed (automatic)": "misto (automatico)", "ghost: sung word in solid": "fantasma: parola cantata piena",
-        "duo: capitals + script": "duo: maiuscole + corsivo", "stack: serif word by word": "pila: graziato parola per parola",
-        "punch: zooming capitals": "colpo: maiuscole con zoom", "intro only": "solo all'inizio", "every line": "a ogni riga",
-        "off (hard cuts)": "no (stacchi netti)",
+        "poster (mixed type, colour swap)": "poster (caratteri misti, colori alternati)",
+        "poster": "poster", "look": "stile", "star mark": "stellina",
+ "every line": "a ogni riga",
         "poster style": "stile poster", "cards: one line, mixed type": "schede: una riga, caratteri misti",
         "words: phrase built word by word": "parole: frase costruita parola per parola",
-        "colour flash on every word": "lampo di colore a ogni parola", "music notes in pauses": "note musicali nelle pause", "movement": "movimento",
-        "poster words · purple / white": "poster parole · viola / bianco", "4:3 · word by word · purple flash": "4:3 · parola per parola · lampi viola",
-        "Words style: write \" / \" in a lyric line to force a new row. A line that repeats the previous one and adds words (even after a hyphenated fragment such as \"lonta-\") keeps building the same phrase. Turn the colour flash off to put the text, with an outline, on a background photo or video.": "Stile parole: scrivi \" / \" in una riga per andare a capo. Una riga che ripete la precedente e aggiunge parole (anche dopo un pezzo con trattino come \"lonta-\") continua la stessa frase. Togli il lampo di colore per mettere il testo, con il contorno, su una foto o un video di sfondo.", "4:3 · poster · aqua / white": "4:3 · poster · acqua / bianco",
-        "One lyric line per card. Background and text colours swap on every line, and each line gets its own type treatment. Colours come from the background and text colour controls.": "Una riga di testo per schermata. Sfondo e testo si scambiano i colori a ogni riga e ogni riga ha il suo stile tipografico. I colori sono quelli di sfondo e testo impostati qui sotto.",
-        "Mixed look: short lines (1 or 2 words) get capitals with script or a zoom; longer lines get ghost text or serif words. Add images such as a boat or a sun as clips in Tracks.": "Stile misto: le righe brevi (1 o 2 parole) diventano maiuscole con corsivo o con zoom, quelle lunghe testo fantasma o graziato. Immagini come una barca o un sole si aggiungono come clip in Tracce.",
-        "words on screen": "parole sullo schermo", "size contrast": "contrasto dimensioni", "transition speed": "velocità transizione",
-        "Words change size and position to follow the music. Optimized for short-form lyric videos.": "Le parole cambiano dimensione e posizione seguendo la musica. Ottimizzato per lyric video brevi.",
-        "Use the blue collage preset for a blue/cream palette that alternates at each lyric line. Word timing comes from LRC or imported enhanced timestamps.": "Usa il preset collage blu per alternare blu e crema a ogni frase. La sincronizzazione usa i tempi LRC o i timestamp avanzati importati.",
-        "skip to editor": "vai all’editor", "main menu": "menu principale", "Brat Animator editor": "editor Brat Animator",
-        "editor commands": "comandi editor", "editor controls": "controlli editor", "editor sections": "sezioni editor",
-        "theme controls": "controlli tema", "language selector": "selettore lingua", "project status": "stato progetto",
+ "movement": "movimento",
+        "words on screen": "parole sullo schermo",
+        "skip to editor": "vai all’editor", "Brat Animator editor": "editor Brat Animator",
+        "editor controls": "controlli editor", "editor sections": "sezioni editor",
         "commands": "comandi", "help": "guida", "green": "verde", "dark": "scuro", "autosaved": "salvato automaticamente",
         "saving...": "salvataggio…", "saved": "salvato", "ready": "pronto", "duration": "durata", "format": "formato", "lines": "righe",
         "lyrics": "testo", "timing": "tempi", "design": "stile", "canvas": "area video", "project": "progetto",
         "word synced": "sincronizzato per parola",
-        "Search by artist and title. Choose LRCLIB or lrc.red to load lyrics and their available word timing.": "Cerca per artista e titolo. Scegli LRCLIB o lrc.red per caricare il testo e i tempi delle parole disponibili.",
         "Use artist/title for lyrics, or paste a YouTube link to load the video preview. Audio can come from an uploaded audio/video file or a permitted direct media URL.": "Cerca il testo per artista e titolo o incolla un link YouTube per caricare l’anteprima. L’audio può provenire da un file audio/video caricato o da un URL diretto autorizzato.",
         "lowercase lyrics": "testo tutto minuscolo",
         "lyrics converted to lowercase": "testo convertito in minuscolo",
         "Convert all lyrics to lowercase without changing timestamps": "Converti tutto il testo in minuscolo senza modificare i timestamp",
-        "One complete stanza per canvas. Separate stanzas with a blank line in LRC; the next stanza starts on a clean canvas. Words appear instantly at their timestamps, without fade, flashing or scaling.": "Una strofa completa per schermata. Separa le strofe con una riga vuota nel file LRC: la strofa successiva inizia da una schermata pulita. Le parole appaiono direttamente al loro timestamp, senza dissolvenze, lampeggiamenti o ingrandimenti.",
-        "The blue/cream preset keeps a stable background throughout kinetic playback, including fast rap. Timing comes from LRC or enhanced word timestamps.": "Il preset blu/crema mantiene lo sfondo stabile anche nei brani rap veloci. La sincronizzazione deriva dai timestamp LRC o dalle marcature temporali delle singole parole.",
-        "clean LRC": "pulisci LRC", "normalize timestamps": "normalizza timestamp", "shift -0.50s": "sposta −0,50 s", "shift +0.50s": "sposta +0,50 s",
-        "undo": "annulla", "redo": "ripeti", "copy LRC": "copia LRC", "starter LRC": "LRC di esempio", "visual LRC editor": "editor LRC visuale",
+ "shift -0.50s": "sposta −0,50 s", "shift +0.50s": "sposta +0,50 s",
+        "undo": "annulla", "redo": "ripeti", "starter LRC": "LRC di esempio", "visual LRC editor": "editor LRC visuale",
         "search lyric": "cerca nel testo", "filter visible lines": "filtra le righe visibili", "refresh rows": "aggiorna righe", "apply rows to LRC": "applica righe al testo LRC",
         "+ add line": "+ aggiungi riga", "sync selected to playhead": "sincronizza selezione al cursore", "split": "dividi", "merge next": "unisci alla successiva",
         "move up": "sposta su", "move down": "sposta giù", "duplicate": "duplica", "play lyric": "riproduci frase", "offset": "scostamento",
@@ -166,9 +113,7 @@
         "jitter": "tremolio", "pulse": "pulsazione", "lyrics display": "visualizzazione testo", "brat canvas": "area Brat", "music synced scroll": "scorrimento musicale sincronizzato",
         "cinematic scroll": "scorrimento cinematografico",
         "Enhanced LRC word timestamps are used when available. Standard LRC timing is interpolated automatically.": "Quando disponibili, vengono usati i timestamp delle parole Enhanced LRC. I tempi LRC standard vengono interpolati automaticamente.",
-        "background": "sfondo", "text": "testo", "accessibility check": "controllo accessibilità", "auto contrast": "contrasto automatico",
-        "Choose readable text for the current background.": "Scegli un testo leggibile sullo sfondo attuale.", "AA ready for standard text.": "Contrasto AA adatto al testo standard.",
-        "Low contrast: use auto contrast before export.": "Contrasto basso: usa il contrasto automatico prima di esportare.",
+        "background": "sfondo", "text": "testo", "auto contrast": "contrasto automatico",
         "background fill": "riempimento sfondo", "fill type": "tipo di riempimento", "solid color": "colore uniforme", "linear gradient": "gradiente lineare", "radial gradient": "gradiente radiale",
         "second color": "secondo colore", "angle": "angolo", "color exchange": "scambio colori", "swap text and background": "scambia testo e sfondo", "change on": "cambia a ogni",
         "line": "riga", "word": "parola", "letter": "lettera", "every": "ogni", "Swap every line. Letter mode follows the typewriter animation.": "Scambia a ogni riga. La modalità lettere segue l’animazione macchina da scrivere.",
@@ -190,56 +135,36 @@
         "no user presets": "nessuno stile personale", "canvas and safe areas": "area video e margini sicuri",
         "Choose the output shape, preview safe zones and check what will fit before exporting.": "Scegli il formato, visualizza le aree sicure e controlla l’inquadratura prima di esportare.",
         "square": "quadrato", "vertical": "verticale", "landscape": "orizzontale", "cover": "copertina", "current format": "formato attuale", "safe zones": "aree sicure", "recommended fps": "fps consigliati",
-        "on": "attive", "off": "disattive", "toggle safe zones": "attiva/disattiva aree sicure", "preview zoom": "zoom anteprima", "format preset": "formato predefinito",
+        "on": "attive", "off": "disattive", "preview zoom": "zoom anteprima", "format preset": "formato predefinito",
         "Square · 1080×1080": "Quadrato · 1080×1080", "Story · 1080×1920": "Storia · 1080×1920", "Landscape · 1920×1080": "Orizzontale · 1920×1080", "Cover PNG · 3000×3000": "Copertina PNG · 3000×3000",
         "checking...": "verifica…", "volume": "volume", "export 3 preview frames": "esporta 3 fotogrammi di anteprima", "export 5s WebM preview": "esporta anteprima WebM di 5 s",
         "export project JSON": "esporta progetto JSON", "import project JSON": "importa progetto JSON", "project tools": "strumenti progetto", "snapshot name": "nome della copia",
         "late-night lyric pass": "la mia versione del testo", "save snapshot": "salva una copia", "duplicate project": "duplica progetto", "copy share link": "copia link di condivisione", "copy project JSON": "copia progetto JSON",
         "snapshots stay in this browser": "le copie del progetto restano in questo browser", "clear autosave": "cancella salvataggio automatico", "preview": "anteprima", "export": "esporta",
-        "skip": "salta", "back": "indietro", "try it": "prova", "next": "avanti", "finish": "fine", "type a command": "scrivi un comando", "command search": "cerca comando",
-        "preview tools": "strumenti anteprima", "zoom preview out": "riduci zoom anteprima", "zoom preview in": "aumenta zoom anteprima", "fit": "adatta", "fullscreen": "schermo intero",
+        "skip": "salta", "back": "indietro", "next": "avanti", "finish": "fine", "type a command": "scrivi un comando", "command search": "cerca comando",
+        "preview tools": "strumenti anteprima", "fit": "adatta", "fullscreen": "schermo intero",
         "lyric video preview": "anteprima video del testo", "preview playback": "riproduzione anteprima", "restart preview": "ricomincia anteprima", "play preview": "riproduci anteprima",
-        "pause preview": "metti in pausa l’anteprima", "preview playhead": "cursore anteprima", "play": "riproduci", "pause": "pausa", "play ·": "riproduci ·", "seek": "sposta cursore",
+        "pause preview": "metti in pausa l’anteprima", "preview playhead": "cursore anteprima", "play": "riproduci", "pause": "pausa", "seek": "sposta cursore",
         "select lyric row": "seleziona riga", "timestamp": "timestamp", "lyric text": "testo della frase", "seek to row": "vai alla riga", "remove": "rimuovi",
         "use these lyrics": "usa questo testo", "search video": "cerca video", "load": "carica", "delete": "elimina",
-        "No editable LRC rows yet.": "Nessuna riga LRC modificabile.", "No lyric rows match the filter.": "Nessuna riga corrisponde al filtro.", "No snapshots yet.": "Nessuna copia del progetto salvata.",
+        "No editable LRC rows yet.": "Nessuna riga LRC modificabile.", "No lyric rows match the filter.": "Nessuna riga corrisponde al filtro.",
         "no search yet": "nessuna ricerca effettuata", "no audio loaded": "nessun audio caricato", "no export yet": "nessuna esportazione effettuata", "no video loaded": "nessun video caricato",
-        "results cleared": "risultati cancellati", "no LRCLIB results": "nessun risultato LRCLIB", "YouTube link loaded as video preview": "link YouTube caricato come anteprima video",
+        "results cleared": "risultati cancellati", "YouTube link loaded as video preview": "link YouTube caricato come anteprima video",
         "invalid video query": "ricerca video non valida", "video search unavailable; open YouTube search and paste a video URL if needed": "ricerca video non disponibile; cerca su YouTube e incolla l’URL del video",
-        "LRCLIB search error": "errore di ricerca LRCLIB", "LRC generated from tap sync": "LRC generato dalla sincronizzazione a tocchi", "project JSON imported": "progetto JSON importato",
+        "LRC generated from tap sync": "LRC generato dalla sincronizzazione a tocchi", "project JSON imported": "progetto JSON importato",
         "snapshot deleted": "copia eliminata", "project JSON copied": "progetto JSON copiato", "copy failed": "copia non riuscita", "share link copied": "link di condivisione copiato",
         "project is too large for a tidy link; JSON copied instead": "il progetto è troppo grande per un link; il file JSON è stato copiato",
         "preset library exported": "libreria stili esportata", "preset import failed": "importazione stile non riuscita", "duplicated current project as a snapshot": "progetto corrente duplicato in una copia",
-        "nothing to copy yet": "nessun contenuto da copiare", "LRC copied": "LRC copiato", "starter LRC generated": "LRC di esempio generato", "3 preview frames exported": "3 fotogrammi di anteprima esportati",
-        "5s WebM preview exported": "anteprima WebM di 5 s esportata", "supported": "supportato", "not supported": "non supportato", "preparing fast MP4 export...": "preparazione esportazione MP4 rapida…",
-        "export complete: video-only MP4 generated with fast mode": "esportazione completata: MP4 senza audio generato in modalità rapida", "preparing fallback export...": "preparazione esportazione in tempo reale…",
-        "export failed": "esportazione non riuscita", "PNG frame exported": "fotogramma PNG esportato", "demo loaded": "esempio caricato", "paste or load LRC lyrics to preview": "incolla o carica un testo LRC per l’anteprima",
-        "use [MM:SS.xx] timestamps before previewing": "usa timestamp [MM:SS.xx] prima dell’anteprima", "paste or load LRC lyrics before exporting": "incolla o carica un testo LRC prima di esportare",
-        "Write a search query first.": "Scrivi prima una ricerca.", "Paste plain lyrics first.": "Incolla prima il testo semplice.", "Invalid project JSON.": "File JSON del progetto non valido.",
-        "WebM preview export requires MediaRecorder support.": "L’esportazione dell’anteprima WebM richiede il supporto di MediaRecorder.", "Paste LRC lyrics first.": "Incolla prima il testo LRC.",
-        "Invalid format. Use [MM:SS.xx] text.": "Formato non valido. Usa [MM:SS.xx] seguito dal testo.",
-        "The selected remote background is not CORS-enabled, so the browser cannot export it. Use a local upload or another permitted URL.": "Lo sfondo remoto selezionato non consente CORS e il browser non può esportarlo. Carica un file locale o usa un altro URL autorizzato.",
-        "Audio export requires MediaRecorder support in this browser.": "L’esportazione audio richiede il supporto di MediaRecorder nel browser.", "This browser does not support video export.": "Questo browser non supporta l’esportazione video.",
+        "nothing to copy yet": "nessun contenuto da copiare", "LRC copied": "testo copiato", "starter LRC generated": "parole d’esempio inserite",
+        "supported": "supportato", "not supported": "non supportato",
+        "export failed": "esportazione non riuscita", "demo loaded": "esempio caricato",
         "preview from start": "anteprima dall’inizio", "play selected lyric": "riproduci frase selezionata", "split selected lyric": "dividi frase selezionata", "duplicate selected lyric": "duplica frase selezionata",
+        "example words": "parole d’esempio", "import lyrics": "testo aggiunto", "tap sync": "parole a tempo", "demo lyrics": "testo dimostrativo", "random style": "stile a sorpresa", "video type": "tipo di video", "spread lyrics": "parole distribuite",
         "clear background": "rimuovi sfondo", "open lyrics": "apri testo", "open timing": "apri tempi", "open design": "apri stile", "open canvas": "apri area video", "open project": "apri progetto",
-        "start with the preview": "inizia dall’anteprima", "The green canvas is the video you will export. The controls panel changes what appears here.": "L’area verde mostra il video che esporterai. I controlli modificano ciò che appare qui.",
-        "The canvas is the video you will export. Every lyric, timing, style, and format change updates this preview.": "L’area video mostra ciò che esporterai. Ogni modifica a testo, tempi, stile e formato aggiorna l’anteprima.",
-        "Use the controls panel for editing. Collapse it when you want a larger preview.": "Usa il pannello dei controlli per modificare il video. Richiudilo per ingrandire l’anteprima.",
-        "find lyrics": "trova il testo", "Search by artist and title. Results from LRCLIB can fill the project without leaving the browser.": "Cerca per artista e titolo. I risultati LRCLIB caricano il testo nel progetto senza uscire dal browser.",
-        "You can also skip search and paste your own LRC in the Timing tab.": "Puoi anche incollare il tuo testo LRC nella scheda Tempi.", "add timed lines": "aggiungi righe sincronizzate",
-        "LRC lines need timestamps like [00:01.20]. Use starter LRC for a quick working example, then edit the rows.": "Le righe LRC richiedono timestamp come [00:01.20]. Genera un LRC di esempio e poi modifica le righe.",
-        "generate starter": "genera esempio", "adjust the look": "regola lo stile", "Choose a preset, animation mode, colors, and typography. Keep checking the canvas as you tune it.": "Scegli uno stile, un’animazione, i colori e il carattere. Controlla l’anteprima mentre li regoli.",
-        "choose the format": "scegli il formato", "Pick square, vertical, landscape, or cover output before exporting. Safe zones help with social layouts.": "Scegli un formato quadrato, verticale, orizzontale o copertina. Le aree sicure aiutano a preparare i video per i social.",
-        "The Export tab still controls final size and FPS.": "Nella scheda Esporta trovi dimensione finale e fps.", "export or save": "esporta o salva",
-        "Export the video, save a project snapshot, or copy a share link so you can return to the edit later.": "Esporta il video, salva una copia del progetto o copia un link per riprendere le modifiche in seguito.",
-        "Audio can be embedded only from a local upload or a direct CORS-enabled URL you have permission to use.": "Puoi includere l’audio soltanto da un file locale o da un URL diretto con CORS che sei autorizzato a usare."
     };
-
     Object.assign(phrases, {
         "export video": "esporta video", "snapshot storage is full": "lo spazio per le copie del progetto è esaurito", "shared project loaded": "progetto condiviso caricato",
-        "disabled with audio": "disattivato con audio", "realtime for video background": "tempo reale per sfondo video",
         "Video frame could not be decoded.": "Impossibile decodificare il fotogramma video.", "audio export requires Web Audio support": "l’esportazione audio richiede il supporto di Web Audio",
-        "no video encoder available in this browser": "nessun codificatore video disponibile in questo browser", "video recording failed": "registrazione video non riuscita",
         "background failed to load or is not CORS-enabled": "impossibile caricare lo sfondo oppure CORS non è abilitato",
         "YouTube links are preview-only. Use search video for reference, or upload/paste a direct image/video URL for background.": "I link YouTube servono solo per l’anteprima. Cerca un video di riferimento oppure carica un’immagine/video o il relativo URL diretto per lo sfondo.",
         "no artwork or thumbnail available": "nessuna copertina o miniatura disponibile", "saved media reference could not be restored": "impossibile ripristinare il riferimento al file salvato",
@@ -286,7 +211,6 @@
         "could not extract audio from this video; use a browser-supported video with an audio track, or upload the audio file": "impossibile estrarre l’audio da questo video; usa un video supportato dal browser con traccia audio oppure carica il file audio",
         "unsupported audio or decoding failed": "audio non supportato o decodifica non riuscita"
     });
-
     function translate(text) {
         const input = String(text ?? "");
         const trimmed = input.trim().replace(/\s+/g, " ");
@@ -354,13 +278,10 @@
         }
         return translated ? `${input.match(/^\s*/)[0]}${translated}${input.match(/\s*$/)[0]}` : input;
     }
-
     function language() {
         return root.document?.documentElement?.lang?.split("-")[0] || root.BratI18n?.getSavedLanguage?.() || "en";
     }
-
     function localize(text) { return language() === "it" ? translate(text) : String(text ?? ""); }
-
     const api = { translate, localize, phrases, apply: () => {} };
     if (!root.document?.body) return api;
     const document = root.document;
@@ -369,14 +290,12 @@
     const editableOrContent = "script,style,textarea,input,canvas,svg,kbd,code,[contenteditable='true'],[data-user-content]";
     const userRegions = "#lrclibResults,#youtubeResults,.snapshot-details,#userPresetSelect,#fontFamilySelect,#translationFontSelect,#phraseSelect,#unmatchedTranslations";
     const uiSelector = "button,label,summary,legend,option,nav,h1,h2,h3,.mini-copy,.inspector-group-description,.section-title,.mode-note,.beautiful-note,.contrast-kicker,.project-status-bar,.canvas-summary-grid,.stage-title,.hint,.skip-link,[role='status'],.meta,.timing-report,.tutorial-card,.autosave-pill,#colorSwapHint,#contrastRatio,#contrastStatus,#compatPanel,#tutorialProgress,#tutorialBody,#tutorialTip,[data-v5-key]";
-
     function isUiText(node) {
         const parent = node.parentElement;
         if (!parent || parent.closest(editableOrContent) || parent.closest("[data-i18n]")) return false;
         if (parent.closest(userRegions) && !parent.closest("button")) return false;
         return Boolean(parent.closest(uiSelector));
     }
-
     function phraseForKey(element, fallback) {
         if (element?.childElementCount || !fallback.trim()) return fallback;
         const key = element?.dataset.v5Key;
@@ -385,7 +304,6 @@
         const localized = strings.it?.[key] ?? strings[key]?.it ?? strings[key]?.[1];
         return typeof localized === "string" ? localized : fallback;
     }
-
     function canonicalSource(text) {
         const trimmed = text.trim().replace(/\s+/g, " ");
         const pair = Object.entries(phrases).find(([, italian]) => italian === trimmed)
@@ -395,7 +313,6 @@
         if (fontLoaded) return `font loaded: ${fontLoaded[1]}`;
         return text;
     }
-
     function apply(scope = document.body) {
         if (!scope || !scope.isConnected) return;
         const italian = language() === "it";
@@ -436,7 +353,6 @@
             originalAttributes.set(element, saved);
         });
     }
-
     api.apply = apply;
     if (root.BratI18n) {
         const originalApply = root.BratI18n.applyLanguage;

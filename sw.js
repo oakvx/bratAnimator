@@ -1,4 +1,4 @@
-const CACHE_NAME = "brat-animator-v43-poster-words";
+const CACHE_NAME = "brat-animator-v46-lettering";
 const APP_ASSETS = [
   "./",
   "./index.html",
@@ -10,6 +10,7 @@ const APP_ASSETS = [
   "./vendor/7css/7.scoped.css",
   "./assets/css/studio-win7.css",
   "./assets/css/win7-editor.css",
+  "./assets/css/studio-steps.css",
   "./assets/css/timeline-editor.css",
   "./assets/css/studio-aero-polish.css",
   "./assets/css/win7-boot.css",
@@ -28,6 +29,7 @@ const APP_ASSETS = [
   "./assets/js/audio-mixer.js",
   "./assets/js/timeline-core.js",
   "./assets/js/i18n.js",
+  "./assets/js/i18n-steps.js",
   "./assets/js/local-workspace.js",
 "./assets/js/app.js",
   "./assets/js/multitrack-ui.js",
@@ -35,15 +37,29 @@ const APP_ASSETS = [
   "./assets/js/video-security.js",
   "./assets/js/kinetic.js",
   "./assets/js/poster.js",
+  "./assets/js/reactive.js",
+  "./assets/js/scene3d.js",
+  "./assets/js/scene3d-scenes.js",
+  "./assets/js/scene3d-moods.js",
+  "./assets/js/scene3d-stages.js",
+  "./assets/js/scene3d-view.js",
+  "./assets/js/flow-lyrics.js",
+  "./assets/js/video-types.js",
+  "./assets/fonts/scene3d/Unbounded-Latin.woff2",
+  "./assets/fonts/scene3d/Unbounded-Cyrillic.woff2",
+  "./assets/fonts/scene3d/Anton-Latin.woff2",
   "./assets/fonts/poster/InterTight-BlackItalic.woff2",
   "./assets/fonts/poster/StintUltraCondensed-Regular.woff2",
   "./assets/fonts/poster/YoungSerif-Regular.woff2",
   "./assets/fonts/poster/Allura-Regular.woff2",
   "./assets/fonts/poster/RobotoCondensed-Regular.woff2",
+  "./assets/fonts/flow/InterDisplay-Bold.woff2",
   "./assets/js/lyrics-case.js",
   "./assets/js/project-assets.js",
   "./assets/js/editor-v5.js",
   "./assets/js/editor-layout.js",
+  "./assets/js/editor-steps.js",
+  "./assets/js/lyrics-spread.js",
   "./assets/js/timeline-editor.js",
   "./assets/js/italian-ui.js",
 "./assets/js/supabase-config.js",
@@ -65,7 +81,6 @@ const APP_ASSETS = [
   "./assets/js/win7-assets.js",
   "./assets/js/dashboard-audio.js",
   "./assets/js/export-preflight.js",
-  "./assets/js/editor-templates.js",
   "./assets/js/editor-tabs.js",
   "./assets/js/editor-window.js",
   "./vendor/mp4-muxer.mjs",
@@ -97,6 +112,11 @@ self.addEventListener("fetch", (event) => {
   const requestUrl = new URL(event.request.url);
 
   if (requestUrl.origin !== self.location.origin || event.request.method !== "GET") {
+    return;
+  }
+  // Players ask for films in pieces: the browser serves those better by itself.
+  // The 3D models, on the other hand, are kept below after their first use.
+  if (event.request.headers?.has("range")) {
     return;
   }
 

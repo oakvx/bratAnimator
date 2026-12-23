@@ -70,7 +70,7 @@ test("manual backup reminders are based on editing, not merely page visits", () 
 
 test("the 7.css shell styles and sounds are isolated from rendered video", () => {
     const css = fs.readFileSync(path.join(__dirname, "../assets/css/studio-win7.css"), "utf8");
-    assert.match(css, /studio-classic-home/);
+    assert.match(css, /studio-sidebar|studio-nav-link/);
     assert.match(css, /studio-project-card/);
     assert.match(css, /studio-modal-backdrop/);
     assert.doesNotMatch(css, /#previewCanvas\s*\{|\.stage-canvas-zone\s*\{/);

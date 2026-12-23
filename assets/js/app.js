@@ -33,8 +33,6 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         const playPauseBtn = document.getElementById("playPauseBtn");
         const restartBtn = document.getElementById("restartBtn");
         const resetBtn = document.getElementById("resetBtn");
-        const bgBtn = document.getElementById("bgBtn");
-        const darkBtn = document.getElementById("darkBtn");
 
         const searchQueryInput = document.getElementById("searchQueryInput");
         const searchSongBtn = document.getElementById("searchSongBtn");
@@ -457,6 +455,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 kineticWords: 6,
                 kineticVariation: 72,
                 kineticMotion: 55,
+                kineticLook: "scatter",
+                kineticFaces: "mixed",
                 posterLook: "auto",
                 posterWipe: "first",
                 posterStar: true,
@@ -464,6 +464,12 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 posterFlash: true,
                 posterNotes: true,
                 posterMotion: 1,
+                scene3dScene: "chrome",
+                scene3dReact: 1,
+                scene3dCamera: 1,
+                scene3dGlow: 1,
+                scene3dWords: "auto",
+                scene3dFont: "scene",
                 musicAlign: "left",
                 musicWordHighlight: true,
                 musicActiveScale: 1.16,
@@ -764,16 +770,6 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             return `#${[r, g, bb].map(value => value.toString(16).padStart(2, "0")).join("")}`;
         }
 
-        function easeOutCubic(t) {
-            const x = clamp(t, 0, 1);
-            return 1 - Math.pow(1 - x, 3);
-        }
-
-        function easeInOutCubic(t) {
-            const x = clamp(t, 0, 1);
-            return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-        }
-
 
         async function getAudioContext() {
             if (!sharedAudioContext) {
@@ -975,7 +971,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             lineIndex = Math.max(0, lineIndex);
             // Kinetic does not allow automatic full-screen palette flashes,
             // regardless of any legacy color-swap controls saved in the project.
-            if (state.style.lyricsMode === "kinetic" || state.style.lyricsMode === "poster") return 0;
+            if (["kinetic", "poster", "scene3d"].includes(state.style.lyricsMode)) return 0;
             if (unit === "line") return lineIndex;
 
             const previousUnits = paletteOffset(state.timeline, unit, lineIndex);
@@ -1003,7 +999,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             const swap = state.style.colorSwap || {};
             // The common case is a static palette. Avoid scanning the lyric
             // timeline and tokenizing previous lines when color swap is off.
-            const canSwap = swap.enabled === true && !["kinetic", "poster"].includes(state.style.lyricsMode);
+            const canSwap = swap.enabled === true && !["kinetic", "poster", "scene3d"].includes(state.style.lyricsMode);
             const stepIndex = canSwap ? getPaletteStepIndex(timeSec, visible) : 0;
             const swapped = canSwap && (BratCore.shouldSwapPalette
                 ? BratCore.shouldSwapPalette(swap, stepIndex)
@@ -1056,12 +1052,15 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
 
         function updateBackgroundStatus(message = "") {
             if (!backgroundStatus) return;
+            backgroundStatus.hidden = !message && (state.background?.kind || "none") === "none";
             if (message) {
                 backgroundStatus.textContent = message;
                 return;
             }
-            const bg = state.background || {};
-            if (!bg.kind || bg.kind === "none") {
+            const bg = state.background || {}, empty = !bg.kind || bg.kind === "none";
+            if (clearBackgroundBtn) clearBackgroundBtn.hidden = empty;
+            if (useArtworkBgBtn) useArtworkBgBtn.hidden = !(state.metadata?.artworkUrl || state.metadata?.thumbnailUrl);
+            if (empty) {
                 backgroundStatus.textContent = "no background image or video";
                 return;
             }
@@ -1311,11 +1310,6 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             }
         }
 
-        function getActiveMusicLineIndex(timeSec) {
-            if (!state.timeline.length) return -1;
-            const index = state.timeline.findLastIndex(line => timeSec >= line.displayStart);
-            return index >= 0 && timeSec < state.timeline[index].displayEnd ? index : -1;
-        }
 
         function getMusicHighlightRatio(line, lineIndex, timeSec) {
             if (!line) return 0;
@@ -1332,609 +1326,110 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             return BratTiming.getTimedWordTokens(line);
         }
 
-        function layoutTimedTokens(ctx, tokens, maxWidth) {
-            const rows = [];
-            let current = [];
-            let width = 0;
-
-            const pushRow = () => {
-                while (current.length && current[0].isSpace) {
-                    width -= current[0].width || 0;
-                    current.shift();
-                }
-                while (current.length && current[current.length - 1].isSpace) {
-                    width -= current[current.length - 1].width || 0;
-                    current.pop();
-                }
-                if (!current.length) return;
-                let x = 0;
-                const rowTokens = current.map(token => {
-                    const item = { ...token, x };
-                    x += token.width || 0;
-                    return item;
-                });
-                rows.push({ tokens: rowTokens, width: Math.max(1, x) });
-                current = [];
-                width = 0;
-            };
-
-            for (const token of tokens) {
-                const tokenWidth = ctx.measureText(token.text).width;
-                const tokenWithWidth = { ...token, width: tokenWidth };
-                const hasWord = current.some(item => !item.isSpace);
-                if (!token.isSpace && hasWord && width + tokenWidth > maxWidth) {
-                    pushRow();
-                }
-                if (!current.length && token.isSpace) continue;
-                current.push(tokenWithWidth);
-                width += tokenWidth;
-            }
-            pushRow();
-            return rows;
+        // Cinematic: slow clouds of colour, taken from the cover when the
+        // project has a still picture as background.
+        const flowSheets = [document.createElement("canvas"), document.createElement("canvas")];
+        function flowCover() {
+            const media = state.style.beautifulDynamicBg !== false && state.background.kind === "image" && state.background.target !== "text";
+            return media && state.backgroundElement?.naturalWidth ? state.backgroundElement : null;
         }
-
-        function wrapPlainMusicText(ctx, text, maxWidth) {
-            const source = String(text || "").trim();
-            if (!source) return [{ text: "", width: 0 }];
-            const tokens = source.match(/\s+|\S+/g) || [source];
-            const timed = tokens.map(token => ({ text: token, isSpace: !/\S/.test(token), start: 0, end: 1 }));
-            return layoutTimedTokens(ctx, timed, maxWidth).map(row => ({
-                text: row.tokens.map(token => token.text).join(""),
-                width: row.width
-            }));
-        }
-
-        function fitWrappedMusicLineFont(ctx, text, maxWidth, preferredSize, minSize, maxRows = 2) {
-            let size = preferredSize;
-            const family = state.style.fontFamily || APPLE_LIKE_FONT_STACK;
-            while (size > minSize) {
-                ctx.font = `800 ${size}px ${family}`;
-                const rows = wrapPlainMusicText(ctx, text || "lyrics", maxWidth);
-                const widest = Math.max(...rows.map(row => row.width), 0);
-                if (widest <= maxWidth && rows.length <= maxRows) return size;
-                size -= 1.5;
-            }
-            return minSize;
-        }
-
-        function drawWrappedPlainMusicLine(ctx, text, x, y, align, maxWidth, fontSize, lineHeight, color, opacity) {
-            const rows = wrapPlainMusicText(ctx, text, maxWidth);
-            const totalHeight = rows.length * lineHeight;
-            const startY = y - totalHeight / 2 + lineHeight / 2;
-            ctx.save();
-            ctx.globalAlpha = opacity;
-            ctx.fillStyle = color;
-            ctx.textAlign = align;
-            ctx.textBaseline = "middle";
-            rows.forEach((row, rowIndex) => {
-                ctx.fillText(row.text, x, startY + rowIndex * lineHeight);
-            });
-            ctx.restore();
-        }
-
-        function drawBeautifulActiveLine(ctx, line, lineIndex, timeSec, x, y, align, maxWidth, fontSize, theme, glow, depth, baseOpacity) {
-            const tokens = getTimedWordTokens(line, lineIndex, timeSec);
-            const rows = layoutTimedTokens(ctx, tokens, maxWidth);
-            const lineHeight = fontSize * 1.08;
-            const totalHeight = rows.length * lineHeight;
-            const startY = y - totalHeight / 2 + lineHeight / 2;
-            const textColor = theme.text || "#f5f5f7";
-            const futureColor = rgbaFromHex(textColor, Math.max(0.22, baseOpacity * 0.92));
-            const sungColor = rgbaFromHex(textColor, 0.78);
-            const wordAnimation = state.style.wordAnimation || { mode: "progress", intensity: 0.7, color: "#ffffff" };
-            const wordMode = wordAnimation.mode || "progress";
-            const wordIntensity = clamp(wordAnimation.intensity ?? 0.7, 0, 1);
-            const currentColor = wordMode === "color" ? (wordAnimation.color || textColor) : textColor;
-            const haloColor = mixHex(textColor, "#ffffff", 0.52);
-
-            ctx.save();
-            ctx.textAlign = "left";
-            ctx.textBaseline = "middle";
-            ctx.shadowOffsetY = 8 * depth;
-
-            rows.forEach((row, rowIndex) => {
-                const rowY = startY + rowIndex * lineHeight;
-                const startX = align === "center" ? x - row.width / 2 : (align === "right" ? x - row.width : x);
-
-                row.tokens.forEach(token => {
-                    if (token.isSpace) return;
-                    const tokenX = startX + token.x;
-                    const isCurrent = timeSec >= token.start && timeSec < token.end;
-                    const isSung = timeSec >= token.end;
-                    const tokenDuration = Math.max(0.001, token.end - token.start);
-                    const local = clamp((timeSec - token.start) / tokenDuration, 0, 1);
-
-                    // Draw the whole active line first: already sung words are bright,
-                    // future words stay visible but softer. This keeps the line stable
-                    // instead of typewriter-cutting the text.
-                    ctx.globalAlpha = isSung ? 0.86 : Math.max(0.28, baseOpacity * 1.02);
-                    ctx.shadowColor = isSung ? `rgba(255,255,255,${0.10 * glow})` : "rgba(0,0,0,0)";
-                    ctx.shadowBlur = isSung ? 10 * glow : 0;
-                    ctx.fillStyle = isSung ? sungColor : futureColor;
-                    ctx.fillText(token.text, tokenX, rowY);
-
-                    if (isCurrent) {
-                        const reveal = Math.max(2, token.width * local);
-                        const padX = Math.max(18, fontSize * 0.30);
-                        const centerX = tokenX + reveal;
-                        const glowWidth = token.width + padX * 2;
-                        const pulse = 0.78 + 0.22 * Math.sin(local * Math.PI);
-                        const shakeX = wordMode === "shake" ? Math.sin(timeSec * 80) * fontSize * 0.025 * wordIntensity : 0;
-                        const shakeY = wordMode === "shake" ? Math.cos(timeSec * 68) * fontSize * 0.018 * wordIntensity : 0;
-                        const scale = wordMode === "scale"
-                            ? 1 + Math.sin(local * Math.PI) * 0.10 * wordIntensity
-                            : wordMode === "pop"
-                                ? 1 + Math.max(0, 1 - local * 2.2) * 0.18 * wordIntensity
-                                : 1;
-                        const currentAlpha = wordMode === "fade" ? Math.max(0.2, local) : 1;
-                        const effectiveGlow = glow * (wordMode === "glow" ? 1 + wordIntensity * 1.35 : 1);
-
-                        // Soft luminous band centered on the currently sung word.
-                        const glowGradient = ctx.createRadialGradient(
-                            centerX,
-                            rowY,
-                            0,
-                            centerX,
-                            rowY,
-                            glowWidth * 0.72
-                        );
-                        glowGradient.addColorStop(0, `rgba(255,255,255,${0.30 * effectiveGlow * pulse})`);
-                        glowGradient.addColorStop(0.42, `rgba(255,255,255,${0.12 * effectiveGlow * pulse})`);
-                        glowGradient.addColorStop(1, "rgba(255,255,255,0)");
-                        ctx.save();
-                        ctx.globalCompositeOperation = "screen";
-                        ctx.fillStyle = glowGradient;
-                        ctx.fillRect(tokenX - padX, rowY - lineHeight * 0.72, glowWidth, lineHeight * 1.44);
-                        ctx.restore();
-
-                        // Progressive fill inside the word: the current word lights up
-                        // from left to right as it is sung.
-                        ctx.save();
-                        if (wordMode === "progress" || wordMode === "color") {
-                            ctx.beginPath();
-                            ctx.rect(tokenX - 2, rowY - lineHeight * 0.56, reveal + 4, lineHeight * 1.12);
-                            ctx.clip();
-                        }
-                        ctx.translate(tokenX + token.width / 2 + shakeX, rowY + shakeY);
-                        ctx.scale(scale, scale);
-                        ctx.globalAlpha = currentAlpha;
-                        ctx.shadowColor = `rgba(255,255,255,${0.62 * effectiveGlow})`;
-                        ctx.shadowBlur = 38 * effectiveGlow;
-                        ctx.fillStyle = currentColor;
-                        ctx.fillText(token.text, -token.width / 2, 0);
-                        ctx.restore();
-
-                        // A small specular sparkle at the reveal edge, visible only on
-                        // the active word. It replaces any hard rectangle highlight.
-                        const sparkle = ctx.createRadialGradient(centerX, rowY, 0, centerX, rowY, fontSize * 0.42);
-                        sparkle.addColorStop(0, `rgba(255,255,255,${0.22 * effectiveGlow * pulse})`);
-                        sparkle.addColorStop(1, "rgba(255,255,255,0)");
-                        ctx.save();
-                        ctx.globalCompositeOperation = "screen";
-                        ctx.fillStyle = sparkle;
-                        ctx.fillRect(centerX - fontSize * 0.55, rowY - fontSize * 0.55, fontSize * 1.1, fontSize * 1.1);
-                        ctx.restore();
-                    }
-                });
-            });
-            ctx.restore();
-        }
-
-        function fitMusicLineFont(ctx, text, maxWidth, preferredSize, minSize) {
-            let size = preferredSize;
-            const family = state.style.fontFamily || "Arial, Helvetica, sans-serif";
-            while (size > minSize) {
-                ctx.font = `800 ${size}px ${family}`;
-                if (ctx.measureText(text || "brat").width <= maxWidth) return size;
-                size -= 2;
-            }
-            return minSize;
-        }
-
         function drawMusicBackground(ctx, width, height, theme, timeSec) {
-            const beautiful = state.style.lyricsMode === "beautiful";
-            const motion = beautiful ? clamp(state.style.beautifulMotion ?? 0.65, 0, 1) : 0.25;
-            const depth = beautiful ? clamp(state.style.beautifulDepth ?? 0.72, 0, 1) : 0.38;
-            const dynamic = beautiful ? state.style.beautifulDynamicBg !== false : true;
-            const base = theme.stage || "#07090d";
-            const text = theme.text || "#f5f5f7";
-
-            if (!beautiful) {
+            const fill = state.style.backgroundFill || {};
+            if (state.style.lyricsMode !== "beautiful" || state.style.beautifulDynamicBg === false) {
                 drawConfiguredBackground(ctx, width, height, theme);
+                if (state.background.target !== "text") drawBackgroundMedia(ctx, width, height, timeSec);
                 return;
             }
-
-            // Dark moving background with soft center light, vignette and faint texture.
-            const deepA = mixHex(base, "#000000", dynamic ? 0.70 : 0.40);
-            const deepB = mixHex(base, "#12151c", dynamic ? 0.52 : 0.28);
-            const soft = mixHex(base, "#ffffff", dynamic ? 0.18 + depth * 0.10 : 0.10);
-            const accent = mixHex(text, base, 0.34);
-
-            if (state.style.backgroundFill?.type && state.style.backgroundFill.type !== "solid") {
-                drawConfiguredBackground(ctx, width, height, theme);
-            } else {
-                const bg = ctx.createLinearGradient(0, 0, width, height);
-                bg.addColorStop(0, deepA);
-                bg.addColorStop(0.46, mixHex(base, "#0b0d12", 0.58));
-                bg.addColorStop(1, deepB);
-                ctx.fillStyle = bg;
-                ctx.fillRect(0, 0, width, height);
-            }
-
-            const t = timeSec * (0.16 + motion * 0.10);
-            const blobs = [
-                { x: 0.18 + 0.030 * Math.sin(t * 1.7), y: 0.12 + 0.025 * Math.cos(t * 1.1), r: 0.55, a: 0.18, color: soft },
-                { x: 0.86 + 0.032 * Math.cos(t * 1.2), y: 0.25 + 0.036 * Math.sin(t * 1.5), r: 0.52, a: 0.20, color: accent },
-                { x: 0.28 + 0.040 * Math.sin(t * 0.8), y: 0.80 + 0.026 * Math.cos(t * 1.3), r: 0.62, a: 0.13, color: text },
-                { x: 0.62 + 0.018 * Math.cos(t * 1.9), y: 0.56 + 0.018 * Math.sin(t * 1.1), r: 0.48, a: 0.10, color: "#ffffff" }
-            ];
-
-            ctx.save();
-            ctx.globalCompositeOperation = "screen";
-            for (const blob of blobs) {
-                const x = width * blob.x;
-                const y = height * blob.y;
-                const r = Math.max(width, height) * blob.r;
-                const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
-                glow.addColorStop(0, rgbaFromHex(blob.color, blob.a * (0.55 + depth * 0.55)));
-                glow.addColorStop(0.38, rgbaFromHex(blob.color, blob.a * 0.35));
-                glow.addColorStop(1, "rgba(0,0,0,0)");
-                ctx.fillStyle = glow;
-                ctx.fillRect(0, 0, width, height);
-            }
-            ctx.restore();
-
-            ctx.save();
-            const centerLight = ctx.createRadialGradient(
-                width * 0.52,
-                height * 0.50,
-                0,
-                width * 0.52,
-                height * 0.50,
-                Math.max(width, height) * 0.54
-            );
-            centerLight.addColorStop(0, `rgba(255,255,255,${0.045 + 0.055 * depth})`);
-            centerLight.addColorStop(0.55, "rgba(255,255,255,0.018)");
-            centerLight.addColorStop(1, "rgba(255,255,255,0)");
-            ctx.globalCompositeOperation = "screen";
-            ctx.fillStyle = centerLight;
-            ctx.fillRect(0, 0, width, height);
-            ctx.restore();
-
-            ctx.save();
-            const vignette = ctx.createRadialGradient(
-                width / 2,
-                height / 2,
-                Math.min(width, height) * 0.24,
-                width / 2,
-                height / 2,
-                Math.max(width, height) * 0.72
-            );
-            vignette.addColorStop(0, "rgba(0,0,0,0)");
-            vignette.addColorStop(0.62, `rgba(0,0,0,${0.10 * depth})`);
-            vignette.addColorStop(1, `rgba(0,0,0,${0.72 * depth})`);
-            ctx.fillStyle = vignette;
-            ctx.fillRect(0, 0, width, height);
-            ctx.restore();
-
-            // Deterministic micro-noise so the background feels less flat in exports.
-            ctx.save();
-            ctx.globalAlpha = 0.030 * depth;
-            ctx.fillStyle = "#ffffff";
-            const step = Math.max(16, Math.floor(Math.min(width, height) / 54));
-            const phase = Math.floor(timeSec * 8) % 97;
-            for (let yy = 0; yy < height; yy += step) {
-                for (let xx = 0; xx < width; xx += step) {
-                    const n = ((xx * 17 + yy * 31 + phase * 13) % 101) / 101;
-                    if (n > 0.84) ctx.fillRect(xx + (n * step * 0.4), yy + ((1 - n) * step * 0.4), 1, 1);
-                }
-            }
-            ctx.restore();
+            const bg = theme.stage || "#07090d", cover = flowCover();
+            BratFlowLyrics.backdrop(ctx, { width, height, time: timeSec, bg, second: fill.type && fill.type !== "solid" ? fill.color2 : mixHex(bg, theme.text || "#ffffff", 0.22),
+                cover, motion: clamp(state.style.beautifulMotion ?? 0.65, 0, 1), sheets: flowSheets });
+            if (!cover && state.background.target !== "text") drawBackgroundMedia(ctx, width, height, timeSec);
         }
 
-        function applyEdgeFade(ctx, width, height) {
-            const amount = clamp(state.style.beautifulEdgeFade ?? 0.70, 0, 1);
-            if (amount <= 0) return;
-            const fadeHeight = height * (0.13 + amount * 0.16);
+        // Fonts of the ready-made types load the first time they are needed.
+        const facesReady = new Map();
+        function ensureFaces(files, clear) {
+            if (typeof FontFace === "undefined" || !document.fonts) return Promise.resolve(false);
+            if (!facesReady.has(files)) facesReady.set(files, Promise.all(files.map(file => {
+                const face = new FontFace(file.family, "url(" + new URL(file.url, document.baseURI).href + ")", file.descriptors);
+                document.fonts.add(face);
+                return face.load();
+            })).then(() => {
+                clear();
+                if (!state.exportInProgress) renderPreviewAt(state.isPlaying ? getElapsedSeconds() : state.pausedElapsedSec);
+                return true;
+            }).catch(error => {
+                console.warn("Bundled fonts unavailable, using fallbacks", error);
+                facesReady.delete(files);
+                return false;
+            }));
+            return facesReady.get(files);
+        }
+        const ensurePosterFonts = () => BratPoster ? ensureFaces(BratPoster.FONT_FILES, BratPoster.clearCache) : Promise.resolve(false);
+        const ensureFlowFonts = () => ensureFaces(BratFlowLyrics.FONT_FILES, BratFlowLyrics.clearCache);
+        const ensureKineticFonts = () => ensureFaces(BratKinetic.FONT_FILES, BratKinetic.clearGeometryCache);
+
+        // The song's cover, title and artist beside the words, on wide videos.
+        function drawFlowCover(ctx, width, height, cover, color) {
+            const side = Math.min(width * 0.31, height * 0.56), x = width * 0.085, info = state.metadata || {}, title = String(info.title || ""), artist = String(info.artist || "");
+            const small = side * 0.072, y = height / 2 - side / 2 - (title || artist ? small * 1.5 : 0);
+            const natural = Math.min(cover.naturalWidth, cover.naturalHeight);
             ctx.save();
-            const top = ctx.createLinearGradient(0, 0, 0, fadeHeight);
-            top.addColorStop(0, `rgba(0,0,0,${0.34 * amount})`);
-            top.addColorStop(1, "rgba(0,0,0,0)");
-            ctx.fillStyle = top;
-            ctx.fillRect(0, 0, width, fadeHeight);
-            const bottom = ctx.createLinearGradient(0, height - fadeHeight, 0, height);
-            bottom.addColorStop(0, "rgba(0,0,0,0)");
-            bottom.addColorStop(1, `rgba(0,0,0,${0.40 * amount})`);
-            ctx.fillStyle = bottom;
-            ctx.fillRect(0, height - fadeHeight, width, fadeHeight);
+            ctx.shadowColor = "rgba(0, 0, 0, 0.45)"; ctx.shadowBlur = side * 0.12; ctx.shadowOffsetY = side * 0.04;
+            ctx.beginPath(); ctx.roundRect(x, y, side, side, side * 0.035); ctx.fill();
+            ctx.shadowColor = "transparent"; ctx.clip();
+            ctx.drawImage(cover, (cover.naturalWidth - natural) / 2, (cover.naturalHeight - natural) / 2, natural, natural, x, y, side, side);
             ctx.restore();
+            ctx.save();
+            ctx.fillStyle = color; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+            ctx.font = `700 ${small}px ${BratFlowLyrics.FAMILY}`; ctx.fillText(title, x, y + side + small * 1.6, side);
+            ctx.globalAlpha = 0.62; ctx.fillText(artist, x, y + side + small * 2.85, side);
+            ctx.restore();
+            return x + side + width * 0.07;
         }
 
+        // Karaoke ("music") and Cinematic ("beautiful") share one lyrics engine.
         function drawMusicSyncedScene(ctx, width, height, timeSec, options = {}) {
-            const activeIndex = state.timeline.length ? getActiveMusicLineIndex(timeSec) : -1;
-            const theme = getFrameTheme(timeSec);
-            const beautiful = state.style.lyricsMode === "beautiful";
+            const theme = getFrameTheme(timeSec), style = state.style, cinematic = style.lyricsMode === "beautiful", demo = typeDemo();
+            const timeline = demo ? demo.timeline : state.timeline, time = demo ? timeSec % demo.length : timeSec;
+            const system = !cinematic && /^"?SF Pro/.test(style.fontFamily || "");
+            if (cinematic || system) ensureFlowFonts();
             ctx.save();
             ctx.clearRect(0, 0, width, height);
-            if (!options.textOnly) {
-                drawMusicBackground(ctx, width, height, theme, timeSec);
-                if (state.background.target !== "text") drawBackgroundMedia(ctx, width, height, timeSec);
-            }
-
-            if (!state.timeline.length) {
-                ctx.fillStyle = theme.text;
-                ctx.textAlign = "center";
-                ctx.textBaseline = "middle";
-                ctx.font = `800 ${Math.max(42, width * 0.095)}px ${state.style.fontFamily || "Arial, Helvetica, sans-serif"}`;
-                ctx.fillText("lyrics", width / 2, height / 2);
-                ctx.restore();
-                if (options.guides) drawSafeZones(ctx, width, height);
-                return;
-            }
-
-            if (activeIndex < 0) {
-                ctx.restore();
-                if (options.guides) drawSafeZones(ctx, width, height);
-                return;
-            }
-
-            const nextLine = state.timeline[activeIndex + 1];
-            const previousLine = state.timeline[activeIndex - 1];
-            const activeLine = state.timeline[activeIndex];
-            const textTime = Math.min(timeSec, activeLine.vocalEnd ?? activeLine.displayEnd);
-            const transitionWindow = beautiful ? 0.82 : 0.44;
-            const rawTransition = nextLine ? clamp((textTime - (nextLine.displayStart - transitionWindow)) / transitionWindow, 0, 1) : 0;
-            const transition = beautiful ? easeInOutCubic(rawTransition) : rawTransition;
-            const settleWindow = previousLine ? clamp((textTime - activeLine.displayStart) / 0.58, 0, 1) : 1;
-            const settle = beautiful ? easeOutCubic(settleWindow) : 1;
-
-            const align = state.style.musicAlign || "left";
-            const textX = align === "center" ? width / 2 : width * (beautiful ? 0.088 : 0.105);
-            const maxWidth = width * (align === "center" ? (beautiful ? 0.86 : 0.84) : (beautiful ? 0.82 : 0.78));
-            const anchorY = height * (state.style.musicScrollPosition || 0.50);
-            const beautifulBase = Math.max(26, Math.min(width * 0.068, height * 0.076));
-            const fontScale = state.style.fontScale || 1;
-            const baseSize = Math.max(28, beautiful ? beautifulBase : Math.min(width * 0.074, height * 0.082)) * fontScale;
-            const minFontSize = 18 * Math.min(1, fontScale);
-            const lineGap = baseSize * (beautiful ? 1.62 : 1.58);
-            const dimOpacity = clamp(state.style.musicDimOpacity ?? 0.34, 0.08, 0.80);
-            const activeScale = clamp(state.style.musicActiveScale ?? 1.16, 1, 1.45);
-            const depth = beautiful ? clamp(state.style.beautifulDepth ?? 0.72, 0, 1) : 0;
-            const glow = beautiful ? clamp(state.style.beautifulGlow ?? 0.58, 0, 1) : 0;
-            const first = Math.max(0, activeIndex - (beautiful ? 5 : 4));
-            const last = Math.min(state.timeline.length - 1, activeIndex + (beautiful ? 6 : 5));
-
-            ctx.textAlign = align;
-            ctx.textBaseline = "middle";
-            try { ctx.letterSpacing = `${Math.max(0, state.style.letterSpacing || 0)}px`; } catch (error) {}
-            ctx.filter = `blur(${Math.max(0, (state.style.blur || 0) * (beautiful ? 0.08 : 0.42))}px)`;
-
-            const editor = window.BratEditor;
-            const beatSettings = state.beatEffects || {};
-            const hasTextPulse = beatSettings.enabled && beatSettings.textPulse;
-            const customGlobalFont = state.fonts?.some(font => font.family === state.style.fontFamily);
-            const visibleRows = [];
-            for (let index = first; index <= last; index += 1) {
-                const line = state.timeline[index];
-                const row = editor?.getRow(line);
-                visibleRows.push({ line, row, index, style: editor?.getLineStyle(line) || state.style });
-            }
-            const enhancedRows = customGlobalFont || hasTextPulse || visibleRows.some(item => item.row?.translation || ["fontFamily", "fontScale", "textColor"].some(key => Object.hasOwn(item.row?.style || {}, key)));
-            if (enhancedRows) {
-                const envelope = editor?.getBeatEnvelope(timeSec) || 0;
-                const pulseMaximum = hasTextPulse ? 1 + clamp(Number(beatSettings.pulse) || 0, 0, 0.1) : 1;
-                const pulse = hasTextPulse ? 1 + envelope * clamp(Number(beatSettings.pulse) || 0, 0, 0.1) : 1;
-                const availableWidth = maxWidth / pulseMaximum;
-                const models = new Map();
-
-                // Measure every complete bilingual group before positioning neighbors.
-                // The same rows are retained throughout word highlighting and beat pulses.
-                const fitRows = (text, family, weight, preferred, minimum, maxRows) => {
-                    let size = Math.max(0.25, preferred);
-                    let rows;
-                    for (;;) {
-                        ctx.font = `${weight} ${size}px ${family}`;
-                        rows = wrapPlainMusicText(ctx, text, availableWidth);
-                        if (rows.length <= maxRows || size <= minimum) break;
-                        size = Math.max(minimum, size - 1.5);
-                    }
-                    const widest = Math.max(...rows.map(row => row.width), 0);
-                    if (widest > availableWidth) {
-                        size *= availableWidth / widest;
-                        ctx.font = `${weight} ${size}px ${family}`;
-                        rows = wrapPlainMusicText(ctx, text, availableWidth);
-                    }
-                    return { size, rows };
-                };
-
-                for (const item of visibleRows) {
-                    const { line, row, index, style } = item;
-                    const role = line.role || "lead";
-                    if (beautiful && ["side", "background"].includes(role) && state.style.beautifulSideVocals === false) continue;
-                    const distance = index - activeIndex;
-                    const isActive = distance === 0;
-                    const roleScale = role === "side" ? 0.72 : role === "background" ? 0.78 : role === "secondary" ? 0.66 : 1;
-                    const distanceScale = Math.max(0.78, 1 - Math.abs(distance) * (beautiful ? 0.045 : 0.07));
-                    const localScale = (isActive ? activeScale * (beautiful ? 0.96 + 0.04 * settle : 1) : distanceScale) * roleScale;
-                    const rowScale = clamp(Number(style.fontScale) || 1, 0.1, 2);
-                    const rowBaseSize = baseSize / fontScale * rowScale;
-                    const weight = isActive && role !== "secondary" ? 760 : (role === "lead" ? 690 : 560);
-                    const family = beautiful ? (row?.style?.fontFamily || (customGlobalFont ? style.fontFamily : APPLE_LIKE_FONT_STACK)) : (style.fontFamily || "Arial, Helvetica, sans-serif");
-                    const primary = fitRows(line.text || "", family, weight, rowBaseSize * localScale, Math.max(18 * Math.min(1, rowScale), rowBaseSize * 0.45), isActive ? 2 : 1);
-                    const primaryLineHeight = primary.size * (beautiful ? 1.08 : 1.25);
-                    const primaryHeight = primary.rows.length * primaryLineHeight;
-                    let color = Object.hasOwn(row?.style || {}, "textColor") ? style.textColor : theme.text;
-                    if (Object.hasOwn(row?.style || {}, "textColor") && beatSettings.enabled && beatSettings.colorCycle) color = mixHex(color, state.style.wordAnimation?.color || "#ffffff", envelope * 0.55);
-                    const translation = String(row?.translation || "");
-                    const translationStyle = state.style.translation || {};
-                    const translationFamily = translationStyle.fontFamily || family;
-                    const translated = translation ? fitRows(translation, translationFamily, 500, primary.size * clamp(Number(translationStyle.fontScale) || 0.6, 0.1, 1), primary.size * 0.2, 3) : null;
-                    const translationLineHeight = translated ? translated.size * 1.2 : 0;
-                    const translationHeight = translated ? translated.rows.length * translationLineHeight : 0;
-                    const translationGap = translated ? primary.size * 0.26 : 0;
-                    const groupHeight = primaryHeight + translationGap + translationHeight;
-                    models.set(index, { ...item, role, isActive, family, weight, primary, primaryLineHeight, primaryHeight, color, translated, translationFamily, translationLineHeight, translationHeight, translationGap, groupHeight, reservedHeight: groupHeight * pulseMaximum });
+            if (!options.textOnly) drawMusicBackground(ctx, width, height, theme, timeSec);
+            const cover = cinematic && !options.textOnly && style.beautifulCover !== false && width > height * 1.3 ? flowCover() : null;
+            const left = cover ? drawFlowCover(ctx, width, height, cover, theme.text) : width * (cinematic ? 0.08 : 0.09);
+            const editor = window.BratEditor, beat = state.beatEffects || {}, envelope = beat.enabled ? editor?.getBeatEnvelope(timeSec) || 0 : 0;
+            const depth = cinematic ? clamp(style.beautifulDepth ?? 0.72, 0, 1) : 0, translation = style.translation || {};
+            const customFont = state.fonts?.some(font => font.family === style.fontFamily), beatRoom = beat.enabled && beat.textPulse ? 1 + clamp(Number(beat.pulse) || 0, 0, 0.1) : 1;
+            const scaleOf = own => clamp(Number(own.fontScale) || 1, 0.1, 2);
+            const rowOf = line => editor?.getRow(line);
+            const styleOf = line => editor?.getLineStyle(line) || style;
+            BratFlowLyrics.draw(ctx, {
+                timeline, width, height, time, pulse: beat.enabled && beat.textPulse ? 1 + envelope * clamp(Number(beat.pulse) || 0, 0, 0.1) : 1,
+                describe(line) {
+                    const own = styleOf(line), row = rowOf(line);
+                    return { family: system && own.fontFamily === style.fontFamily ? BratFlowLyrics.FAMILY : cinematic ? (row?.style?.fontFamily || (customFont ? own.fontFamily : BratFlowLyrics.FAMILY)) : (own.fontFamily || "Arial, Helvetica, sans-serif"),
+                        scale: scaleOf(own), translation: String(row?.translation || ""), translationFamily: translation.fontFamily || "", translationScale: Number(translation.fontScale) || 0.6 };
+                },
+                tint(line) {
+                    const own = rowOf(line)?.style || {}, set = Object.hasOwn(own, "textColor");
+                    let color = set ? own.textColor : theme.text;
+                    if (set && beat.enabled && beat.colorCycle) color = mixHex(color, style.wordAnimation?.color || "#ffffff", envelope * 0.55);
+                    return { color, extraColor: translation.color || color };
+                },
+                look: {
+                    size: Math.min(width * (cinematic ? 0.088 : 0.084), height * (cinematic ? 0.078 : 0.084)),
+                    x: left, limit: (width * 0.92 - left) / beatRoom, align: style.musicAlign || "left", anchor: style.musicScrollPosition || 0.5,
+                    dim: clamp(style.musicDimOpacity ?? 0.34, 0.08, 0.8), rest: clamp(1 - ((style.musicActiveScale ?? 1.16) - 1) * 0.25, 0.85, 1),
+                    blur: depth, glow: cinematic ? clamp(style.beautifulGlow ?? 0.58, 0, 1) : 0, lift: cinematic ? 0.05 : 0, haze: Math.max(0, (style.blur || 0) * (cinematic ? 0.08 : 0.42)),
+                    fade: options.textOnly ? 0 : cinematic ? 0.02 + 0.2 * clamp(style.beautifulEdgeFade ?? 0.7, 0, 1) : 0.12,
+                    words: style.musicWordHighlight !== false, word: style.wordAnimation?.mode || "progress", force: clamp(style.wordAnimation?.intensity ?? 0.7, 0, 1), accent: style.wordAnimation?.color || theme.text,
+                    pauses: cinematic, always: cinematic, stagger: cinematic ? 0.045 : 0, side: !cinematic || style.beautifulSideVocals !== false,
+                    tracking: cinematic ? "-0.018em" : `${Math.max(0, style.letterSpacing || 0)}px`, color: theme.text
                 }
-
-                const modelGap = (left, right) => Math.max(lineGap, ((models.get(left)?.reservedHeight || lineGap) + (models.get(right)?.reservedHeight || lineGap)) / 2 + baseSize * 0.22);
-                const offsets = new Map([[activeIndex, 0]]);
-                for (let index = activeIndex + 1; index <= last; index += 1) offsets.set(index, offsets.get(index - 1) + modelGap(index - 1, index));
-                for (let index = activeIndex - 1; index >= first; index -= 1) offsets.set(index, offsets.get(index + 1) - modelGap(index, index + 1));
-                const scrollOffset = transition * modelGap(activeIndex, activeIndex + 1);
-
-                for (const [index, model] of models) {
-                    const { line, role, isActive, family, weight, primary, primaryLineHeight, primaryHeight, translated, groupHeight } = model;
-                    const distance = index - activeIndex;
-                    let groupY = anchorY + offsets.get(index) - scrollOffset;
-                    if (beautiful) groupY += Math.sin(textTime * 0.32 + index * 0.72) * 0.8 * depth;
-                    if (groupY + model.reservedHeight / 2 < -lineGap || groupY - model.reservedHeight / 2 > height + lineGap) continue;
-                    const side = role === "side" || role === "background";
-                    const secondary = role === "secondary";
-                    const effectiveAlign = beautiful && role === "side" && align !== "center" ? "right" : align;
-                    const lineX = effectiveAlign === "right" ? width * 0.92 : textX;
-                    const primaryY = groupY - groupHeight / 2 + primaryHeight / 2;
-                    const baseOpacity = side || secondary ? Math.max(0.32, dimOpacity) : Math.max(0.24, dimOpacity * 0.72);
-                    let distanceOpacity = dimOpacity * Math.max(0.10, 1 - Math.abs(distance) * (beautiful ? 0.22 : 0.18));
-                    if (side) distanceOpacity *= beautiful ? 0.70 : 0.82;
-                    if (secondary) distanceOpacity *= 0.62;
-                    ctx.save();
-                    ctx.translate(lineX, groupY); ctx.scale(pulse, pulse); ctx.translate(-lineX, -groupY);
-                    ctx.font = `${weight} ${primary.size}px ${family}`;
-                    ctx.textAlign = effectiveAlign;
-                    if (beautiful) {
-                        ctx.shadowColor = rgbaFromHex(model.color, glow * (isActive ? 0.40 : 0.16));
-                        ctx.shadowBlur = (isActive ? 28 : 10) * glow;
-                        ctx.shadowOffsetY = 10 * depth;
-                    }
-                    if (isActive && beautiful && state.style.musicWordHighlight) {
-                        ctx.filter = "none";
-                        drawBeautifulActiveLine(ctx, line, index, timeSec, lineX, primaryY, effectiveAlign, availableWidth, primary.size, { ...theme, text: model.color }, glow, depth, baseOpacity);
-                    } else {
-                        ctx.globalAlpha = isActive ? 1 : distanceOpacity;
-                        ctx.fillStyle = model.color;
-                        if (beautiful && !isActive) ctx.filter = `blur(${Math.min(3.6, Math.max(0.18, Math.abs(distance) * 0.42 * depth))}px)`;
-                        const ratio = isActive && state.style.musicWordHighlight ? getMusicHighlightRatio(line, index, timeSec) : 1;
-                        let remaining = Math.max(0, Array.from(line.text || "").length * ratio);
-                        let consumed = 0;
-                        primary.rows.forEach((visual, rowIndex) => {
-                            const y = primaryY - primaryHeight / 2 + (rowIndex + 0.5) * primaryLineHeight;
-                            if (isActive && ratio < 1) {
-                                ctx.save(); ctx.globalAlpha = baseOpacity; ctx.fillText(visual.text, lineX, y); ctx.restore();
-                                const charCount = Array.from(visual.text).length;
-                                const rowRatio = clamp((remaining - consumed) / Math.max(1, charCount), 0, 1);
-                                const left = effectiveAlign === "center" ? lineX - visual.width / 2 : effectiveAlign === "right" ? lineX - visual.width : lineX;
-                                ctx.save(); ctx.beginPath(); ctx.rect(left - 2, y - primaryLineHeight / 2, visual.width * rowRatio + (rowRatio > 0 ? 4 : 0), primaryLineHeight); ctx.clip();
-                                ctx.fillText(visual.text, lineX, y); ctx.restore();
-                                consumed += charCount + 1;
-                            } else ctx.fillText(visual.text, lineX, y);
-                        });
-                    }
-                    if (translated) {
-                        ctx.filter = "none"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-                        ctx.globalAlpha = isActive ? 0.92 : Math.max(0.12, distanceOpacity);
-                        ctx.fillStyle = state.style.translation?.color || model.color;
-                        ctx.font = `500 ${translated.size}px ${model.translationFamily}`;
-                        ctx.textAlign = effectiveAlign;
-                        const top = groupY - groupHeight / 2 + primaryHeight + model.translationGap;
-                        translated.rows.forEach((visual, rowIndex) => ctx.fillText(visual.text, lineX, top + (rowIndex + 0.5) * model.translationLineHeight));
-                    }
-                    ctx.restore();
-                }
-                ctx.restore();
-                if (beautiful && !options.textOnly) applyEdgeFade(ctx, width, height);
-                if (options.guides) drawSafeZones(ctx, width, height);
-                return;
-            }
-
-            for (let i = first; i <= last; i += 1) {
-                const line = state.timeline[i];
-                const distance = i - activeIndex;
-                const role = line.role || "lead";
-                const isSide = role === "side";
-                const isBackground = role === "background";
-                const isSecondary = role === "secondary";
-                if (beautiful && (isSide || isBackground) && state.style.beautifulSideVocals === false) continue;
-
-                let y = anchorY + (distance - transition) * lineGap;
-                if (beautiful) y += Math.sin((textTime * 0.32) + i * 0.72) * 0.8 * depth;
-                if (y < -lineGap * 1.5 || y > height + lineGap * 1.5) continue;
-
-                const isActive = i === activeIndex;
-                const text = line.text || "";
-                let roleScale = 1;
-                if (isSide) roleScale = 0.72;
-                if (isBackground) roleScale = 0.78;
-                if (isSecondary) roleScale = 0.66;
-                const distanceScale = Math.max(0.78, 1 - Math.abs(distance) * (beautiful ? 0.045 : 0.07));
-                const localScale = (isActive ? activeScale * (beautiful ? (0.96 + 0.04 * settle) : 1) : distanceScale) * roleScale;
-                const fontWeight = isActive && !isSecondary ? 760 : (isSide || isBackground || isSecondary ? 560 : 690);
-                const preferredFontSize = baseSize * localScale;
-                const fontSize = beautiful
-                    ? fitWrappedMusicLineFont(ctx, text, maxWidth, preferredFontSize, Math.max(minFontSize, baseSize * 0.45), isActive ? 2 : 1)
-                    : fitMusicLineFont(ctx, text, maxWidth / Math.max(0.1, localScale), preferredFontSize, Math.max(minFontSize, baseSize * 0.48));
-                ctx.font = `${fontWeight} ${fontSize}px ${beautiful ? APPLE_LIKE_FONT_STACK : (state.style.fontFamily || "Arial, Helvetica, sans-serif")}`;
-                const measured = ctx.measureText(text).width;
-
-                let lineX = textX;
-                let effectiveAlign = align;
-                if (beautiful && isSide && align !== "center") {
-                    lineX = width * 0.92;
-                    effectiveAlign = "right";
-                    ctx.textAlign = "right";
-                } else {
-                    ctx.textAlign = align;
-                }
-                const leftEdge = effectiveAlign === "center" ? lineX - measured / 2 : (effectiveAlign === "right" ? lineX - measured : lineX);
-                const lineHeight = fontSize * 1.25;
-
-                ctx.save();
-                if (beautiful) {
-                    ctx.shadowColor = rgbaFromHex(theme.text, glow * (isActive ? 0.40 : 0.16));
-                    ctx.shadowBlur = (isActive ? 28 : 10) * glow;
-                    ctx.shadowOffsetY = 10 * depth;
-                }
-
-                if (isActive) {
-                    const baseOpacity = isBackground || isSide || isSecondary ? Math.max(0.32, dimOpacity) : Math.max(0.24, dimOpacity * 0.72);
-                    if (beautiful && state.style.musicWordHighlight) {
-                        ctx.filter = "none";
-                        drawBeautifulActiveLine(ctx, line, i, timeSec, lineX, y, effectiveAlign, maxWidth, fontSize, theme, glow, depth, baseOpacity);
-                    } else {
-                        const highlightRatio = state.style.musicWordHighlight ? getMusicHighlightRatio(line, i, timeSec) : 1;
-                        ctx.globalAlpha = baseOpacity;
-                        ctx.fillStyle = beautiful ? rgbaFromHex(theme.text, 0.80) : theme.text;
-                        ctx.fillText(text, lineX, y);
-
-                        ctx.beginPath();
-                        const reveal = Math.max(2, measured * highlightRatio + 16);
-                        ctx.rect(leftEdge - 5, y - lineHeight / 2, reveal, lineHeight);
-                        ctx.clip();
-                        ctx.globalAlpha = 1;
-                        ctx.fillStyle = beautiful ? mixHex(theme.text, "#ffffff", 0.18) : theme.text;
-                        ctx.fillText(text, lineX, y);
-                    }
-                } else {
-                    let distanceOpacity = dimOpacity * Math.max(0.10, 1 - Math.abs(distance) * (beautiful ? 0.22 : 0.18));
-                    if (isSide || isBackground) distanceOpacity *= beautiful ? 0.70 : 0.82;
-                    if (isSecondary) distanceOpacity *= 0.62;
-                    ctx.globalAlpha = distanceOpacity;
-                    ctx.fillStyle = theme.text;
-                    if (beautiful) {
-                        ctx.filter = `blur(${Math.min(3.6, Math.max(0.18, Math.abs(distance) * 0.42 * depth))}px)`;
-                        drawWrappedPlainMusicLine(ctx, text, lineX, y, effectiveAlign, maxWidth, fontSize, lineHeight, theme.text, distanceOpacity);
-                        ctx.filter = `blur(${Math.max(0, (state.style.blur || 0) * 0.22)}px)`;
-                    } else {
-                        ctx.fillText(text, lineX, y);
-                    }
-                }
-                ctx.restore();
-                ctx.textAlign = align;
-            }
-
-            ctx.filter = "none";
-            ctx.globalAlpha = 1;
+            });
             ctx.restore();
-            if (beautiful && !options.textOnly) applyEdgeFade(ctx, width, height);
             if (options.guides) drawSafeZones(ctx, width, height);
         }
 
@@ -1952,7 +1447,12 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 drawConfiguredBackground(ctx, width, height, theme);
                 if (state.background.target !== "text") drawBackgroundMedia(ctx, width, height, timeSec);
             }
-            if (BratKinetic) {
+            if (state.style.kineticLook === "wall" && BratKinetic) {
+                ensureKineticFonts();
+                const demo = typeDemo();
+                const frame = BratKinetic.buildWallFrame(ctx, demo ? demo.timeline : state.timeline, demo ? timeSec % demo.length : timeSec, width, height, state.style, state.seed);
+                BratKinetic.drawWall(ctx, frame, width, height, { ink: theme.text, accent: state.style.wordAnimation?.color || theme.text, paper: theme.stage });
+            } else if (BratKinetic) {
                 const frame = state.timeline.length
                     ? BratKinetic.buildTimelineFrameTrusted(ctx, state.timeline, timeSec, width, height, state.style, state.seed)
                     : BratKinetic.buildFrame(ctx, placeholder, timeSec, width, height, state.style, state.seed);
@@ -1986,7 +1486,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             ctx.save();
             ctx.clearRect(0, 0, width, height);
             if (BratPoster) {
-                const timeline = state.timeline.length ? state.timeline : POSTER_PLACEHOLDER;
+                const demo = typeDemo(), timeline = demo ? demo.timeline : state.timeline.length ? state.timeline : POSTER_PLACEHOLDER;
+                if (demo) timeSec %= demo.length;
                 const colors = getThemeColors();
                 // Words style without colour flashes sits on the configured
                 // background, including a background photo or video.
@@ -2005,25 +1506,106 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
 
         // The bundled poster fonts are registered only when poster mode is
         // used. Exports await them so no frame is drawn with a fallback font.
-        let posterFontsPromise = null;
-        function ensurePosterFonts() {
-            if (!BratPoster || typeof FontFace === "undefined" || !document.fonts) return Promise.resolve(false);
-            if (!posterFontsPromise) {
-                posterFontsPromise = Promise.all(BratPoster.FONT_FILES.map(file => {
-                    const face = new FontFace(file.family, "url(" + new URL(file.url, document.baseURI).href + ")", file.descriptors);
-                    document.fonts.add(face);
-                    return face.load();
-                })).then(() => {
-                    BratPoster.clearCache();
-                    if (!state.exportInProgress) renderPreviewAt(state.isPlaying ? getElapsedSeconds() : state.pausedElapsedSec);
-                    return true;
-                }).catch(error => {
-                    console.warn("Poster fonts unavailable, using fallbacks", error);
-                    posterFontsPromise = null;
-                    return false;
+
+        // 3D scenes: BratSceneView renders with WebGL and copies the picture
+        // here, so preview, PNG frames and video exports share one path.
+        let sceneViewController = null;
+        function getSceneView() {
+            if (!sceneViewController && typeof BratSceneView !== "undefined") {
+                sceneViewController = BratSceneView.createController({
+                    document,
+                    sources: () => [state.multitrack, state.audioBuffer, legacyAudioTracked(), getAudioTimelineOffset()],
+                    loadClips: loadSceneAudio,
+                    onReady: () => {
+                        if (state.style.lyricsMode !== "scene3d" || state.exportInProgress || state.isPlaying) return;
+                        renderPreviewAt(state.pausedElapsedSec);
+                    }
                 });
             }
-            return posterFontsPromise;
+            return sceneViewController;
+        }
+        async function loadSceneAudio() {
+            const clips = [];
+            if (state.audioBuffer && !legacyAudioTracked()) {
+                clips.push({ buffer: state.audioBuffer, start: 0, offset: getAudioTimelineOffset(), duration: getAudioExportDuration(), volume: 1 });
+            }
+            const mix = await trackAudioMixer.prepare(state.multitrack).catch(error => {
+                console.warn("Track audio is not available for the 3D scene", error);
+                return { clips: [] };
+            });
+            return clips.concat(mix.clips);
+        }
+        function projectHasSound() {
+            return Boolean(state.audioBuffer) || BratAudioMixer.audible(state.multitrack).length > 0;
+        }
+        // A 3D scene is a music visualiser too: it can play and be exported
+        // with audio only.
+        function canPlayWithoutLyrics() {
+            return BratComposer.hasVisualClipsNormalized(state.multitrack) ||
+                (state.style.lyricsMode === "scene3d" && projectHasSound());
+        }
+        // Before there are lyrics, every type shows itself with sample words.
+        // Brat classic keeps its famous single word.
+        function typeDemo() {
+            if (state.timeline.length || state.style.lyricsMode === "brat" || canPlayWithoutLyrics()) return null;
+            return { timeline: BratSceneView.demoTimeline(document.documentElement.lang), length: BratSceneView.DEMO_LENGTH };
+        }
+        function drawReactiveScene(ctx, width, height, timeSec, options = {}) {
+            const view = getSceneView();
+            const demo = typeDemo();
+            const media = Boolean(state.backgroundElement) && state.background.target !== "text";
+            ctx.save();
+            ctx.clearRect(0, 0, width, height);
+            if (media && !options.textOnly) {
+                drawConfiguredBackground(ctx, width, height, getFrameTheme(timeSec));
+                drawBackgroundMedia(ctx, width, height, timeSec);
+            }
+            ctx.restore();
+            const drawn = Boolean(view?.draw(ctx, width, height, demo ? timeSec % demo.length : timeSec, {
+                style: state.style, timeline: demo ? demo.timeline : state.timeline,
+                transparent: Boolean(options.textOnly || media), preview: Boolean(options.preview), demo: Boolean(demo)
+            }));
+            if (!drawn) {
+                // Never let a dropped graphics context turn half a video into flat text.
+                if (state.exportInProgress && view?.supported) throw new Error("3D graphics were interrupted. Close other heavy tabs and export again.");
+                const style = state.style;
+                state.style = { ...style, lyricsMode: "brat" };
+                try { drawSceneContent(ctx, width, height, timeSec, { ...options, guides: false }); }
+                finally { state.style = style; }
+            }
+            if (options.guides) drawSafeZones(ctx, width, height);
+        }
+
+        // Before there is anything to play, the preview loops a demo of the
+        // chosen scene. It stops as soon as the canvas is hidden.
+        let sceneIdleFrame = null;
+        const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+        function sceneShouldIdle() {
+            return Boolean(typeDemo()) && !state.isPlaying && !state.exportInProgress && !document.hidden &&
+                !reducedMotion?.matches && previewCanvas.getClientRects().length > 0 && (state.style.lyricsMode !== "scene3d" || getSceneView()?.supported);
+        }
+        function sceneIdleTick(stamp) {
+            sceneIdleFrame = null;
+            if (!sceneShouldIdle()) return;
+            drawScene(previewCtx, previewCanvas.width, previewCanvas.height, stamp / 1000, { guides: true, preview: true });
+            sceneIdleFrame = requestAnimationFrame(sceneIdleTick);
+        }
+        function wakeSceneIdle() {
+            if (sceneIdleFrame == null && sceneShouldIdle()) sceneIdleFrame = requestAnimationFrame(sceneIdleTick);
+        }
+        document.addEventListener("visibilitychange", wakeSceneIdle);
+        window.addEventListener("brat:studio-view", () => requestAnimationFrame(wakeSceneIdle));
+
+        // Fonts and audio analysis must be in place before the first frame.
+        async function prepareDisplayMode({ tell = false } = {}) {
+            const mode = state.style.lyricsMode;
+            if (tell) exportStatus.textContent = translateUi("exReady");
+            if (mode === "poster") await ensurePosterFonts();
+            if (mode === "kinetic" && state.style.kineticLook === "wall") await ensureKineticFonts();
+            if (mode === "beautiful") await ensureFlowFonts();
+            if (mode === "scene3d") {
+                await getSceneView()?.ready(state.style);
+            }
         }
 
         // One immutable typographic composition per full lyric and style.
@@ -2049,6 +1631,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             bratLayoutCache.clear();
             BratKinetic?.clearGeometryCache();
             BratPoster?.clearCache();
+            BratFlowLyrics.clearCache();
+            sceneViewController?.clearText();
         });
 
         function drawSceneContent(ctx, width, height, timeSec, options = {}) {
@@ -2062,6 +1646,10 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             }
             if (state.style.lyricsMode === "poster") {
                 drawPosterScene(ctx, width, height, timeSec, options);
+                return;
+            }
+            if (state.style.lyricsMode === "scene3d") {
+                drawReactiveScene(ctx, width, height, timeSec, options);
                 return;
             }
             const visible = getVisibleTextAt(timeSec);
@@ -2129,7 +1717,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 textMaskCanvas.width = width;
                 textMaskCanvas.height = height;
             }
-            drawSceneContent(textMaskCtx, width, height, timeSec, { textOnly: true, guides: false });
+            drawSceneContent(textMaskCtx, width, height, timeSec, { textOnly: true, guides: false, preview: options.preview });
             textMaskCtx.save();
             textMaskCtx.globalCompositeOperation = "source-in";
             if (mediaText) {
@@ -2145,11 +1733,10 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 drawMusicBackground(ctx, width, height, theme, timeSec);
             } else {
                 drawConfiguredBackground(ctx, width, height, theme);
+                if (state.background.target !== "text") drawBackgroundMedia(ctx, width, height, timeSec);
             }
-            if (state.background.target !== "text") drawBackgroundMedia(ctx, width, height, timeSec);
             ctx.drawImage(textMaskCanvas, 0, 0);
             ctx.restore();
-            if (state.style.lyricsMode === "beautiful") applyEdgeFade(ctx, width, height);
             if (options.guides) drawSafeZones(ctx, width, height);
         }
 
@@ -2178,7 +1765,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 drawLegacyScene(ctx, width, height, timeSec, options);
                 return;
             }
-            const hasLyrics = Boolean(state.timeline.length);
+            const hasLyrics = Boolean(state.timeline.length) || state.style.lyricsMode === "scene3d";
             if (hasLyrics) {
                 drawLegacyScene(ctx, width, height, timeSec, { ...options, guides: false });
             } else {
@@ -2196,7 +1783,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                     lyricOverlayCanvas.width = width;
                     lyricOverlayCanvas.height = height;
                 }
-                drawSceneContent(lyricOverlayCtx, width, height, timeSec, { textOnly: true, guides: false });
+                drawSceneContent(lyricOverlayCtx, width, height, timeSec, { textOnly: true, guides: false, preview: options.preview });
                 ctx.drawImage(lyricOverlayCanvas, 0, 0);
             }
             visualComposer.draw(ctx, width, height, state.multitrack, timeSec, "above", visualFrame.above);
@@ -2217,7 +1804,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 visualComposer.preview(state.multitrack, timeSec, state.isPlaying, visualFrame.all);
             }
             drawScene(previewCtx, previewCanvas.width, previewCanvas.height, timeSec,
-                { guides: true, visualFrame });
+                { guides: true, preview: true, visualFrame });
+            wakeSceneIdle();
             drawWaveform();
             renderTimeline();
         }
@@ -2245,7 +1833,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         }
 
         function startFromBeginning() {
-            if (!state.timeline.length && !BratComposer.hasVisualClipsNormalized(state.multitrack)) return;
+            if (!state.timeline.length && !canPlayWithoutLyrics()) return;
 
             cancelAnimation();
             state.pausedElapsedSec = 0;
@@ -2267,13 +1855,6 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             document.body.classList.toggle("panel-closed", !isOpen);
             togglePanelBtn.setAttribute("aria-expanded", String(isOpen));
             togglePanelBtn.setAttribute("aria-checked", String(isOpen));
-        }
-
-        function syncThemeButtons() {
-            bgBtn.classList.toggle("active", state.theme === "green");
-            darkBtn.classList.toggle("active", state.theme === "dark");
-            bgBtn.setAttribute("aria-checked", String(state.theme === "green"));
-            darkBtn.setAttribute("aria-checked", String(state.theme === "dark"));
         }
 
         function rebuildTimelineFromCurrentInputs() {
@@ -2712,7 +2293,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             const query = searchQueryInput.value.trim();
 
             if (!query) {
-                alert("Write a search query first.");
+                alert(translateUi("sayQuery"));
+                searchQueryInput.focus();
                 return;
             }
 
@@ -2756,7 +2338,6 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             document.documentElement.style.setProperty("--bg-page", colors.page);
             document.documentElement.style.setProperty("--bg-stage", colors.stage);
             document.documentElement.style.setProperty("--text", colors.text);
-            syncThemeButtons();
             renderPreviewAt(state.isPlaying ? getElapsedSeconds() : state.pausedElapsedSec);
         }
 
@@ -2981,7 +2562,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
 
         
         function translateUi(key, fallback = key) {
-            return window.BratI18n?.t(key) || fallback;
+            const text = window.BratI18n?.t(key);
+            return text && text !== key ? text : fallback;
         }
 
 
@@ -3419,6 +3001,9 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 letterChunkSize: clamp(Math.round(Number(letterChunkSizeInput?.value) || state.style.letterChunkSize || 2), 1, 12),
                 lineSpacing: (Number(lineSpacingInput?.value) || 92) / 100,
                 lyricsMode: lyricsDisplayModeSelect?.value || state.style.lyricsMode || "brat",
+                kineticLook: document.getElementById("kineticLookSelect")?.value || state.style.kineticLook || "scatter",
+                kineticFaces: document.getElementById("kineticFacesSelect")?.value || state.style.kineticFaces || "mixed",
+                kineticMotion: clamp(Number(document.getElementById("kineticMotionInput")?.value ?? state.style.kineticMotion ?? 55), 0, 100),
                 kineticVariation: clamp(Number(document.getElementById("kineticVariationInput")?.value ?? state.style.kineticVariation ?? 72), 0, 100),
                 posterLook: document.getElementById("posterLookSelect")?.value || state.style.posterLook || "auto",
                 posterWipe: document.getElementById("posterWipeSelect")?.value || state.style.posterWipe || "first",
@@ -3427,6 +3012,12 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 posterFlash: document.getElementById("posterFlashCheckbox") ? document.getElementById("posterFlashCheckbox").checked : state.style.posterFlash !== false,
                 posterNotes: document.getElementById("posterNotesCheckbox") ? document.getElementById("posterNotesCheckbox").checked : state.style.posterNotes !== false,
                 posterMotion: clamp(Number(document.getElementById("posterMotionInput")?.value ?? Math.round((state.style.posterMotion ?? 1) * 100)) / 100, 0, 2),
+                scene3dScene: document.getElementById("scene3dSceneSelect")?.value || state.style.scene3dScene || "chrome",
+                scene3dWords: document.getElementById("scene3dWordsSelect")?.value || state.style.scene3dWords || "auto",
+                scene3dFont: document.getElementById("scene3dFontSelect")?.value || state.style.scene3dFont || "scene",
+                scene3dReact: clamp(Number(document.getElementById("scene3dReactInput")?.value ?? Math.round((state.style.scene3dReact ?? 1) * 100)) / 100, 0, 2),
+                scene3dCamera: clamp(Number(document.getElementById("scene3dCameraInput")?.value ?? Math.round((state.style.scene3dCamera ?? 1) * 100)) / 100, 0, 2),
+                scene3dGlow: clamp(Number(document.getElementById("scene3dGlowInput")?.value ?? Math.round((state.style.scene3dGlow ?? 1) * 100)) / 100, 0, 2),
                 musicAlign: musicAlignSelect?.value || state.style.musicAlign || "left",
                 musicWordHighlight: Boolean(wordHighlightCheckbox?.checked),
                 musicActiveScale: (Number(musicActiveScaleInput?.value) || 116) / 100,
@@ -3446,7 +3037,10 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 safeZones: Boolean(safeZonesCheckbox?.checked)
             };
             const kineticPanel = document.getElementById("kineticSettings");
-            if (kineticPanel) kineticPanel.hidden = state.style.lyricsMode !== "kinetic";
+            if (kineticPanel) {
+                kineticPanel.hidden = state.style.lyricsMode !== "kinetic";
+                kineticPanel.querySelectorAll("[data-kinetic-look]").forEach(node => { node.hidden = node.dataset.kineticLook !== state.style.kineticLook; });
+            }
             const posterPanel = document.getElementById("posterSettings");
             if (posterPanel) {
                 posterPanel.hidden = state.style.lyricsMode !== "poster";
@@ -3457,7 +3051,14 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 });
             }
             if (state.style.lyricsMode === "poster") ensurePosterFonts();
-            for (const [inputId, outputId, suffix] of [["kineticVariationInput", "kineticVariationValue", "%"], ["posterMotionInput", "posterMotionValue", "%"]]) {
+            const scenePanel = document.getElementById("scene3dSettings");
+            if (scenePanel) {
+                scenePanel.hidden = state.style.lyricsMode !== "scene3d";
+                document.getElementById("scene3dNotice").hidden = scenePanel.hidden || Boolean(getSceneView()?.supported);
+                document.getElementById("scene3dAccentInput").value = state.style.backgroundFill.color2;
+            }
+            for (const [inputId, outputId, suffix] of [["kineticVariationInput", "kineticVariationValue", "%"], ["kineticMotionInput", "kineticMotionValue", "%"], ["posterMotionInput", "posterMotionValue", "%"],
+                ["scene3dReactInput", "scene3dReactValue", "%"], ["scene3dCameraInput", "scene3dCameraValue", "%"], ["scene3dGlowInput", "scene3dGlowValue", "%"]]) {
                 const input = document.getElementById(inputId);
                 const output = document.getElementById(outputId);
                 if (input && output) output.textContent = input.value + suffix;
@@ -3488,6 +3089,11 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             if (document.getElementById("posterFlashCheckbox")) document.getElementById("posterFlashCheckbox").checked = style.posterFlash !== false;
             if (document.getElementById("posterNotesCheckbox")) document.getElementById("posterNotesCheckbox").checked = style.posterNotes !== false;
             if (document.getElementById("posterMotionInput")) document.getElementById("posterMotionInput").value = Math.round((style.posterMotion ?? 1) * 100);
+            for (const [id, value] of [["kineticLookSelect", style.kineticLook || "scatter"], ["kineticFacesSelect", style.kineticFaces || "mixed"], ["kineticMotionInput", style.kineticMotion ?? 55], ["scene3dSceneSelect", style.scene3dScene || "chrome"], ["scene3dWordsSelect", style.scene3dWords || "auto"], ["scene3dFontSelect", style.scene3dFont || "scene"],
+                ["scene3dReactInput", Math.round((style.scene3dReact ?? 1) * 100)], ["scene3dCameraInput", Math.round((style.scene3dCamera ?? 1) * 100)], ["scene3dGlowInput", Math.round((style.scene3dGlow ?? 1) * 100)]]) {
+                const control = document.getElementById(id);
+                if (control) control.value = value;
+            }
             if (musicAlignSelect) musicAlignSelect.value = style.musicAlign || "left";
             if (wordHighlightCheckbox) wordHighlightCheckbox.checked = style.musicWordHighlight !== false;
             if (musicActiveScaleInput) musicActiveScaleInput.value = Math.round((style.musicActiveScale || 1.16) * 100);
@@ -3517,6 +3123,30 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             readStyleControls();
         }
 
+        /* Chooses a kind of video: only the look changes, in one undo step.
+         * Lyrics, music, media and timing stay as they are; the shape of the
+         * video changes only for a new project (format: true). */
+        function applyVideoType(id, { format = false } = {}) {
+            const type = window.BratVideoTypes?.get(id);
+            if (!type) return false;
+            commitProjectChange("video type", () => {
+                if (format && formatPresetSelect) {
+                    formatPresetSelect.value = type.format;
+                    applyFormatPreset();
+                }
+                const own = state.fonts?.some(font => font.family === state.style.fontFamily) ? { fontFamily: state.style.fontFamily } : {};
+                state.style = { ...state.style, ...type.style, ...own };
+                writeStyleControls(state.style, type.animation);
+                if (themePresetSelect) themePresetSelect.value = "custom";
+                setTheme("custom");
+            });
+            window.BratEditor?.syncControls();
+            prepareDisplayMode().then(() => { if (!state.isPlaying && !state.exportInProgress) renderPreviewAt(state.pausedElapsedSec); }).catch(() => {});
+            saveProjectSettings();
+            document.dispatchEvent(new CustomEvent("brat:type", { detail: { id } }));
+            return true;
+        }
+
         function applyStylePreset(preset) {
             const presets = {
                 classic: { bgColor: "#8ACE00", textColor: "#000000", fontScale: 1, blur: 1.05, verticalPosition: 0, stretch: 0.94, letterSpacing: 0, lineSpacing: 0.92, wordAnimation: { mode: "progress", intensity: 0.7, color: "#ffffff" } },
@@ -3524,11 +3154,6 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 "white-label": { bgColor: "#f6f6f2", textColor: "#111111", fontScale: 0.96, blur: 0.15, verticalPosition: 0, stretch: 1, letterSpacing: 0, lineSpacing: 0.96, wordAnimation: { mode: "fade", intensity: 0.55, color: "#111111" } },
                 pink: { bgColor: "#ff8fcb", textColor: "#111111", fontScale: 1.04, blur: 0.55, verticalPosition: 0, stretch: 0.96, letterSpacing: 0, lineSpacing: 0.92, wordAnimation: { mode: "pop", intensity: 0.68, color: "#ffffff" } },
                 blue: { bgColor: "#6db7ff", textColor: "#06111f", fontScale: 1.02, blur: 0.45, verticalPosition: 0, stretch: 0.98, letterSpacing: 0, lineSpacing: 0.92, wordAnimation: { mode: "scale", intensity: 0.62, color: "#ffffff" } },
-                "kinetic-blue": { lyricsMode: "kinetic", bgColor: "#205392", textColor: "#f8f5ed", backgroundFill: { type: "solid", color2: "#205392", angle: 135 }, colorSwap: { enabled: false, unit: "line", interval: 1 }, fontFamily: "Arial, Helvetica, sans-serif", fontScale: 1, blur: 0, stretch: 1, letterSpacing: 0, kineticWords: 6, kineticVariation: 72, kineticMotion: 0 },
-                "poster-aqua": { lyricsMode: "poster", bgColor: "#fdfdfd", textColor: "#10cbd0", backgroundFill: { type: "solid", color2: "#fdfdfd", angle: 135 }, colorSwap: { enabled: false, unit: "line", interval: 1 }, fontScale: 1, blur: 0, verticalPosition: 0, stretch: 1, letterSpacing: 0, posterLook: "auto", posterWipe: "first", posterStar: true, posterStyle: "cards" },
-                "poster-words": { lyricsMode: "poster", bgColor: "#ffffff", textColor: "#8a0091", backgroundFill: { type: "solid", color2: "#ffffff", angle: 135 }, colorSwap: { enabled: false, unit: "line", interval: 1 }, fontScale: 1, blur: 0, verticalPosition: 0, stretch: 1, letterSpacing: 0, posterStyle: "words", posterFlash: true, posterNotes: true, posterMotion: 1 },
-                "beautiful-lyrics": { bgColor: "#07090d", textColor: "#f5f5f7", fontFamily: APPLE_LIKE_FONT_STACK, fontScale: 1.00, blur: 0.00, verticalPosition: 0, stretch: 1, letterSpacing: -2, lineSpacing: 1.00, lyricsMode: "beautiful", musicAlign: "center", musicActiveScale: 1.22, musicDimOpacity: 0.20, musicScrollPosition: 0.52, musicWordHighlight: true, wordAnimation: { mode: "progress", intensity: 0.86, color: "#ffffff" }, beautifulDynamicBg: true, beautifulSideVocals: true, beautifulMotion: 0.86, beautifulDepth: 0.96, beautifulGlow: 0.88, beautifulEdgeFade: 0.92 },
-                "beautiful-live": { bgColor: "#07090d", textColor: "#f5f5f7", fontFamily: APPLE_LIKE_FONT_STACK, fontScale: 1.00, blur: 0.00, verticalPosition: 0, stretch: 1, letterSpacing: -2, lineSpacing: 1.00, lyricsMode: "beautiful", musicAlign: "center", musicActiveScale: 1.22, musicDimOpacity: 0.20, musicScrollPosition: 0.52, musicWordHighlight: true, wordAnimation: { mode: "glow", intensity: 0.90, color: "#ffffff" }, beautifulDynamicBg: true, beautifulSideVocals: true, beautifulMotion: 0.86, beautifulDepth: 0.96, beautifulGlow: 0.88, beautifulEdgeFade: 0.92 }
             };
             const next = presets[preset];
             if (!next) return;
@@ -3786,7 +3411,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         function startTapSync() {
             const lines = plainLyricsInput.value.split("\n").map(line => line.trim()).filter(Boolean);
             if (!lines.length) {
-                alert("Paste plain lyrics first.");
+                alert(translateUi("sayPlain"));
+                plainLyricsInput.focus();
                 return;
             }
             state.tapSync = { active: true, startedAt: performance.now(), lines, stamps: [], index: 0 };
@@ -3815,10 +3441,12 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 const last = state.tapSync.stamps.at(-1) ?? 0;
                 state.tapSync.stamps.push(last + 2);
             }
-            lyricsInput.value = state.tapSync.lines.map((line, index) => `${secondsToTag(state.tapSync.stamps[index])} ${line}`).join("\n");
+            commitProjectChange("tap sync", () => {
+                lyricsInput.value = state.tapSync.lines.map((line, index) => `${secondsToTag(state.tapSync.stamps[index])} ${line}`).join("\n");
+                rebuildTimelineFromCurrentInputs();
+            });
             state.tapSync.active = false;
             tapSyncStatus.textContent = "LRC generated from tap sync";
-            rebuildTimelineFromCurrentInputs();
             updateMeta();
             renderLrcRows();
             renderTimeline();
@@ -3837,10 +3465,10 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 restoreProjectSettings(payload);
                 renderLrcRows();
                 applyFormatPreset();
-                exportStatus.textContent = "project JSON imported";
+                exportStatus.textContent = translateUi("sayOpened");
                 setProjectFeatureStatus("project JSON imported");
             } catch (error) {
-                alert("Invalid project JSON.");
+                alert(translateUi("sayProject"));
             }
         }
 
@@ -3957,13 +3585,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             const snapshots = loadSnapshots();
             snapshotList.innerHTML = "";
 
-            if (!snapshots.length) {
-                const empty = document.createElement("div");
-                empty.className = "snapshot-empty";
-                empty.textContent = "No snapshots yet.";
-                snapshotList.appendChild(empty);
-                return;
-            }
+            snapshotList.hidden = !snapshots.length;
+            if (!snapshots.length) return;
 
             snapshots.forEach((snapshot) => {
                 const item = document.createElement("div");
@@ -4257,10 +3880,12 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             ];
             const picked = starters[Math.floor(Math.random() * starters.length)];
             const start = 1.2 + Math.random() * 1.4;
-            lyricsInput.value = picked
-                .map((line, index) => `${secondsToTag(start + index * (2.15 + index * 0.18))} ${line}`)
-                .join("\n");
-            rebuildTimelineFromCurrentInputs();
+            commitProjectChange("example words", () => {
+                lyricsInput.value = picked
+                    .map((line, index) => `${secondsToTag(start + index * (2.15 + index * 0.18))} ${line}`)
+                    .join("\n");
+                rebuildTimelineFromCurrentInputs();
+            });
             updateMeta();
             renderLrcRows();
             renderTimeline();
@@ -4303,7 +3928,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         }
 
         async function exportPreviewFrames() {
-            if (state.style.lyricsMode === "poster") await ensurePosterFonts();
+            await prepareDisplayMode({ tell: true });
             const dims = getExportDimensions();
             const duration = Math.max(getPlaybackDuration(), 1);
             for (const [index, ratio] of [0.15, 0.5, 0.85].entries()) {
@@ -4317,13 +3942,13 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                     if (blob) downloadBlob(blob, `${buildExportFileBase()}-frame-${index + 1}.png`);
                 }, "image/png");
             }
-            exportStatus.textContent = "3 preview frames exported";
+            exportStatus.textContent = translateUi("exFrames");
         }
 
         async function exportPreviewClip() {
-            if (state.style.lyricsMode === "poster") await ensurePosterFonts();
+            await prepareDisplayMode({ tell: true });
             if (typeof MediaRecorder === "undefined") {
-                alert("WebM preview export requires MediaRecorder support.");
+                alert(translateUi("exNoVideo"));
                 return;
             }
             const dims = getExportDimensions();
@@ -4348,7 +3973,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             await done;
             stream.getTracks().forEach(track => track.stop());
             downloadBlob(new Blob(chunks, { type: "video/webm" }), `${buildExportFileBase()}-preview.webm`);
-            exportStatus.textContent = "5s WebM preview exported";
+            exportStatus.textContent = translateUi("exClip");
         }
 
         function setExportProgress(percent, visible = true) {
@@ -4378,11 +4003,10 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             } catch (error) {
                 status = { fast: false, fallback: typeof MediaRecorder !== "undefined", reason: error.message };
             }
-            compatFastMp4.textContent = status.fast ? "supported" : (status.reason || "not supported");
+            compatFastMp4.textContent = status.fast ? "supported" : "not supported";
+            compatFastMp4.title = status.reason || "";
             compatMediaRecorder.textContent = status.fallback ? "supported" : "not supported";
-            compatRecommendation.textContent = status.fast
-                ? dims.width + "×" + dims.height + " · " + fps + " fps · accelerated MP4" + (includeAudio ? " + AAC" : "")
-                : dims.width + "×" + dims.height + " · " + fps + " fps · real-time fallback" + (includeAudio ? " with audio" : "");
+            compatRecommendation.textContent = dims.width + "×" + dims.height + " · " + fps + " fps";
         }
 
         function saveProjectSettings() {
@@ -4548,13 +4172,15 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
 
         function applyImportedLyrics(result, item = null) {
             stopPlayback(false);
-            lyricsInput.value = result.lyrics;
-            state.lyricRows = result.rows ? BratCore.reconcileLyricRows(result.rows) : [];
-            state.selectedSong = null;
-            state.metadata = { trackName: "", artistName: "", albumName: "", duration: 0, source: "", sourceUrl: "", ...result.metadata };
-            if (item) setMetadataFromLrclibItem(item);
+            commitProjectChange("import lyrics", () => {
+                lyricsInput.value = result.lyrics;
+                state.lyricRows = result.rows ? BratCore.reconcileLyricRows(result.rows) : [];
+                state.selectedSong = null;
+                state.metadata = { trackName: "", artistName: "", albumName: "", duration: 0, source: "", sourceUrl: "", ...result.metadata };
+                if (item) setMetadataFromLrclibItem(item);
+                rebuildTimelineFromCurrentInputs();
+            });
             if (lyricsImportStatus) lyricsImportStatus.textContent = `${result.format.toUpperCase()} · ${result.nativeWordCount} ${translateUi("nativeWordTiming", "words with original start/end times")}`;
-            rebuildTimelineFromCurrentInputs();
             updateMeta();
             updateExportEstimate();
             renderLrcRows();
@@ -4799,9 +4425,7 @@ async function updateExportEstimate() {
                 fast = capability.fast;
             } catch (_) {}
             const estimated = estimateExportSeconds(duration, size, fps, fast);
-            exportEstimate.textContent = fast
-                ? "estimated time: about " + formatClock(estimated) + " • accelerated MP4" + (includeAudio ? " with AAC" : "") + " (depends on decoding workload)"
-                : "estimated time: about " + formatClock(Math.max(estimated, duration)) + " • real-time compatibility recording";
+            exportEstimate.textContent = translateUi(fast ? "estFast" : "estSlow", "about {t}").replace("{t}", formatClock(fast ? estimated : Math.max(estimated, duration)));
 
         }
 
@@ -4810,7 +4434,8 @@ async function updateExportEstimate() {
         }
 
         async function exportVideo() {
-            if (state.style.lyricsMode === "poster") await ensurePosterFonts();
+            if (state.exportInProgress) return;
+            await prepareDisplayMode({ tell: true });
             if (state.exportInProgress) return;
             if (window.BratEditor && (lyricsInput.value.trim() || !BratComposer.hasVisualClipsNormalized(state.multitrack)) && !await window.BratEditor.prepareExport()) return;
 
@@ -4820,25 +4445,25 @@ async function updateExportEstimate() {
                 getActiveAudioAnalysis()
             );
 
-            if (!lyricsInput.value.trim() && !BratComposer.hasVisualClipsNormalized(state.multitrack)) {
-                alert("Paste LRC lyrics or add a visual clip first.");
+            if (!lyricsInput.value.trim() && !canPlayWithoutLyrics()) {
+                alert(translateUi("exNeedWords"));
                 return;
             }
 
             if (lyricsInput.value.trim() && !parsed.length) {
-                alert("Invalid format. Use [MM:SS.xx] text.");
+                alert(translateUi("sayTimes"));
                 return;
             }
 
             const includeAudio = shouldIncludeAudioInExport();
 
             if (state.background?.kind !== "none" && state.backgroundExportSafe === false) {
-                alert("The selected remote background is not CORS-enabled, so the browser cannot export it. Use a local upload or another permitted URL.");
+                alert(translateUi("exRemote"));
                 return;
             }
 
             if (typeof MediaRecorder === "undefined" && !canAttemptFastExport()) {
-                alert("This browser does not support video export.");
+                alert(translateUi("exNoVideo"));
                 return;
             }
 
@@ -4847,7 +4472,7 @@ async function updateExportEstimate() {
             const size = Math.max(dims.width, dims.height);
             const fps = Number(exportFpsSelect.value) || 30;
             const baseDuration = Math.max(1, getTimelineDuration() + 0.6, BratTracks.endTimeNormalized(state.multitrack));
-            const fullDuration = includeAudio ? Math.max(baseDuration, getAudioExportDuration(parsed)) : baseDuration;
+            const fullDuration = includeAudio || !parsed.length ? Math.max(baseDuration, getAudioExportDuration(parsed)) : baseDuration;
             let exportWindow;
             try {
                 exportWindow = window.BratMotion ? BratMotion.resolveExportRange(state.exportRange, fullDuration) : { start: 0, end: fullDuration, duration: fullDuration };
@@ -4900,7 +4525,7 @@ async function updateExportEstimate() {
                     width: dims.width, height: dims.height, fps, start: exportWindow.start, end: exportWindow.end
                 });
                 const audio = includeAudio ? getAudioSettingsFromControls() : null;
-                exportStatus.textContent = "preparing multitrack audio…";
+                exportStatus.textContent = translateUi("exSound");
                 const mix = await trackAudioMixer.prepare(state.multitrack, exportWindow);
                 const audioClips = [...mix.clips];
                 // A file added through the legacy Timing panel must be merged only
@@ -4918,6 +4543,7 @@ async function updateExportEstimate() {
                 }
                 if (mix.warnings.length) updateTrackAudioStatus(mix.warnings.join(" "), true);
                 let warning = "";
+                let exportStarted = 0;
                 let preparedVisual = null;
                 let keyTimeline = null;
                 let timelineRevision = 0;
@@ -4932,7 +4558,7 @@ async function updateExportEstimate() {
                     getFrameKey: time => {
                         // Conservative opt-in: no media, overlays, moving styles
                         // or unresolved fonts. Never reuse pixels for other modes.
-                        if (state.style.lyricsMode !== "kinetic" || !state.timeline.length ||
+                        if (state.style.lyricsMode !== "kinetic" || state.style.kineticLook === "wall" || !state.timeline.length ||
                             !BratKinetic?.timelineFrameKeyTrusted ||
                             state.backgroundElement || (state.background.kind && state.background.kind !== "none") ||
                             BratComposer.hasVisualClipsNormalized(state.multitrack) ||
@@ -4953,25 +4579,31 @@ async function updateExportEstimate() {
                     },
                     onWarning: message => {
                         warning = String(message || "");
-                        if (warning) exportStatus.textContent = warning;
+                        if (warning) { console.warn(warning); exportStatus.textContent = translateUi("exSlow"); }
                     },
                     onProgress: ({ mode, stage, percent }) => {
-                        exportStatus.textContent = (mode === "fast" ? "fast MP4" : "real-time") + " export • " + stage + " • " + Math.round(percent) + "%";
+                        if (stage === "mixing-audio") exportStatus.textContent = translateUi("exSound");
+                        else {
+                            if (percent <= 0 || !exportStarted) exportStarted = performance.now();
+                            const left = (performance.now() - exportStarted) / 1000 * (100 - percent) / Math.max(1, percent);
+                            exportStatus.textContent = translateUi(mode === "fast" ? "exMaking" : "exRecording").replace("{n}", Math.round(percent))
+                                + (percent > 4 && percent < 100 ? " · " + translateUi("exLeft").replace("{t}", formatClock(Math.ceil(left))) : "");
+                        }
                         setExportProgress(percent, true);
                     }
                 });
                 downloadBlob(output.blob, buildExportFileBase() + "." + output.extension);
-                exportStatus.textContent = "export complete: " + output.extension.toUpperCase() + " (" + output.mode + ")" + (warning && output.mode === "realtime" ? " • compatibility fallback" : "") + (mix.warnings.length ? " • " + mix.warnings.length + " audio warning(s) in Tracks" : "");
+                exportStatus.textContent = translateUi("exDone").replace("{type}", output.extension.toUpperCase()) + (mix.warnings.length ? " " + translateUi("exLostSound") : "");
             } catch (error) {
                 console.error(error);
-                exportStatus.textContent = error?.message || "export failed";
+                exportStatus.textContent = translateUi("exFailed").replace("{why}", error?.message || "");
             } finally {
                 restoreUIState();
             }
         }
 
         async function exportCurrentFramePng() {
-            if (state.style.lyricsMode === "poster") await ensurePosterFonts();
+            await prepareDisplayMode({ tell: true });
             if (window.BratEditor && (lyricsInput.value.trim() || !BratComposer.hasVisualClipsNormalized(state.multitrack)) && !await window.BratEditor.prepareExport(false)) return;
             const dims = getExportDimensions();
             const frameCanvas = document.createElement("canvas");
@@ -4988,7 +4620,7 @@ async function updateExportEstimate() {
             frameCanvas.toBlob((blob) => {
                 if (!blob) return;
                 downloadBlob(blob, `${buildExportFileBase()}.png`);
-                exportStatus.textContent = "PNG frame exported";
+                exportStatus.textContent = translateUi("exPicture");
             }, "image/png");
         }
 
@@ -4998,9 +4630,11 @@ async function updateExportEstimate() {
         });
 
         loadDemoBtn.addEventListener("click", () => {
-            lyricsInput.value = demoLyrics;
+            commitProjectChange("demo lyrics", () => {
+                lyricsInput.value = demoLyrics;
+                rebuildTimelineFromCurrentInputs();
+            });
             updateMeta();
-            rebuildTimelineFromCurrentInputs();
             renderLrcRows();
             renderTimeline();
             updateExportEstimate();
@@ -5111,12 +4745,12 @@ async function updateExportEstimate() {
             );
 
             if (!lyricsInput.value.trim()) {
-                alert("Paste LRC lyrics first.");
+                alert(translateUi("exNeedWords"));
                 return;
             }
 
             if (!parsed.length) {
-                alert("Invalid format. Use [MM:SS.xx] text.");
+                alert(translateUi("sayTimes"));
                 return;
             }
 
@@ -5125,7 +4759,7 @@ async function updateExportEstimate() {
         });
 
         playPauseBtn.addEventListener("click", () => {
-            if (!state.timeline.length && !BratComposer.hasVisualClipsNormalized(state.multitrack)) return;
+            if (!state.timeline.length && !canPlayWithoutLyrics()) return;
 
             if (state.isPlaying) {
                 stopPlayback(true);
@@ -5160,8 +4794,6 @@ async function updateExportEstimate() {
             audioFileInput?.click();
         });
 
-        bgBtn.addEventListener("click", () => setTheme("green"));
-        darkBtn.addEventListener("click", () => setTheme("dark"));
 
         exportVideoBtn.addEventListener("click", exportVideo);
         exportPngBtn.addEventListener("click", exportCurrentFramePng);
@@ -5192,7 +4824,7 @@ async function updateExportEstimate() {
         formatPresetSelect?.addEventListener("change", applyFormatPreset);
         exportSizeSelect?.addEventListener("change", applyFormatPreset);
         themePresetSelect?.addEventListener("change", () => applyStylePreset(themePresetSelect.value));
-        [animationModeSelect, lyricsDisplayModeSelect, musicAlignSelect, wordHighlightCheckbox, musicActiveScaleInput, musicDimOpacityInput, musicScrollPositionInput, wordAnimationModeSelect, wordAnimationIntensityInput, wordAnimationColorInput, document.getElementById("kineticVariationInput"), document.getElementById("posterLookSelect"), document.getElementById("posterWipeSelect"), document.getElementById("posterStarCheckbox"), document.getElementById("posterStyleSelect"), document.getElementById("posterFlashCheckbox"), document.getElementById("posterNotesCheckbox"), document.getElementById("posterMotionInput"), beautifulDynamicBgCheckbox, beautifulSideVocalsCheckbox, beautifulMotionInput, beautifulDepthInput, beautifulGlowInput, beautifulEdgeFadeInput, bgColorInput, textColorInput, backgroundFillTypeSelect, gradientColorInput, gradientAngleInput, colorSwapEnabledCheckbox, colorSwapUnitSelect, colorSwapIntervalInput, fontFamilySelect, fontScaleInput, blurInput, verticalPositionInput, stretchInput, letterSpacingInput, letterChunkSizeInput, lineSpacingInput, safeZonesCheckbox].forEach((control) => {
+        [animationModeSelect, lyricsDisplayModeSelect, musicAlignSelect, wordHighlightCheckbox, musicActiveScaleInput, musicDimOpacityInput, musicScrollPositionInput, wordAnimationModeSelect, wordAnimationIntensityInput, wordAnimationColorInput, document.getElementById("kineticVariationInput"), document.getElementById("posterLookSelect"), document.getElementById("posterWipeSelect"), document.getElementById("posterStarCheckbox"), document.getElementById("posterStyleSelect"), document.getElementById("posterFlashCheckbox"), document.getElementById("posterNotesCheckbox"), document.getElementById("posterMotionInput"), ...["scene3dSceneSelect", "scene3dWordsSelect", "scene3dFontSelect", "scene3dReactInput", "scene3dCameraInput", "scene3dGlowInput"].map(id => document.getElementById(id)), beautifulDynamicBgCheckbox, beautifulSideVocalsCheckbox, beautifulMotionInput, beautifulDepthInput, beautifulGlowInput, beautifulEdgeFadeInput, bgColorInput, textColorInput, backgroundFillTypeSelect, gradientColorInput, gradientAngleInput, colorSwapEnabledCheckbox, colorSwapUnitSelect, colorSwapIntervalInput, fontFamilySelect, fontScaleInput, blurInput, verticalPositionInput, stretchInput, letterSpacingInput, letterChunkSizeInput, lineSpacingInput, safeZonesCheckbox].forEach((control) => {
             control?.addEventListener("input", () => {
                 if (themePresetSelect && [bgColorInput, textColorInput, backgroundFillTypeSelect, gradientColorInput, gradientAngleInput, colorSwapEnabledCheckbox, colorSwapUnitSelect, colorSwapIntervalInput, fontFamilySelect, fontScaleInput, blurInput, verticalPositionInput, stretchInput, letterSpacingInput, letterChunkSizeInput, lineSpacingInput].includes(control)) {
                     themePresetSelect.value = "custom";
@@ -5209,7 +4841,12 @@ async function updateExportEstimate() {
                 saveProjectSettings();
             });
         });
-        randomStyleBtn?.addEventListener("click", randomizeStyle);
+        // The scenes use the project's second colour as their accent.
+        document.getElementById("scene3dAccentInput")?.addEventListener("input", event => {
+            gradientColorInput.value = event.target.value;
+            gradientColorInput.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        randomStyleBtn?.addEventListener("click", () => commitProjectChange("random style", randomizeStyle));
         textSizeDecreaseBtn?.addEventListener("click", () => setTextSize(Number(fontScaleInput.value) - 5));
         textSizeIncreaseBtn?.addEventListener("click", () => setTextSize(Number(fontScaleInput.value) + 5));
         document.querySelectorAll("[data-text-size]").forEach((button) => {
@@ -5453,8 +5090,6 @@ async function updateExportEstimate() {
             clearSavedProject();
             hideRecoveryBanner();
         });
-        bgBtn.addEventListener("click", saveProjectSettings);
-        darkBtn.addEventListener("click", saveProjectSettings);
 
         syncPanelState();
         syncPlaybackButtonLabel();
@@ -5656,6 +5291,8 @@ async function updateExportEstimate() {
             whenReady: () => workspaceBootPromise || Promise.resolve(),
             owner: () => workspaceOwner,
             store: workspaceStore,
+            // Nothing in it that someone would miss.
+            isBlank: () => !lyricsInput.value.trim() && !state.audioFileName && !state.background?.kind && !state.background?.url && !(state.multitrack?.tracks || []).some(track => track.clips.length),
             async flush() {
                 await (workspaceBootPromise || Promise.resolve());
                 if (workspaceAutosave) await workspaceAutosave.flush();
@@ -5920,136 +5557,56 @@ async function updateExportEstimate() {
     const permissionNoticeRequestLink = document.getElementById('permissionNoticeRequestLink');
     const PERMISSION_NOTICE_SESSION_KEY = 'bratAnimator.permissionNotice.dismissed.v1';
 
+    // The tour follows the four steps; its words are in i18n-steps.js (tour*).
     const tutorialSteps = [
-        {
-            title: 'The video preview',
-            body: 'This is what your audience will see. Editing text, clips or effects updates the preview without uploading your media.',
-            target: '.stage-wrap',
-            tip: 'The timeline sits directly below the preview. Your media files remain local.'
-        },
-        {
-            title: 'Find or write lyrics',
-            body: 'Search for synchronized lyrics, or write your own. You do not need LRC lyrics to create a regular video edit.',
-            tab: 'lyrics',
-            target: '#searchQueryInput',
-            tip: 'Select a lyrics provider, enter a title and review the result before importing.'
-        },
-        {
-            title: 'Try the timing editor',
-            body: 'Create an LRC example with timestamps, then edit the text and individual timings in this panel.',
-            tab: 'timing',
-            target: '#starterLrcBtn',
-            actionLabel: 'Insert example lyrics',
-            action() { starterLrcBtn?.click(); },
-            tip: 'This changes the current project. You can undo it or skip the example.'
-        },
-        {
-            title: 'Arrange clips on the timeline',
-            body: 'Move clips, trim them by their handles, zoom in and out, and snap clip boundaries together. Try creating a short title clip.',
-            tab: 'tracks',
-            target: '#studioTimelineDock',
-            actionLabel: 'Add a demo title',
-            action() {
-                const host = window.BratMultitrackHost;
-                if (!host) return;
-                host.apply('add-clip', { trackId: 'main-overlay', clip: {
-                    kind: 'text', name: 'Brat demo title', start: Math.min(host.currentTime(), 86400 - 3),
-                    duration: 3, source: { kind: 'text', text: 'BRAT DEMO' }
-                } });
-                window.BratTimelineUI?.render();
-            },
-            tip: 'Drag the sample on the timeline. Ctrl+Z reverses the change.'
-        },
-        {
-            title: 'Design your Brat look',
-            body: 'Choose typography, colors and animation. The controls have been grouped so the common settings are visible first.',
-            tab: 'design',
-            target: '#themePresetSelect',
-            tip: 'The advanced sections can be expanded only when you need them.'
-        },
-        {
-            title: 'Choose your format',
-            body: 'Switch between square, vertical and landscape output. Safe zones show where social-platform interfaces may cover text.',
-            tab: 'canvas',
-            target: '[data-preset-quick="vertical"]',
-            actionLabel: 'Try vertical video',
-            action() { document.querySelector('[data-preset-quick="vertical"]')?.click(); },
-            tip: 'Use the same Canvas tab to return to square format.'
-        },
-        {
-            title: 'Explore Sound Hub',
-            body: 'Organize audio into collections, preview tracks and add local files to your project. There is no need to upload audio to an external service.',
-            studioView: 'sounds',
-            target: '#studioSoundImport',
-            actionLabel: 'Select a local audio file',
-            action() { document.getElementById('studioSoundImport')?.click(); },
-            tip: 'The compact preview player appears only after selecting a track.'
-        },
-        {
-            title: 'Export your edit',
-            body: 'Choose MP4, WebM or a still image. Use the readiness checks to confirm your browser supports the selected codecs.',
-            tab: 'export',
-            target: '#exportVideoBtn',
-            tip: 'Export runs on your device. Avoid very long projects when device memory is limited.'
-        },
-        {
-            title: 'Save and return',
-            body: 'Keep named project snapshots in your browser and export a portable backup to preserve the media files.',
-            studioView: 'projects',
-            target: '#studioBackupActive',
-            tip: 'JSON only includes settings; the complete .brat.zip backup includes locally available media.'
-        }
+        { key: 'tourType', tab: 'type', target: '#typeGallery' },
+        { key: 'tourMusic', tab: 'music', target: '#audioDropZone' },
+        { key: 'tourWords', tab: 'lyrics', target: '#lyricsInput', actionKey: 'tourWordsTry', action() { starterLrcBtn?.click(); } },
+        { key: 'tourStyle', tab: 'style', target: '#paletteRow' },
+        { key: 'tourExport', tab: 'export', target: '#exportVideoBtn' }
     ];
+    const tourText = key => window.BratI18n?.t(key) || key;
 
     let tutorialIndex = 0;
     let tutorialActive = false;
 
     function openEditorTab(tabName, { reveal = true } = {}) {
-        // accetta sia i 4 tab nuovi sia i nomi storici delle sezioni
+        // accetta sia i quattro passi sia i nomi storici delle sezioni
         const EditorTabs = window.BratEditorTabs;
         const group = EditorTabs.groupOf(tabName);
-        const visible = EditorTabs.sectionsOf(group);
-        let activeTab = null;
-        let target = null;
+        const part = EditorTabs.sectionOf(tabName);
 
         if (reveal && panel?.classList.contains('hidden')) {
             panel.classList.remove('hidden');
             syncPanelState();
         }
 
+        const position = EditorTabs.ORDER.indexOf(group);
         tabs.forEach((tab) => {
             const isActive = tab.dataset.openTab === group;
             tab.classList.toggle('active', isActive);
+            tab.classList.toggle('is-done', EditorTabs.ORDER.indexOf(tab.dataset.openTab) < position);
             tab.setAttribute('aria-selected', String(isActive));
             tab.setAttribute('tabindex', isActive ? '0' : '-1');
-            if (isActive) activeTab = tab;
         });
-
         sections.forEach((section) => {
-            const isActive = visible.includes(section.dataset.editorTab);
+            const isActive = section.dataset.editorTab === group;
             section.classList.toggle('active', isActive);
             section.toggleAttribute('hidden', !isActive);
             section.setAttribute('aria-hidden', String(!isActive));
-            if (isActive && section.dataset.editorTab === tabName) target = section;
         });
 
-        if (activeTab?.id) {
-            sections.forEach((section) => {
-                if (visible.includes(section.dataset.editorTab)) section.setAttribute('aria-labelledby', activeTab.id);
-            });
-        }
-        // nome storico non primo del gruppo: porta in vista la sua sezione
-        if (target && target.dataset.editorTab !== visible[0]) {
+        // un nome storico porta in vista la sua scheda e la apre se è ripiegata
+        const target = part === group ? null : document.querySelector(`#panel [data-part="${part}"]`);
+        if (target && reveal) {
+            if (target.tagName === 'DETAILS') target.open = true;
             target.scrollIntoView({ block: 'start', behavior: 'instant' });
-        } else if (reveal) {
-            const scroller = document.getElementById('panel');
-            if (scroller) scroller.scrollTop = 0;
-        }
+        } else if (reveal && panel) panel.scrollTop = 0;
 
         try {
             localStorage.setItem('bratAnimator.activeSidebarTab', group);
         } catch (_) {}
-        window.dispatchEvent(new CustomEvent('brat:editor-tab', { detail: { group, section: tabName, reveal } }));
+        window.dispatchEvent(new CustomEvent('brat:editor-tab', { detail: { group, section: part, reveal } }));
     }
     window.BratEditorNav = Object.freeze({ openTab: openEditorTab });
 
@@ -6152,16 +5709,12 @@ async function updateExportEstimate() {
         const step = tutorialSteps[tutorialIndex];
         if (!step) return;
 
-        if (step.studioView) {
-            if (window.BratStudio?.getView() !== step.studioView) window.BratStudio?.show(step.studioView);
-        } else {
-            if (window.BratStudio?.getView() !== 'editor') window.BratStudio?.show('editor');
-            if (panel.classList.contains('hidden')) {
-                panel.classList.remove('hidden');
-                syncPanelState();
-            }
-            if (step.tab) openEditorTab(step.tab);
+        if (window.BratStudio?.getView() !== 'editor') window.BratStudio?.show('editor');
+        if (panel.classList.contains('hidden')) {
+            panel.classList.remove('hidden');
+            syncPanelState();
         }
+        openEditorTab(step.tab);
 
         tutorialProgress.textContent = `${tutorialIndex + 1} / ${tutorialSteps.length}`;
         if (tutorialBar) {
@@ -6175,8 +5728,8 @@ async function updateExportEstimate() {
                 button.type = 'button';
                 button.className = 'tutorial-step-dot';
                 button.textContent = String(index + 1);
-                button.title = item.title;
-                button.setAttribute('aria-label', `Go to step ${index + 1}: ${item.title}`);
+                button.title = tourText(item.key);
+                button.setAttribute('aria-label', `${index + 1}. ${tourText(item.key)}`);
                 button.setAttribute('aria-current', String(index === tutorialIndex));
                 button.onclick = () => {
                     tutorialIndex = index;
@@ -6186,23 +5739,16 @@ async function updateExportEstimate() {
             });
         }
         tutorialOverlay.dataset.placement = step.placement || 'top';
-        tutorialTitle.textContent = step.title;
-        tutorialBody.textContent = step.body;
-
-        if (step.tip) {
-            tutorialTip.hidden = false;
-            tutorialTip.textContent = step.tip;
-        } else {
-            tutorialTip.hidden = true;
-            tutorialTip.textContent = '';
-        }
+        tutorialTitle.textContent = tourText(step.key);
+        tutorialBody.textContent = tourText(`${step.key}Body`);
+        tutorialTip.hidden = true;
 
         tutorialBackBtn.disabled = tutorialIndex === 0;
-        tutorialNextBtn.textContent = tutorialIndex === tutorialSteps.length - 1 ? 'Finish tour' : 'Next step';
+        tutorialNextBtn.textContent = tourText(tutorialIndex === tutorialSteps.length - 1 ? 'tourDone' : 'stepNext');
 
-        if (step.actionLabel && typeof step.action === 'function') {
+        if (step.action) {
             tutorialActionBtn.classList.remove('hidden');
-            tutorialActionBtn.textContent = step.actionLabel;
+            tutorialActionBtn.textContent = tourText(step.actionKey);
             tutorialActionBtn.onclick = () => {
                 step.action();
                 renderTutorialStep();
@@ -6276,6 +5822,7 @@ async function updateExportEstimate() {
         if (statusLines) statusLines.textContent = String(lineCount);
         if (canvasFormatSummary) canvasFormatSummary.textContent = dimsLabel;
         if (canvasSafeSummary) canvasSafeSummary.textContent = safeZonesCheckbox?.checked ? 'on' : 'off';
+        canvasSafeToggleBtn?.setAttribute('aria-checked', String(Boolean(safeZonesCheckbox?.checked)));
     }
 
     function flashAutosaveBadge(label = 'autosaved') {
@@ -6394,7 +5941,7 @@ async function updateExportEstimate() {
         control?.addEventListener('input', updateSidebarStatus);
     });
 
-    let restoredTab = 'lyrics';
+    let restoredTab = 'type';
     try {
         restoredTab = localStorage.getItem('bratAnimator.activeSidebarTab') || restoredTab;
     } catch (_) {}
@@ -6422,7 +5969,6 @@ async function updateExportEstimate() {
     const autoContrastBtn = document.getElementById('autoContrastBtn');
     const contrastRatio = document.getElementById('contrastRatio');
     const contrastStatus = document.getElementById('contrastStatus');
-    const stageFormatLabel = document.getElementById('stageFormatLabel');
     const stageZoomOutBtn = document.getElementById('stageZoomOutBtn');
     const stageZoomInBtn = document.getElementById('stageZoomInBtn');
     const stageZoomValue = document.getElementById('stageZoomValue');
@@ -6482,12 +6028,12 @@ async function updateExportEstimate() {
         if (!contrastRatio || !contrastStatus) return;
         const ratio = getMinimumContrast(textColorInput?.value || '#000000');
         const passesAA = ratio >= 4.5;
-        contrastRatio.textContent = `${getConfiguredBackgroundColors().length > 1 ? 'minimum ' : ''}contrast ${ratio.toFixed(2)}:1`;
-        contrastStatus.textContent = passesAA
-            ? 'AA ready for standard text.'
-            : 'Low contrast: use auto contrast before export.';
-        contrastRatio.classList.toggle('is-pass', passesAA);
-        contrastRatio.classList.toggle('is-fail', !passesAA);
+        contrastRatio.textContent = `${ratio.toFixed(1)}:1`;
+        const key = passesAA ? 'readGood' : 'readBad';
+        contrastStatus.dataset.i18n = key;
+        contrastStatus.textContent = window.BratI18n?.t(key) || '';
+        contrastStatus.classList.toggle('is-pass', passesAA);
+        contrastStatus.classList.toggle('is-fail', !passesAA);
     }
 
     function applyAutomaticContrast() {
@@ -6499,16 +6045,10 @@ async function updateExportEstimate() {
             : lightText;
         if (themePresetSelect) themePresetSelect.value = 'custom';
         state.theme = 'custom';
-        syncThemeButtons();
         readStyleControls();
         renderPreviewAt(state.isPlaying ? getElapsedSeconds() : state.pausedElapsedSec);
         saveProjectSettings();
         updateContrastBadge();
-    }
-
-    function updateStageFormatLabel() {
-        const dims = getExportDimensions();
-        if (stageFormatLabel) stageFormatLabel.textContent = `${dims.width} × ${dims.height}`;
     }
 
     function updateZoomLabel() {
@@ -6561,7 +6101,6 @@ async function updateExportEstimate() {
     const updateMetaBeforeStudio = updateMeta;
     updateMeta = function updateMetaWithStudio() {
         updateMetaBeforeStudio();
-        updateStageFormatLabel();
         updateStageTransport();
     };
 
@@ -6569,7 +6108,6 @@ async function updateExportEstimate() {
     autoContrastBtn?.addEventListener('click', applyAutomaticContrast);
     const markPaletteCustom = () => {
         state.theme = 'custom';
-        syncThemeButtons();
     };
     bgColorInput?.addEventListener('input', markPaletteCustom, { capture: true });
     textColorInput?.addEventListener('input', markPaletteCustom, { capture: true });
@@ -6597,11 +6135,6 @@ async function updateExportEstimate() {
     });
     previewZoomInput?.addEventListener('input', updateZoomLabel);
 
-    [lyricsInput, startFromZeroCheckbox, useAudioTimingCheckbox, formatPresetSelect, exportSizeSelect, exportFpsSelect].forEach((control) => {
-        control?.addEventListener('input', updateStageFormatLabel);
-        control?.addEventListener('change', updateStageFormatLabel);
-    });
-
     document.querySelectorAll('.editor-tab').forEach((tab, tabIndex, tabs) => {
         tab.addEventListener('keydown', (event) => {
             if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
@@ -6622,7 +6155,7 @@ async function updateExportEstimate() {
     );
 
     updateContrastBadge();
+    window.addEventListener("brat:style-shown", updateContrastBadge);
     updateZoomLabel();
-    updateStageFormatLabel();
     updateStageTransport();
 })();

@@ -63,7 +63,7 @@ try {
             const view = page.locator('#editorMenuBar > [aria-haspopup="true"]').nth(2);
             await view.tap();
             assert.equal(await view.getAttribute('aria-expanded'), 'true');
-            assert.equal(await page.locator('#textSettingsBtn').isVisible(), true);
+            assert.equal(await page.locator('#editorMenuBar .lang-btn[data-lang="it"]').isVisible(), true);
             await page.locator('#editorMenuToggle').tap();
             assert.equal(await page.locator('#editorMenuBar').isVisible(), false);
         });
@@ -77,7 +77,7 @@ try {
             }
         });
         await check('preview is visible before opening any panel', async () => {
-            assert.equal(await page.locator('#section-lyrics').isVisible(), false, 'sheet must start closed');
+            assert.equal(await page.locator('#lyricsInput').isVisible(), false, 'sheet must start closed');
             const r = await page.locator('#previewCanvas').boundingBox();
             assert.ok(r && r.width > 120 && r.y >= 0 && r.y + r.height <= height, JSON.stringify(r));
         });
@@ -88,28 +88,28 @@ try {
             assert.ok(tabBox.height >= 40, 'tab too short: ' + JSON.stringify(tabBox));
             await tab.tap();
             assert.equal(await page.locator('#panel').isVisible(), true);
-            assert.equal(await page.locator('#section-design').isVisible(), true);
+            assert.equal(await page.locator('#paletteRow').isVisible(), true);
             const panel = await page.locator('#panel').boundingBox();
             assert.ok(panel.height <= height * 0.62, 'sheet taller than 62% of the screen: ' + JSON.stringify(panel));
             const canvas = await page.locator('#previewCanvas').boundingBox();
             assert.ok(canvas.y < panel.y, 'preview must stay above the sheet');
             await page.screenshot({ path: path.join(output, 'mobile-' + label + '-sheet.png') });
             await tab.tap();
-            assert.equal(await page.locator('#section-design').isVisible(), false, 'sheet did not close');
+            assert.equal(await page.locator('#paletteRow').isVisible(), false, 'sheet did not close');
         });
         await check('the sheet close button closes it', async () => {
             await page.locator('.editor-tab[data-open-tab="text"]').tap();
             assert.equal(await page.locator('#editorSheetClose').isVisible(), true);
             await page.locator('#editorSheetClose').tap();
-            assert.equal(await page.locator('#section-lyrics').isVisible(), false, 'sheet did not close');
+            assert.equal(await page.locator('#lyricsInput').isVisible(), false, 'sheet did not close');
         });
         await check('menu commands open the sheet on the right tab', async () => {
             await page.locator('#editorMenuToggle').tap();
-            await page.locator('#editorMenuBar > [aria-haspopup="true"]').nth(2).tap();
-            await page.locator('#textSettingsBtn').tap();
+            await page.locator('#editorMenuBar > [aria-haspopup="true"]').first().tap();
+            await page.locator('#editorMenuBar [data-win7-command="snapshot"]').tap();
             assert.equal(await page.locator('#editorMenuBar').isVisible(), false, 'menu should close after a command');
-            assert.equal(await page.locator('#textSettings').isVisible(), true);
-            assert.equal(await page.locator('.editor-tab[aria-selected="true"]').getAttribute('data-open-tab'), 'style');
+            assert.equal(await page.locator('#presetNameInput, #snapshotNameInput').count() > 0, true);
+            assert.equal(await page.locator('.editor-tab[aria-selected="true"]').getAttribute('data-open-tab'), 'export');
         });
         await check('rotating to desktop width resets the phone-only state', async () => {
             await page.locator('#editorMenuToggle').tap();
@@ -132,7 +132,7 @@ try {
             assert.equal(await page.locator('#editorMenuBar').isVisible(), false, 'menu left open over the sheet');
             await page.evaluate(() => window.BratEditorWindow.setSheet(false));
             await page.locator('#editorMenuToggle').tap();
-            await page.locator('#studioTlStatus').tap({ force: true });
+            await page.locator('#timelineToggle').tap({ force: true });
             assert.equal(await page.locator('#editorMenuBar').isVisible(), false, 'menu left open after tapping outside');
             await page.locator('#editorMenuToggle').tap();
             await page.keyboard.press('Escape');

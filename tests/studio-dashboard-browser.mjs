@@ -171,10 +171,10 @@ try {
     await evaluate("document.getElementById('studioAuthGuest').click()");
     await evaluate("window.BratStudio.show('home')");
     assert.equal(await evaluate("window.BratDashboardAudio.isEnabled()"),true);
-    await evaluate("document.getElementById('studioSoundToggle').click()");
+    await evaluate("document.getElementById('studioSettingsSound').click()");
     assert.equal(await evaluate("window.BratDashboardAudio.isEnabled()"),false);
     assert.equal(await evaluate("document.getElementById('studioSettingsSound').getAttribute('aria-pressed')"),"false");
-    await evaluate("document.getElementById('studioSoundToggle').click()");
+    await evaluate("document.getElementById('studioSettingsSound').click()");
     assert.equal(await evaluate("window.BratDashboardAudio.isEnabled()"),true);
     await evaluate("document.querySelector('[data-studio-view=share]').click()");
     await until("!document.getElementById('studioShareView').hidden");
@@ -192,7 +192,7 @@ try {
     // Hidden editor shortcuts must never export while browsing the dashboard.
     await evaluate("window.__hiddenExportClicks=0; document.getElementById('exportVideoBtn').addEventListener('click', () => window.__hiddenExportClicks++); document.dispatchEvent(new KeyboardEvent('keydown',{key:'e',bubbles:true,cancelable:true}))");
     assert.equal(await evaluate("window.__hiddenExportClicks"),0);
-    await evaluate("document.getElementById('studioContinue').click()");
+    await evaluate("window.BratStudio.show('editor')");
     await until("document.body.classList.contains('studio-editor-open')");
     assert.equal(await evaluate("document.getElementById('permissionNotice').classList.contains('hidden')"),false);
     await evaluate("document.getElementById('permissionNoticeAckBtn').click()");
@@ -213,7 +213,7 @@ try {
     await until("Boolean(window.BratMultitrackHost && window.BratMultitrackUI)");
     assert.equal(await evaluate("window.BratEditorWorkspace.snapshot().multitrack.tracks.length"),4);
     await evaluate("BratEditorNav.openTab('tracks')");
-    assert.equal(await evaluate("document.getElementById('section-tracks').classList.contains('active')"),true);
+    assert.equal(await evaluate("document.querySelector('#panel [data-part=tracks]').getClientRects().length > 0"),true);
     await evaluate("document.getElementById('mtTrackType').value='overlay';document.getElementById('mtAddTrack').click()");
     assert.equal(await evaluate("window.BratMultitrackHost.snapshot().tracks.length"),5);
     await evaluate("document.getElementById('mtTrackName').value='Upper thirds';document.getElementById('mtRenameTrack').click()");
@@ -231,23 +231,30 @@ try {
     assert.equal(await evaluate("window.BratMultitrackHost.snapshot().tracks.at(-1).clips.length"),3);
     // Legacy lyric video must remain intact while phase-14 clip metadata is edited.
     assert.equal(await evaluate("document.getElementById('lyricsInput').value"),"[00:01.00] smoke test lyric");
-    // Phase 12: real DOM template controls drive the existing editor engine.
-    await evaluate("BratEditorNav.openTab('design');document.querySelector('[data-template=kinetic-reels]').click()");
-    assert.equal(await evaluate("document.getElementById('formatPresetSelect').value"),"vertical");
+    // Step 1: picking a type changes the look, never lyrics, clips or shape, and is one undo step.
+    await evaluate("BratEditorNav.openTab('type');window.__shape=document.getElementById('formatPresetSelect').value;document.querySelector('#typeGallery [data-type=collage]').click()");
+    assert.equal(await evaluate("document.getElementById('formatPresetSelect').value === window.__shape"),true);
     assert.equal(await evaluate("document.getElementById('lyricsDisplayModeSelect').value"),"kinetic");
-    assert.equal(await evaluate("document.getElementById('themePresetSelect').value"),"kinetic-blue");
+    assert.equal(await evaluate("document.querySelector('#typeGallery [data-type=collage]').getAttribute('aria-pressed')"),"true");
+    assert.equal(await evaluate("window.BratMultitrackHost.snapshot().tracks.at(-1).clips.length"),3);
+    await evaluate("document.getElementById('undoBtn').click()");
+    assert.equal(await evaluate("document.getElementById('lyricsDisplayModeSelect').value"),"brat");
+    await evaluate("document.getElementById('redoBtn').click()");
+    assert.equal(await evaluate("document.getElementById('lyricsDisplayModeSelect').value"),"kinetic");
+    await evaluate("applyVideoType('collage',{format:true})");
+    assert.equal(await evaluate("document.getElementById('formatPresetSelect').value"),"vertical");
     const verseReset = await evaluate("(function(){ const rows = window.BratTiming.buildTimeline(window.BratCore.parseLRC('[00:01.00] OLD WORDS\\n\\n[00:03.00] NEW WORDS')); const ctx = document.createElement('canvas').getContext('2d'); return [2.4,3.01].map(time => window.BratKinetic.buildTimelineFrame(ctx, rows, time, 1080, 1920, { kineticWords: 2 }, 1).groups[0].nodes.map(node=>node.text)); })()");
     assert.deepEqual(verseReset,[["OLD","WORDS"],["NEW"]]);
     assert.equal(await evaluate("document.getElementById('lyricsInput').value"),"[00:01.00] smoke test lyric");
     assert.equal(await evaluate("document.getElementById('previewCanvas').width===1080 && document.getElementById('previewCanvas').height===1920"),true);
-    await evaluate("document.querySelector('[data-template=brat-classic]').click()");
+    await evaluate("applyVideoType('brat',{format:true})");
     assert.equal(await evaluate("document.getElementById('formatPresetSelect').value"),"square");
     await until("document.getElementById('exportPreflight').dataset.state !== 'blocked'");
-    assert.equal(await evaluate("document.getElementById('exportPreflightList').textContent.includes('1 timed lyric line recognized')"),true);
+    assert.equal(await evaluate("document.querySelector('#exportPreflightList [data-check=pfWords]')?.textContent.includes('1')"),true);
     await evaluate("document.getElementById('exportFpsSelect').value='60';document.getElementById('exportFpsSelect').dispatchEvent(new Event('change',{bubbles:true}))");
     // State can already be "warning" because the default audio option is
     // selected but no file is loaded. Wait for the 60-fps row itself.
-    await until("document.getElementById('exportPreflightList').textContent.includes('60 fps')");
+    await until("Boolean(document.querySelector('#exportPreflightList [data-check=pfHeavy]'))");
     assert.equal(await evaluate("document.getElementById('exportPreflight').dataset.state"),"warning");
     await evaluate("document.getElementById('exportFpsSelect').value='30';document.getElementById('exportFpsSelect').dispatchEvent(new Event('change',{bubbles:true}))");
     await until("window.BratEditorWorkspace.store.getActive('guest').then(record => record?.payload?.lyrics?.includes('smoke test lyric'))", 9000);
@@ -308,7 +315,7 @@ try {
     assert.equal(await evaluate("document.body.classList.contains('studio-editor-open')"),true);
     await evaluate("document.querySelector('[data-studio-view=\"projects\"]').click()");
     await until("document.body.classList.contains('studio-dashboard-open')");
-    await evaluate("document.querySelector('[data-studio-view=\"editor\"]').click()");
+    await evaluate("window.BratStudio.show('editor')");
     await until("document.body.classList.contains('studio-editor-open')");
     await send("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
     await new Promise(resolve=>setTimeout(resolve,300));

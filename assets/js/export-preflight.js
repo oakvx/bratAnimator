@@ -22,42 +22,42 @@
         const count = Array.isArray(lines) ? lines.length : 0;
         const checks = [];
         if (!lyrics.trim() && !settings.hasVisualClips) {
-            checks.push({ status: "error", text: "Add timed lyrics or a visual clip before exporting.", action: "timing" });
+            checks.push({ status: "error", key: "pfNoWords", text: "Add timed lyrics or a visual clip before exporting.", action: "timing" });
         } else if (!lyrics.trim() && settings.hasVisualClips) {
-            checks.push({ status: "ok", text: "Visual clips ready: video-only export does not require lyrics." });
+            checks.push({ status: "ok", key: "pfClips", text: "Visual clips ready: video-only export does not require lyrics." });
         } else if (!count) {
-            checks.push({ status: "error", text: "No valid timed lyric lines. Check [MM:SS.xx] timestamps in Timing.", action: "timing" });
+            checks.push({ status: "error", key: "pfNoTimes", text: "No valid timed lyric lines. Check [MM:SS.xx] timestamps in Timing.", action: "timing" });
         } else {
-            checks.push({ status: "ok", text: count + " timed lyric " + (count === 1 ? "line" : "lines") + " recognized." });
+            checks.push({ status: "ok", key: "pfWords", text: count + " timed lyric " + (count === 1 ? "line" : "lines") + " recognized." });
         }
         const hasRecorder = Boolean(settings.hasRecorder);
         const canFast = Boolean(settings.canFast);
         if (!hasRecorder && !canFast) {
-            checks.push({ status: "error", text: "This browser has no supported video encoding pipeline." });
+            checks.push({ status: "error", key: "pfNoVideo", text: "This browser has no supported video encoding pipeline." });
         } else {
-            checks.push({ status: "ok", text: hasRecorder ? "Browser recording is available." : "Fast video encoding is available (codec support is checked when exporting)." });
+            checks.push({ status: "ok", key: "pfVideo", text: hasRecorder ? "Browser recording is available." : "Fast video encoding is available (codec support is checked when exporting)." });
         }
         if (settings.audioSelected && settings.audioLoaded && !hasRecorder && !canFast) {
-            checks.push({ status: "error", text: "Audio export requires compatible AAC encoding or MediaRecorder support." });
+            checks.push({ status: "error", key: "pfNoSoundCodec", text: "Audio export requires compatible AAC encoding or MediaRecorder support." });
         } else if (settings.audioSelected && !settings.audioLoaded && !settings.hasTrackAudio) {
-            checks.push({ status: "warning", text: "No audio is loaded. Export will be silent unless you import an audio/video file.", action: "timing" });
+            checks.push({ status: "warning", key: "pfSilent", text: "No audio is loaded. Export will be silent unless you import an audio/video file.", action: "timing" });
         } else if (settings.audioSelected && settings.audioLoaded) {
-            checks.push({ status: "ok", text: "Legacy audio is ready; audio codec support will be verified during export." });
+            checks.push({ status: "ok", key: "pfSong", text: "Legacy audio is ready; audio codec support will be verified during export." });
         } else if (settings.hasTrackAudio) {
-            checks.push({ status: "ok", text: "Multitrack audio and embedded video soundtracks are selected; codec decoding is verified at export." });
+            checks.push({ status: "ok", key: "pfTracks", text: "Multitrack audio and embedded video soundtracks are selected; codec decoding is verified at export." });
         } else {
-            checks.push({ status: "ok", text: "Video-only export selected." });
+            checks.push({ status: "ok", key: "pfMute", text: "Video-only export selected." });
         }
         const size = Number(settings.size);
         const fps = Number(settings.fps);
         if ((Number.isFinite(size) && size >= 1440) || (Number.isFinite(fps) && fps >= 60)) {
-            checks.push({ status: "warning", text: "High resolution or 60 fps may use substantial memory. Consider base 1080 and 30 fps on slower devices." });
+            checks.push({ status: "warning", key: "pfHeavy", text: "High resolution or 60 fps may use substantial memory. Consider base 1080 and 30 fps on slower devices." });
         } else {
-            checks.push({ status: "ok", text: "Standard resolution and frame-rate settings." });
+            checks.push({ status: "ok", key: "pfNormal", text: "Standard resolution and frame-rate settings." });
         }
         const deviceMemoryGB = Number(settings.deviceMemoryGB);
         if (Number.isFinite(deviceMemoryGB) && deviceMemoryGB > 0 && deviceMemoryGB <= 4 && Number.isFinite(size) && size >= 1080) {
-            checks.push({ status: "warning", text: "Low-memory device detected. For more reliable export, try 720p or shorter clips and close other tabs." });
+            checks.push({ status: "warning", key: "pfMemory", text: "Low-memory device detected. For more reliable export, try 720p or shorter clips and close other tabs." });
         }
         const errors = checks.filter(check => check.status === "error").length;
         const warnings = checks.filter(check => check.status === "warning").length;
@@ -93,16 +93,14 @@
             const result = assess(readSettings(), (lyrics, startFromZero) =>
                 win.BratCore?.parseLRC?.(lyrics, startFromZero) || []);
             panel.dataset.state = result.state;
-            summary.textContent = result.errors
-                ? result.errors + " blocking " + (result.errors === 1 ? "issue" : "issues") + " found. Check before exporting."
-                : result.warnings
-                    ? "No blocking issues found. " + result.warnings + " " + (result.warnings === 1 ? "warning" : "warnings") + " to review."
-                    : "Basic checks passed. Final codec and media checks run during export.";
+            const say = (key, fallback) => (win.BratI18n?.t(key) || fallback).replace("{n}", result.count);
+            summary.textContent = say(result.errors ? "pfBlocked" : result.warnings ? "pfWarning" : "pfReady", result.state);
             const fragment = document.createDocumentFragment();
             for (const check of result.checks) {
                 const item = document.createElement("li");
                 item.className = "export-preflight-" + check.status;
-                item.textContent = check.text;
+                item.dataset.check = check.key;
+                item.textContent = say(check.key, check.text);
                 fragment.appendChild(item);
             }
             list.replaceChildren(fragment);
@@ -116,6 +114,9 @@
             scheduled = win.setTimeout(() => { scheduled = null; refresh(); }, 120);
         }
         win.addEventListener?.("brat:multitrack-changed", schedule);
+        if (typeof win.MutationObserver === "function" && document.documentElement) {
+            new win.MutationObserver(schedule).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+        }
         refreshButton.addEventListener("click", refresh);
         fixButton.addEventListener("click", () => {
             root.BratEditorNav?.openTab("timing");

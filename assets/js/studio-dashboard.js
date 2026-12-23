@@ -104,12 +104,15 @@
         const art = document.createElement("div");
         art.className = "studio-project-art";
         const bgColor = payload?.style?.bgColor;
+        const inkColor = payload?.style?.textColor;
         if (/^#[a-f0-9]{6}$/i.test(bgColor || "")) art.style.backgroundColor = bgColor;
+        if (/^#[a-f0-9]{6}$/i.test(inkColor || "")) art.style.color = inkColor;
         const titleText = labelFromPayload(payload, record.title);
         const artText = document.createElement("span");
         artText.textContent = titleText;
         const artCaption = document.createElement("small");
-        artCaption.textContent = payload?.formatPreset || "brat animator";
+        const type = window.BratVideoTypes?.get(window.BratVideoTypes.match(payload?.style || {}));
+        artCaption.textContent = type ? window.BratVideoTypes.nameOf(type, document) : "";
         art.append(artText, artCaption);
         const info = document.createElement("div");
         info.className = "studio-project-info";
@@ -173,9 +176,9 @@
         const recent = $("studioRecentProjects");
         target.replaceChildren();
         recent.replaceChildren();
+        $("studioHomeRecent").hidden = true;
         if (!editor.store) {
             target.append(makeEmpty("Il browser non supporta IndexedDB."));
-            recent.append(makeEmpty("Puoi comunque utilizzare l'editor e scaricare un backup."));
             return;
         }
         try {
@@ -186,7 +189,6 @@
             const search = ($("studioProjectSearch")?.value || "").trim().toLowerCase();
             if (!ordered.length) {
                 target.append(makeEmpty("Crea il tuo primo progetto nell'editor."));
-                recent.append(makeEmpty("Inizia con un nuovo lyric video."));
             } else {
                 const entries = await Promise.all(ordered.map(async row => ({
                     row, project: await editor.store.getProject(editor.owner(), row.projectId)
@@ -195,7 +197,8 @@
                     if (search && !labelFromPayload(project?.payload, row.title).toLowerCase().includes(search)) continue;
                     makeProjectCard(row, project?.payload, target);
                 }
-                for (const { row, project } of entries.slice(0, 3)) {
+                $("studioHomeRecent").hidden = false;
+                for (const { row, project } of entries.slice(0, 4)) {
                     makeProjectCard(row, project?.payload, recent, false);
                 }
             }
@@ -207,11 +210,9 @@
             const guestProject = user ? await editor.store.getActive("guest") : null;
             const targetProject = user ? await editor.store.getActive(editor.owner()) : null;
             $("studioGuestTransfer").hidden = !(guestProject && !targetProject);
-            $("studioContinue").textContent = ordered.length ? "Riprendi progetto" : "Apri editor";
             updateBackupReminder();
         } catch (error) {
             target.append(makeEmpty("Impossibile leggere la libreria locale."));
-            recent.append(makeEmpty("Apri l'editor per continuare."));
             notify("Errore nell'archivio locale: " + error.message, true);
         }
     }
@@ -464,13 +465,18 @@
         } finally { busy = false; }
     }
 
-    async function createProject() {
+    // From the gallery: the editor opens with that type on, at the words and music step.
+    async function createProject(type = null) {
         if (busy) return;
         busy = true;
         try {
-            const result = await editor.createNew();
+            await editor.whenReady();
+            // Trying three types in a row must not leave three empty projects behind.
+            const result = editor.isBlank() ? null : await editor.createNew();
             if (result?.temporary) notify("Libreria piena: stai lavorando nell'unico progetto temporaneo con autosave. Esporta un backup prima di chiudere il browser.");
             viewSwitch("editor");
+            if (type) window.applyVideoType(type.id, { format: true });
+            window.BratEditorNav?.openTab(type ? "text" : "type");
         } catch (error) {
             notify("Non è possibile creare il progetto: " + error.message + " Puoi esportare o eliminare un vecchio progetto.", true);
         } finally { busy = false; }
@@ -650,9 +656,11 @@
 
     document.querySelectorAll("[data-studio-view]").forEach(button =>
         button.addEventListener("click", () => viewSwitch(button.dataset.studioView)));
-    $("studioContinue").addEventListener("click", () => viewSwitch("editor"));
-    $("studioNewProject").addEventListener("click", createProject);
-    $("studioProjectsNew").addEventListener("click", createProject);
+    $("studioNewProject").addEventListener("click", () => createProject());
+    $("studioProjectsNew").addEventListener("click", () => createProject());
+    const homeGallery = window.BratVideoTypes?.mountGallery($("homeGallery"), { onPick: createProject });
+    const applyLanguage = window.BratI18n.applyLanguage;
+    window.BratI18n.applyLanguage = language => { const result = applyLanguage(language); homeGallery?.refresh(); return result; };
     $("studioAccountButton").addEventListener("click", () => auth.user() ? viewSwitch("settings") : showAuth());
     $("studioNavAccount").addEventListener("click", () => auth.user() ? viewSwitch("settings") : showAuth());
     $("studioSettingsLogin").addEventListener("click", showAuth);
@@ -707,6 +715,10 @@
             notify("");
             return renderProjects();
         }
-    }).catch(error => notify(auth.unavailableMessage(error), true));
+    }).catch(error => {
+        // Nobody needs an account to make a video: say it where one signs in, not on the home page.
+        $("studioAccountDescription").textContent = auth.unavailableMessage(error);
+        authMessage(auth.unavailableMessage(error), true);
+    });
     window.BratStudio = { show: viewSwitch, showAuth, getView: () => view };
 })();
