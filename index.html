@@ -31,6 +31,7 @@
     <link rel="stylesheet" href="assets/css/win7-desktop-polish.css" />
     <link rel="stylesheet" href="assets/css/win7-editor.css" />
     <link rel="stylesheet" href="assets/css/studio-steps.css" />
+    <link rel="stylesheet" href="assets/css/home.css" />
     <link rel="stylesheet" href="assets/css/phone.css" />
     <script>
         window.BratStudioShellEnabled = true;
@@ -306,6 +307,7 @@
     <script src="assets/js/flow-lyrics.js" defer></script>
     <script src="assets/js/video-types.js" defer></script>
     <script src="assets/js/demo-song.js" defer></script>
+    <script src="assets/js/home-hero.js" defer></script>
     <script src="assets/js/poster.js" defer></script>
     <script src="assets/js/reactive.js" defer></script>
     <script src="assets/js/scene3d.js" defer></script>
@@ -416,6 +418,7 @@
             <div id="studioNotice" class="studio-notice" role="status" hidden></div>
 
             <div id="studioHomeView" class="studio-view studio-home">
+                <section id="homeHero" aria-labelledby="homeHeroName"></section>
                 <section id="studioHomeRecent" class="home-recent" aria-labelledby="homeRecentTitle" hidden>
                     <div class="home-heading"><h2 id="homeRecentTitle" data-i18n="homeRecent">Riprendi da dove eri</h2><button class="home-link" type="button" data-studio-view="projects" data-i18n="homeAll">Tutti i progetti</button></div>
                     <div id="studioRecentProjects" class="studio-project-grid" aria-live="polite"></div>

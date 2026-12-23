@@ -209,7 +209,10 @@ export default async function pond(kit) {
                 const step = Math.min(0.055, Math.max(0.02, (word.end - word.start) * 0.55 / parts.length));
                 parts.forEach((part, i) => {
                     const id = cue.index + ":" + index + ":" + i, impact = word.start + i * step;
-                    letters.push({ geometry: part.geometry, x: item.x + part.x * item.size, z: -item.y * stretch + 0.12 - o.offsetY * 9, size: item.size, impact, word, id, leave: Math.min(cue.leave, cue.end - Math.min(0.3, (cue.end - cue.start) * 0.35)) + f.noise(id, "go") * (cue.room < 1 ? 0.08 : 0.2), sink: cue.room < 1 ? 0.62 : 1.35, a: f.noise(id, "a") - 0.5, b: f.noise(id, "b") - 0.5 });
+                    // Letters lean out of the water: the tail of a q or a p would be under it.
+                    if (!part.geometry.boundingBox) part.geometry.computeBoundingBox();
+                    const tail = Math.max(0, -part.geometry.boundingBox.min.y - 0.04) * item.size * Math.sin(LEAN);
+                    letters.push({ tail, geometry: part.geometry, x: item.x + part.x * item.size, z: -item.y * stretch + 0.12 - o.offsetY * 9, size: item.size, impact, word, id, leave: Math.min(cue.leave, cue.end - Math.min(0.3, (cue.end - cue.start) * 0.35)) + f.noise(id, "go") * (cue.room < 1 ? 0.08 : 0.2), sink: cue.room < 1 ? 0.62 : 1.35, a: f.noise(id, "a") - 0.5, b: f.noise(id, "b") - 0.5 });
                 });
             });
         }
@@ -275,10 +278,10 @@ export default async function pond(kit) {
             let y, lost = 0, x = l.x, z = l.z, rx = lying, ry = l.b * 0.10, rz = l.a * 0.12, size = l.size * (1 + 0.02 * s.hit);
             if (age < 0) {
                 const u = 1 + age / FALL;
-                y = 0.05 + 3.5 * (1 - u * u); rx += (1 - u) * (1.1 + l.a * 2.2); rz += (1 - u) * l.b * 3.4; ry += (1 - u) * l.a * 1.6; size *= smooth(u * 4);
+                y = 0.05 + l.tail + 3.5 * (1 - u * u); rx += (1 - u) * (1.1 + l.a * 2.2); rz += (1 - u) * l.b * 3.4; ry += (1 - u) * l.a * 1.6; size *= smooth(u * 4);
             } else {
                 const dip = Math.exp(-age * 3.1) * Math.sin(age * 7.4), w = wave(x, z), gone = (time - l.leave) / l.sink, still = clamp(age * 1.5);
-                y = 0.05 - 0.50 * dip * Math.min(1, l.size * 1.3) + w.height * 0.9 * still + 0.012 * Math.sin(time * 1.5 + l.a * 9);
+                y = 0.05 - 0.50 * dip * Math.min(1, l.size * 1.3) + w.height * 0.9 * still + 0.012 * Math.sin(time * 1.5 + l.a * 9) + l.tail;
                 rx += -w.sz * 0.35 * still - dip * 0.35 * (l.a + 0.3); rz += -w.sx * 0.30 * still + dip * l.b * 0.7;
                 if (gone > 0) { if (gone > 1) continue; lost = smooth(gone); if (f.transparent) size *= 1 - lost; const g = gone * gone * (1.6 - 0.6 * gone); y -= 1.12 * g; rx += g * (0.5 + l.a); rz += g * l.b * 1.8; x += l.a * 0.5 * g; z += l.b * 0.4 * g; }
             }

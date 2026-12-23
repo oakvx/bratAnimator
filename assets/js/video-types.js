@@ -40,6 +40,15 @@
         slow: { en: "Slow & gentle", it: "Lenti e dolci", ru: "Медленные", zh: "慢歌" }
     });
 
+    /* The rows of the home page. Every type is in one of them, and in one only. */
+    const MOODS = Object.freeze([
+        { id: "words", types: ["cinematic", "brat", "pen", "editorial", "karaoke", "poster", "jazz"], text: { en: "Words first", it: "Parole in primo piano", ru: "Главное — слова", zh: "文字为主" } },
+        { id: "slow", types: ["campfire", "beach", "glass", "pond", "vinyl", "gulf", "silk"], text: { en: "Slow and gentle", it: "Lenti e dolci", ru: "Медленно и нежно", zh: "缓慢温柔" } },
+        { id: "loud", types: ["stretch", "cellar", "collage", "cutout", "elastic", "ferro"], text: { en: "Turn it up", it: "A tutto volume", ru: "На полную громкость", zh: "音量全开" } },
+        { id: "bright", types: ["groovy", "gravity", "words", "windows", "dots", "chrome"], text: { en: "Bright and playful", it: "Allegri e colorati", ru: "Ярко и весело", zh: "明亮活泼" } },
+        { id: "night", types: ["drive", "echo", "city", "tunnel", "particles"], text: { en: "After dark", it: "Di notte", ru: "Ночью", zh: "夜色之中" } }
+    ].map(mood => Object.freeze({ ...mood, types: Object.freeze(mood.types) })));
+
     // kind: "flat" is drawn by the browser alone, "drawn" is a canvas with only type on
     // it made by the scene engine, "scene" is a place with things in it.
     const LIST = [
@@ -168,7 +177,8 @@
     }
 
     /* Cards with a still picture and a short loop. options: { onPick(type),
-     * current() -> id, base } — returns { refresh, setGenre }. */
+     * current() -> id, base, rows } — returns { refresh, setGenre }.
+     * rows: one strip for each mood; choosing a genre turns them into a grid. */
     function mountGallery(container, options = {}) {
         const document = container.ownerDocument, base = options.base ?? "assets/types/";
         const calmDown = root.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -176,7 +186,32 @@
         const chips = document.createElement("div"), grid = document.createElement("div");
         chips.className = "type-genres"; chips.setAttribute("role", "group"); grid.className = "type-grid"; grid.setAttribute("role", "list");
         container.classList.add("type-gallery"); container.replaceChildren(chips, grid);
-        const cards = new Map(), buttons = new Map();
+        const cards = new Map(), buttons = new Map(), rows = options.rows ? MOODS.map(makeRow) : [];
+        if (options.rows) { grid.className = "type-rows"; grid.removeAttribute("role"); }
+        // In rows only one strip moves at a time, the one in the middle of the screen, or the card being pointed at.
+        const middle = rows.length && typeof root.IntersectionObserver === "function" ? new root.IntersectionObserver(entries => {
+            for (const { target, isIntersecting } of entries) target.classList.toggle("is-middle", isIntersecting);
+            cards.forEach(({ card }) => move(card));
+        }, { rootMargin: "-49% 0px -49% 0px" }) : null;
+        rows.forEach(({ row }) => middle?.observe(row));
+        function makeRow(mood) {
+            const row = document.createElement("section"), head = document.createElement("div"), title = document.createElement("h3"), strip = document.createElement("div"), arrows = document.createElement("span");
+            row.className = "type-row"; row.dataset.mood = mood.id; head.className = "type-row-head"; title.id = "mood-" + mood.id; title.dataset.userContent = "";
+            row.setAttribute("aria-labelledby", title.id); strip.className = "type-strip"; strip.setAttribute("role", "list"); arrows.className = "type-arrows"; arrows.setAttribute("aria-hidden", "true");
+            const [before, after] = [-1, 1].map(way => {
+                const arrow = document.createElement("button");
+                arrow.type = "button"; arrow.tabIndex = -1; arrow.dataset.way = way < 0 ? "back" : "on";
+                arrow.addEventListener("click", () => strip.scrollBy({ left: way * strip.clientWidth * 0.8, behavior: calmDown?.matches ? "auto" : "smooth" }));
+                arrows.append(arrow);
+                return arrow;
+            });
+            // Arrows only where there is something further on; Tab and swiping work without them.
+            const reach = () => { before.disabled = strip.scrollLeft < 4; after.disabled = strip.scrollLeft + strip.clientWidth > strip.scrollWidth - 4; arrows.hidden = before.disabled && after.disabled; };
+            strip.addEventListener("scroll", reach, { passive: true });
+            if (root.ResizeObserver) new root.ResizeObserver(reach).observe(strip);
+            head.append(title, arrows); row.append(head, strip); grid.append(row);
+            return { mood, row, title, strip };
+        }
         for (const key of Object.keys(GENRES)) {
             const chip = document.createElement("button");
             chip.type = "button"; chip.className = "type-genre"; chip.dataset.genre = key;
@@ -189,7 +224,8 @@
         function move(card) {
             const film = card.querySelector("video");
             if (!film) return;
-            const play = card.dataset.seen === "yes" && !calmDown?.matches && !document.hidden;
+            const turn = !rows.length || genre !== "all" || card.closest(".type-row").classList.contains("is-middle") || card.matches(":hover,:focus-within");
+            const play = turn && card.dataset.seen === "yes" && !calmDown?.matches && !document.hidden;
             if (play) { if (!film.src) film.src = film.dataset.src; film.play?.()?.catch?.(() => {}); } else film.pause?.();
         }
         for (const type of TYPES) {
@@ -200,25 +236,31 @@
             Object.assign(film, { muted: true, loop: true, playsInline: true, preload: "none", poster: base + type.id + ".webp", tabIndex: -1 });
             film.setAttribute("aria-hidden", "true"); film.setAttribute("muted", ""); film.setAttribute("playsinline", ""); film.dataset.src = base + type.id + ".mp4";
             name.dataset.userContent = blurb.dataset.userContent = "";
-            frame.append(film); button.append(frame, name, blurb); card.append(button); grid.append(card);
+            frame.append(film); button.append(frame, name, blurb); card.append(button);
+            if (rows.length) for (const event of ["pointerenter", "pointerleave", "focusin", "focusout"]) card.addEventListener(event, () => root.setTimeout(move, 0, card));
+            else grid.append(card);
             button.addEventListener("click", () => { options.onPick?.(type); refresh(); });
             cards.set(type.id, { card, button, name, blurb }); watcher?.observe(card);
         }
+        for (const { mood, strip } of rows) for (const id of mood.types) strip.append(cards.get(id).card);
         document.addEventListener?.("visibilitychange", () => cards.forEach(({ card }) => move(card)));
         function setGenre(key) { genre = GENRES[key] ? key : "all"; refresh(); }
         function refresh() {
             const language = tongue(document), chosen = options.current?.();
+            for (const { mood, title } of rows) title.textContent = mood.text[language];
+            if (rows.length) grid.classList.toggle("is-filtered", genre !== "all");
             buttons.forEach((chip, key) => { chip.textContent = GENRES[key][language]; chip.setAttribute("aria-pressed", String(key === genre)); });
             for (const type of TYPES) {
                 const { card, button, name, blurb } = cards.get(type.id);
                 name.textContent = type.text[language][0]; blurb.textContent = type.text[language][1];
                 card.hidden = !fits(type, genre);
                 button.setAttribute("aria-pressed", String(type.id === chosen)); button.classList.toggle("is-current", type.id === chosen);
+                move(card);
             }
         }
         if (root.MutationObserver) new root.MutationObserver(refresh).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
         refresh();
         return Object.freeze({ refresh, setGenre });
     }
-    return Object.freeze({ TYPES, GENRES, PALETTES, BASE, get, match, nameOf, fits, mountGallery });
+    return Object.freeze({ TYPES, GENRES, MOODS, PALETTES, BASE, get, match, nameOf, fits, mountGallery });
 });

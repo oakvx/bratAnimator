@@ -288,6 +288,7 @@ assets/js/stage/      three.js scenes with models, loaded when first used
 assets/js/flat/       types made of lettering alone, loaded when first used
 assets/models/        3D models and lights, with their credits
 assets/types/         moving previews of the type gallery
+assets/home/          large films at the top of the home page
 assets/css/           editor CSS; isolated Win7 dashboard layout (studio-win7.css)
 vendor/               bundled third-party JS (mp4-muxer, fflate, js-yaml) and 7.css
 supabase/             migrations and Edge Function

@@ -102,5 +102,5 @@ test("l'editor ha un solo css windows 7, senza !important", () => {
     const editor = html.indexOf("assets/css/win7-editor.css");
     assert.ok(editor > vendor, "win7-editor.css dopo 7.css");
     const links = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]);
-    assert.deepEqual(links.slice(-3), ["assets/css/win7-editor.css", "assets/css/studio-steps.css", "assets/css/phone.css"], "prima windows 7, poi i passi, poi il telefono");
+    assert.deepEqual(links.slice(-4), ["assets/css/win7-editor.css", "assets/css/studio-steps.css", "assets/css/home.css", "assets/css/phone.css"], "prima windows 7, poi i passi, poi la home, poi il telefono");
 });

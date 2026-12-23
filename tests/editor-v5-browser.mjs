@@ -40,7 +40,8 @@ try {
     });
     cdp = (method, params = {}) => new Promise((resolve, reject) => { const id = ++nextId; const timeout = setTimeout(() => { pending.delete(id); reject(new Error(`CDP timeout: ${method}`)); }, 60000); pending.set(id, { resolve, reject, timeout }); socket.send(JSON.stringify({ id, method, params })); });
     const evaluate = async (fn, ...args) => { const result = await cdp('Runtime.evaluate', { expression: `(${fn.toString()})(...${JSON.stringify(args)})`, awaitPromise: true, returnByValue: true }); if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text); return result.result.value; };
-    const poll = async (fn, label, limit = 100) => { for (let attempt = 0; attempt < limit; attempt += 1) { if (await evaluate(fn)) return; await new Promise(resolve => setTimeout(resolve, 50)); } throw new Error(`Timed out: ${label}`); };
+    const poll = async (fn, label, limit = 100) => { for (let attempt = 0; attempt < limit; attempt += 1) { if (await evaluate(fn).catch(error => { if (/navigated or closed|context (was destroyed|with specified id)/i.test(error.message)) return false; throw error; })) return; // the page may be reloading right now
+        await new Promise(resolve => setTimeout(resolve, 50)); } throw new Error(`Timed out: ${label}`); };
     const test = async (name, run) => { try { console.log(`PASS ${name}: ${JSON.stringify(await run())}`); } catch (error) { failures += 1; console.error(`FAIL ${name}: ${error.stack || error}`); } };
     const upload = async (selector, file) => { const document = await cdp('DOM.getDocument'); const node = await cdp('DOM.querySelector', { nodeId: document.root.nodeId, selector }); assert.ok(node.nodeId, selector); await cdp('DOM.setFileInputFiles', { nodeId: node.nodeId, files: [file] }); };
     await cdp('Page.enable'); await cdp('Runtime.enable');

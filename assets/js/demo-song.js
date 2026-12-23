@@ -279,15 +279,20 @@
     }
 
     // ---- playing -----------------------------------------------------------
+    const composed = new Map();                        // one copy for the home page and the editor
     /* onChange(): it starts, plays or stops. onSong(tune, song): a tune is composed. */
     function createPlayer({ environment = root, make = renderAway, onChange = () => {}, onSong = () => {} } = {}) {
-        const songs = new Map(), buffers = new Map();
+        const songs = make === renderAway ? composed : new Map(), told = new Set(), buffers = new Map();
         let context = null, volume = null, source = null, begun = 0, tune = null, turn = 0;
         function prepare(name) {
             if (!songs.has(name)) {
                 const song = Promise.resolve(make(name));
                 songs.set(name, song);
-                song.then(value => onSong(name, value), () => songs.delete(name));
+                song.catch(() => songs.delete(name));
+            }
+            if (!told.has(name)) {
+                told.add(name);
+                songs.get(name).then(value => onSong(name, value), () => told.delete(name));
             }
             return songs.get(name);
         }

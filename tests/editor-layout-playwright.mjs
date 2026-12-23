@@ -21,8 +21,9 @@ const server = createServer(async (request, response) => {
     try {
         const file = target === root || new URL(request.url, 'http://localhost').pathname.endsWith('/')
             ? path.join(target, 'index.html') : target;
+        const data = await readFile(file);
         response.writeHead(200, { 'Content-Type': mime[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
-        response.end(await readFile(file));
+        response.end(data);
     } catch { response.writeHead(404).end(); }
 });
 server.listen(0, '127.0.0.1');
@@ -186,10 +187,35 @@ try {
         await page.waitForFunction(() => window.BratBoot && !window.BratBoot.isVisible());
         assert.equal(await page.locator('#studioBoot').isVisible(), false);
         assert.equal(await page.locator('#studioMainWindow.window.glass.active').isVisible(), true);
-        // The home page asks one question; a card opens the editor already set up.
+        // A large film first: choosing another changes name, colours and picture, and it can be started as it is.
+        const film = () => page.evaluate(() => ({ id: homeHero.dataset.film, name: homeHeroName.textContent, panel: homeHero.style.getPropertyValue('--hero-panel'), poster: homeHero.querySelector('video.is-front')?.poster.split('/').pop() }));
+        await page.waitForFunction(() => homeHero.querySelector('video.is-front')?.poster);
+        const opening = await film();
+        assert.equal(await page.locator('#homeHero .hero-pick').count(), 7);
+        await page.locator('#homeHero .hero-pick[data-film="brat"]').click();
+        await page.waitForFunction(() => /brat-(wide|tall)\.webp$/.test(homeHero.querySelector('video.is-front')?.poster));
+        const chosen = await film();
+        assert.equal(chosen.id, 'brat');
+        assert.notEqual(chosen.name, opening.name); assert.notEqual(chosen.panel, opening.panel);
+        assert.equal(await page.locator('#homeHero .hero-pick[aria-pressed="true"]').count(), 1);
+        const hold = await page.locator('#homeHero .hero-hold').getAttribute('data-state');
+        await page.locator('#homeHero .hero-hold').click();
+        assert.notEqual(await page.locator('#homeHero .hero-hold').getAttribute('data-state'), hold);
+        await page.locator('#homeHero .hero-pick[data-film="stretch"]').click();
+        await page.locator('#homeHero .hero-start').click();
+        await page.waitForFunction(() => window.BratStudio.getView() === 'editor' && BratVideoTypes.match(state.style) === 'stretch');
+        // nothing plays behind the editor
+        await page.waitForFunction(() => [...homeHero.querySelectorAll('video')].every(node => node.paused));
+        await page.evaluate(() => BratStudio.show('home'));
+        // Then the types, one strip for each mood; a genre turns the strips into a grid.
+        assert.equal(await page.locator('#homeGallery .type-row h3:visible').count(), 5);
+        const strip = page.locator('#homeGallery .type-row').first().locator('.type-strip');
+        await page.locator('#homeGallery .type-row').first().locator('[data-way="on"]').click();
+        await strip.evaluate(node => new Promise(resolve => { const look = () => node.scrollLeft > 40 ? resolve() : setTimeout(look, 50); look(); }));
         assert.equal(await page.locator('#homeGallery .type-card').count(), 31);
         await page.locator('#homeGallery .type-genre[data-genre="rock"]').click();
         assert.ok(await page.locator('#homeGallery .type-cell:visible').count() < 31);
+        assert.equal(await page.locator('#homeGallery .type-row h3:visible').count(), 0);
         await page.locator('#homeGallery [data-type="collage"]').click();
         await page.waitForFunction(() => window.BratStudio.getView() === 'editor' && document.getElementById('lyricsDisplayModeSelect').value === 'kinetic');
         assert.equal(await page.locator('#formatPresetSelect').inputValue(), 'vertical');

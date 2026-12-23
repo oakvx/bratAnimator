@@ -135,11 +135,22 @@
 
   #studioDashboard .studio-view { padding:16px 14px 24px; }
   #studioDashboard .studio-classic-commandbar { margin:-16px -14px 12px; }
+  /* the film fills the width, its panel sits under it; with projects to go back to it is lower, so they show */
+  #studioDashboard .studio-home { padding-top:0; }
+  .home-hero { --hero-tall:min(50svh,480px); grid-template-columns:minmax(0,1fr); margin:0 -14px 22px; }
+  .hero-film { width:100%; aspect-ratio:8 / 9; }
+  .studio-home:has(#studioHomeRecent:not([hidden])) .hero-film { aspect-ratio:16 / 9; }
+  .hero-panel { gap:8px; padding:16px 16px 14px; }
+  #studioDashboard .hero-note { min-height:0; }
+  .hero-foot { justify-content:space-between; margin-top:8px; }
+  .type-strip { gap:12px; margin-inline:-14px; padding-inline:14px; scroll-padding-inline:14px; }
+  .type-strip > .type-cell { flex-basis:150px; }
+  .type-row { margin-bottom:20px; }
   #studioDashboard .home-heading h2 { font-size:22px; }
   /* wallpaper and start button do not exist here: only the sounds switch is left of that card */
   #studioDashboard .studio-settings-card:has(#studioWin7Files) > :not(.studio-settings-actions),#studioDashboard #studioWin7RemoveAssets { display:none; }
   #studioDashboard .studio-settings-actions button { min-height:40px; }
-  #studioDashboard .type-grid { grid-template-columns:repeat(auto-fill,minmax(146px,1fr)); gap:18px 12px; }
+  .type-rows.is-filtered { grid-template-columns:repeat(auto-fill,minmax(146px,1fr)); gap:18px 12px; }
   #studioDashboard .type-genres { flex-wrap:nowrap; margin-inline:-14px; padding:2px 14px 6px; overflow-x:auto; scrollbar-width:none; }
   #studioDashboard .type-genres .type-genre { flex:0 0 auto; min-height:38px; }
 
@@ -162,6 +173,7 @@
 
 /* Very narrow phones: icons where a word does not fit. */
 @media (max-width:374px) {
+  #homeHero .hero-actions button { padding-inline:12px; font-size:14px; }
   #studioEditorChrome .editor-toolbar { gap:0; padding-inline:4px; }
   #studioEditorChrome .editor-toolbar > button { padding-inline:9px; }
   #studioEditorChrome .editor-toolbar > [data-editor-action="studio"] { min-width:42px; font-size:20px; }
@@ -188,4 +200,6 @@
   body:not(.editor-sheet-open) #studioEditorChrome .editor-tab-strip { flex:1; }
   body:not(.editor-sheet-open) #studioEditorChrome .editor-tabs { grid-template-columns:1fr; height:100%; }
   body:not(.editor-sheet-open) #studioEditorChrome .editor-tabs button { min-height:0; white-space:normal; }
+  .home-hero { grid-template-columns:minmax(0,1fr) minmax(290px,42%); }
+  .hero-film,.studio-home:has(#studioHomeRecent:not([hidden])) .hero-film { max-height:none; aspect-ratio:16 / 9; }
 }

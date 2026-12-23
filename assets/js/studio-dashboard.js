@@ -81,15 +81,15 @@
     function closeLogout() { $("studioLogoutDialog").hidden = true; }
 
     function profile() {
-        const user = auth.user();
+        const user = auth.user(), say = window.BratI18n.t;
         const label = (user?.app_metadata?.tiktok_open_id
-            ? user.user_metadata?.display_name || "Account TikTok" : user?.email) || "Accedi / Registrati";
+            ? user.user_metadata?.display_name || "Account TikTok" : user?.email) || say("accountSign");
         $("studioNavIdentity").textContent = label;
         $("studioAvatar").textContent = user ? label.slice(0, 1).toUpperCase() : "G";
         $("studioGreeting").textContent = user
-            ? label + " · archivio locale"
-            : "Archivio locale · modalità ospite";
-        $("studioAccountButton").textContent = user ? "Il mio account" : "Accedi / Registrati";
+            ? label + " · " + say("accountLocal")
+            : say("accountGuest");
+        $("studioAccountButton").textContent = say(user ? "accountMine" : "accountSign");
         $("studioAccountDescription").textContent = user
             ? "Accesso effettuato con " + label + ". I progetti non sono sincronizzati online."
             : "Stai utilizzando Brat Animator come ospite. Non è necessario un account per creare o esportare video.";
@@ -412,6 +412,10 @@
         }
     }
 
+    // The page has the name of the button that opens it.
+    const VIEW_NAMES = { home: "toolHome", projects: "menuMine", sounds: "navSounds", share: "navShare", settings: "menuSettings" };
+    function nameView() { $("studioTitle").textContent = VIEW_NAMES[view] ? window.BratI18n.t(VIEW_NAMES[view]) : "Brat Animator"; }
+
     function viewSwitch(next) {
         view = next;
         const editorOpen = next === "editor";
@@ -423,14 +427,7 @@
         $("studioShareView").hidden = next !== "share";
         $("studioSoundsView").hidden = next !== "sounds";
         $("studioFutureView").hidden = true;
-        $("studioTitle").textContent = ({
-            home: "Home",
-            projects: "Progetti",
-            sounds: "Sound Hub",
-            share: "BRATCODE",
-            settings: "Impostazioni",
-            editor: "Editor"
-        })[next] || "Brat Animator";
+        nameView();
         if (next !== "editor") {
             window.dispatchEvent(new CustomEvent("brat:studio-view", { detail: { view: next } }));
         }
@@ -658,9 +655,10 @@
         button.addEventListener("click", () => viewSwitch(button.dataset.studioView)));
     $("studioNewProject").addEventListener("click", () => createProject());
     $("studioProjectsNew").addEventListener("click", () => createProject());
-    const homeGallery = window.BratVideoTypes?.mountGallery($("homeGallery"), { onPick: createProject });
+    const homeGallery = window.BratVideoTypes?.mountGallery($("homeGallery"), { onPick: createProject, rows: true });
+    const homeHero = window.BratHomeHero?.mount($("homeHero"), { onPick: createProject });
     const applyLanguage = window.BratI18n.applyLanguage;
-    window.BratI18n.applyLanguage = language => { const result = applyLanguage(language); homeGallery?.refresh(); return result; };
+    window.BratI18n.applyLanguage = language => { const result = applyLanguage(language); homeGallery?.refresh(); homeHero?.refresh(); profile(); nameView(); return result; };
     $("studioAccountButton").addEventListener("click", () => auth.user() ? viewSwitch("settings") : showAuth());
     $("studioNavAccount").addEventListener("click", () => auth.user() ? viewSwitch("settings") : showAuth());
     $("studioSettingsLogin").addEventListener("click", showAuth);
