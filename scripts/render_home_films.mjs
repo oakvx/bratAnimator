@@ -21,7 +21,7 @@ const FILMS = {
     beach: { lines: ["scrivilo sulla sabbia", "il mare lo sa già"], still: 0.8, crf: 30 },
     cellar: { lines: ["alza il volume e salta", "non torno a casa stasera"], still: 0.8, crf: 28 },
     pond: { lines: ["le parole cadono", "piano nell'acqua chiara"], still: 0.72, crf: 29 },
-    drive: { lines: ["andiamo via da qui", "finché c'è strada"], still: 0.3, crf: 27 },
+    drive: { lines: ["andiamo via da qui", "finché c'è strada"], still: 0.3, crf: 30 },
     brat: { lines: ["non ho sonno", "metti un'altra canzone"], still: 1.9, crf: 24 }
 };
 const kinds = { ".js": "text/javascript", ".mjs": "text/javascript", ".html": "text/html", ".css": "text/css", ".json": "application/json", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
