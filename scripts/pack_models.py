@@ -392,7 +392,9 @@ if __name__ == "__main__":
              "tree_dead_medium", "post_lantern", "lantern_standing", "pumpkin_orange", "pumpkin_yellow", "pumpkin_orange_small", "pumpkin_yellow_small", "bench", "path_A", "path_B", "path_D", "fence", "fence_broken"]
     merge([(n, f"{autumn}/{n}.gltf") for n in names], out("models/autumn.glb"), autumn + "/halloweenbits_texture.png")
     merge([("mug", people + "/Assets/gltf/mug_full.gltf")], out("models/mug.glb"), people + "/Assets/gltf/barbarian_texture.png", 256)
-    pack(khronos + "/Models/CarConcept/glTF-WEBP/CarConcept.gltf", out("models/car.glb"), drop=r"Engine|HoodUnder|HoodInterior|Pedal|Emblem|License|Underside$|RearHatch", texture=512, quality=80)
+    pack(khronos + "/Models/CarConcept/glTF-WEBP/CarConcept.gltf", out("models/car.glb"), drop=r"Engine|HoodUnder|HoodInterior|Pedal|Emblem|License|Underside$|RearHatch|Wipers$|SeatsFrame|InteriorDoor|InteriorRearPanels|InteriorMid|HandleL|HandleR|Axles", texture=512, quality=80)
+    for source, name in (("desk_lamp_arm_01", "lamp"), ("potted_plant_04", "plant"), ("boombox", "boombox")):
+        pack(f"{site}/gioco/asset/modelli/{source}.glb", out(f"models/{name}.glb"), texture=512, quality=84)
     pond = site + "/assets/lago/"
     bundle(pond + "papera.gltf", out("models/duck.glb"))
     bundle(pond + "arbusto.gltf", out("models/shrub.glb"))
