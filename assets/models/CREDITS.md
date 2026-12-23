@@ -35,14 +35,14 @@ The Style step of the editor shows this line with a Copy button.
 | `../textures/planks-*` | `old_wood_floor` | [Poly Haven](https://polyhaven.com/textures) |
 | `../textures/concrete-*` | `brushed_concrete` | [Poly Haven](https://polyhaven.com/textures) |
 | `../textures/parquet-*` | `wood_floor` | [Poly Haven](https://polyhaven.com/textures) |
-| `beach.hdr`, `../textures/beach.webp`, `../textures/beach-water.webp` | Secluded Beach, by Greg Zaal | [Poly Haven](https://polyhaven.com/a/secluded_beach) |
+| `beach.hdr`, `../textures/beach.webp`, `../textures/beach-near.webp`, `../textures/beach-water.webp` | Secluded Beach, by Greg Zaal | [Poly Haven](https://polyhaven.com/a/secluded_beach) |
 | `../textures/beach-grain.webp` | Damp Beach Sand | [Poly Haven](https://polyhaven.com/textures) |
 | `seashell.glb` | *Cypraecassis rufa*, USNM 1127926 | [Smithsonian Open Access](https://www.si.edu/openaccess) |
 | `starfish.glb` | *Linckia laevigata*, USNM E15868 | [Smithsonian Open Access](https://www.si.edu/openaccess) |
 
 The beach is a 360° photograph of a real beach laid on the ground and on the
-sky, so that the camera can move in it. `scripts/pack_beach.py` prepares it:
-give it a larger copy of the same photograph and the scene becomes sharper.
+sky, so that the camera can move in it. `scripts/pack_beach.py` prepares it out
+of the 16K original: a small view of everything and a sharp one of the shore.
 
 ## Free to use, notice kept
 

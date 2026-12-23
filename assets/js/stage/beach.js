@@ -13,9 +13,11 @@ const SUN = [0.345, 0.530, -0.775];
 // The edge of the water in the photograph: [x, z] pairs.
 const EDGE = [[-3, 0.95], [-2.4, 1.05], [-1.5, 1.28], [-1, 1.42], [-0.5, 1.72], [0, 2.12], [1, 2.34], [2, 2.25], [3, 2.1]];
 const FAR = 40;
+// Where the high definition part lies in the panorama: left, bottom, right, top.
+const NEAR = [159 / 360, 22 / 180, 287 / 360, 104 / 180].map(n => n.toFixed(6)).map(Number);
 
 const COMMON = `precision highp float; precision highp sampler2D;
-uniform sampler2D uPhoto, uWater, uGrain, uWaves, uFoam, uDug; uniform vec3 uEye, uSun, uTint, uSea, uInk; uniform float uTime, uFlow, uBass, uLevel, uHigh, uHit, uGlow, uClear, uMove;
+uniform sampler2D uPhoto, uNear, uWater, uGrain, uWaves, uFoam, uDug; uniform vec3 uEye, uSun, uTint, uSea, uInk; uniform float uTime, uFlow, uBass, uLevel, uHigh, uHit, uGlow, uClear, uMove;
 in vec3 vAt; out vec4 frag;
 const float PI=3.14159265;
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -23,13 +25,20 @@ float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(m
 float fbm(vec2 p){ return .55*vnoise(p)+.29*vnoise(p*2.1+7.3)+.16*vnoise(p*4.3+1.7); }
 vec2 around(vec3 d){ return vec2(${(TURN / 360).toFixed(5)}+atan(d.x,-d.z)/(2.*PI), .5+asin(clamp(d.y/length(d),-1.,1.))/PI); }
 vec3 open(vec3 c){ c=pow(c,vec3(2.2)); return min(c/(1.004-c),vec3(40.)); }
-// Smooth enlargement of the photograph: four reads placed on a cubic curve.
-vec3 photo(vec2 uv){
-  vec2 size=vec2(textureSize(uPhoto,0)), g=fwidth(uv)*size; if(max(g.x,g.y)>.9) return open(texture(uPhoto,uv).rgb);
+// Smooth enlargement of a picture: four reads placed on a cubic curve.
+vec3 smooth_(sampler2D image, vec2 uv, vec2 size){
   vec2 p=uv*size-.5, i=floor(p), f=p-i; vec2 f2=f*f, f3=f2*f, w0=f2-.5*(f3+f), w1=1.5*f3-2.5*f2+1., w3=.5*(f3-f2), w2=1.-w0-w1-w3;
   vec2 s=w1+w2, a=(i-.5)/size, b=(i+.5+w2/s)/size, c=(i+2.5)/size;
-  vec3 r=textureLod(uPhoto,vec2(b.x,a.y),0.).rgb*s.x*w0.y+textureLod(uPhoto,vec2(a.x,b.y),0.).rgb*w0.x*s.y+textureLod(uPhoto,b,0.).rgb*s.x*s.y+textureLod(uPhoto,vec2(c.x,b.y),0.).rgb*w3.x*s.y+textureLod(uPhoto,vec2(b.x,c.y),0.).rgb*s.x*w3.y;
-  return open(clamp(r/(s.x*w0.y+w0.x*s.y+s.x*s.y+w3.x*s.y+s.x*w3.y),0.,1.));
+  vec3 r=textureLod(image,vec2(b.x,a.y),0.).rgb*s.x*w0.y+textureLod(image,vec2(a.x,b.y),0.).rgb*w0.x*s.y+textureLod(image,b,0.).rgb*s.x*s.y+textureLod(image,vec2(c.x,b.y),0.).rgb*w3.x*s.y+textureLod(image,vec2(b.x,c.y),0.).rgb*s.x*w3.y;
+  return clamp(r/(s.x*w0.y+w0.x*s.y+s.x*s.y+w3.x*s.y+s.x*w3.y),0.,1.);
+}
+// The whole view, and over it the part seen from close in high definition.
+vec3 photo(vec2 uv){
+  vec2 q=(uv-vec2(${NEAR[0]},${NEAR[1]}))/vec2(${NEAR[2] - NEAR[0]},${NEAR[3] - NEAR[1]}), e=min(q,1.-q), one=vec2(textureSize(uPhoto,0)), two=vec2(textureSize(uNear,0));
+  vec2 g=fwidth(uv)*one, h=fwidth(q)*two; float close_=smoothstep(0.,.03,min(e.x,e.y)); vec3 wide=vec3(0.), near=vec3(0.);
+  if(close_<1.) wide=max(g.x,g.y)>.9?textureLod(uPhoto,uv,max(0.,log2(max(g.x,g.y)))).rgb:smooth_(uPhoto,uv,one);
+  if(close_>0.) near=max(h.x,h.y)>.9?textureGrad(uNear,q,dFdx(q),dFdy(q)).rgb:smooth_(uNear,q,two);
+  return open(mix(wide,near,close_));
 }
 vec3 lightness(vec3 c){ return vec3(dot(c,vec3(.25,.6,.15))); }
 // Lean of the surface of the sea, in two sizes that cross each other.
@@ -112,11 +121,11 @@ void main(){
     open_=1./(1.+round/6./.018);
   }
   vec2 at=around(vec3(s.x,-1.,-s.y)); vec3 base=photo(at);
-  // The photograph is seen from close: real sand, scanned, gives back the grain.
+  // Very close the photograph ends: scanned sand adds the finest grain and its relief.
   vec3 g1=texture(uGrain,s*1.15).rgb, g2=texture(uGrain,s.yx*2.9+.3).rgb; float closeBy=(1.-smoothstep(1.2,3.6,r))*(1.-wetPhoto);
-  base*=mix(1.,(g1.b/.50)*(g2.b/.50),closeBy*.9);
-  float speck=h21(floor(s*900.)), size=vnoise(s*260.); base*=1.+closeBy*(.26*(speck-.5)+.30*(size-.5));
-  vec2 tilt=slope*1.1-closeBy*((g1.rg-.5)*.9+(g2.rg-.5)*.7)+closeBy*(vec2(size,vnoise(s*260.+31.))-.5)*.30;
+  base*=mix(1.,(g1.b/.50)*(g2.b/.50),closeBy*.35);
+  float speck=h21(floor(s*900.)), size=vnoise(s*260.); base*=1.+closeBy*(.08*(speck-.5)+.10*(size-.5));
+  vec2 tilt=slope*1.1-closeBy*((g1.rg-.5)*.45+(g2.rg-.5)*.35)+closeBy*(vec2(size,vnoise(s*260.+31.))-.5)*.16;
   vec3 n=normalize(vec3(-tilt.x,1.,tilt.y));
   float groove=clamp(-low/max(uDeep,.001),0.,1.);
   // Shadow of a gull that flies over.
@@ -184,7 +193,7 @@ void main(){ vec2 p=mix(uRect.xy,uRect.zw,vUv), wob=vec2(vnoise(p*34.),vnoise(p*
 
 export default async function beach(kit) {
     const { THREE, clamp, mix, smooth } = kit;
-    const [photo, water, grain, waves, foam, env, shell, star] = await Promise.all([kit.picture("textures/beach.webp", { color: false }), kit.picture("textures/beach-water.webp", { color: false }),
+    const [photo, near, water, grain, waves, foam, env, shell, star] = await Promise.all([kit.picture("textures/beach.webp", { color: false }), kit.picture("textures/beach-near.webp", { color: false }), kit.picture("textures/beach-water.webp", { color: false }),
         kit.picture("textures/beach-grain.webp", { color: false, repeat: 1 }), kit.picture("textures/waves-nor.webp", { color: false, repeat: 1 }), kit.picture("textures/foam.webp", { color: false, repeat: 1 }),
         kit.light("beach"), kit.model("seashell"), kit.model("starfish")]);
     photo.wrapS = water.wrapS = THREE.RepeatWrapping;
@@ -195,7 +204,7 @@ export default async function beach(kit) {
     const target = () => new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, depthBuffer: false }), soft = [target(), target()], hole = target();
     const across = kit.pass(SOFTEN.replace("@", "r"), { uTex: null, uWay: null, uFine: null }), down = kit.pass(SOFTEN.replace("@", "g"), { uTex: null, uWay: null, uFine: null }), dig = kit.pass(DIG, { uTex: null, uRect: null, uWave: null, uDepth: null, uTime: null, uEdge: null, uFront: null, uWetTo: null, uMid: null, uSeed: null });
 
-    const shared = { uPhoto: { value: photo }, uWater: { value: water }, uGrain: { value: grain }, uWaves: { value: waves }, uFoam: { value: foam }, uDug: { value: hole.texture },
+    const shared = { uPhoto: { value: photo }, uNear: { value: near }, uWater: { value: water }, uGrain: { value: grain }, uWaves: { value: waves }, uFoam: { value: foam }, uDug: { value: hole.texture },
         uEye: { value: camera.position }, uSun: { value: new THREE.Vector3(...SUN).normalize() }, uTint: { value: new THREE.Color() }, uSea: { value: new THREE.Color() }, uInk: { value: new THREE.Color() } };
     for (const name of ["uTime", "uFlow", "uBass", "uLevel", "uHigh", "uHit", "uGlow", "uClear", "uMove", "uDeep", "uFront", "uWetTo", "uWing"]) shared[name] = { value: 0 };
     for (const name of ["uMid", "uSurge", "uRush", "uDry", "uSeed"]) shared[name] = { value: new THREE.Vector2() };

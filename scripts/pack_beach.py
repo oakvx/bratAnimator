@@ -3,10 +3,11 @@
 
     python3 -I scripts/pack_beach.py PANORAMA.hdr SAND_diff.jpg SAND_nor_gl.jpg
 
-PANORAMA  "Secluded Beach" by Greg Zaal, equirectangular, any size
+PANORAMA  "Secluded Beach" by Greg Zaal, equirectangular, 16K (8K works too)
 SAND_*    "Damp Beach Sand", colour and relief
 
 Writes the panorama with its bright parts squeezed to fit a web picture, the
+part seen from close in high definition, the
 map of where the water is, a small panorama for lights and the grain of the sand.
 Needs numpy and Pillow.
 """
@@ -17,13 +18,33 @@ from PIL import Image, ImageDraw, ImageFilter
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
 
 
+# The part of the panorama that is seen from close, as fractions of it: left, top, right, bottom.
+NEAR = (159 / 360, 76 / 180, 287 / 360, 158 / 180)
+NEAR_SIZE = (3584, 2296)
+WIDE_SIZE = (2048, 1024)
+
+
+def light_of(rows):
+    return rows[..., :3] * np.exp2(rows[..., 3:].astype(np.float32) - 136)
+
+
+def squeeze(light):
+    v = light * 2.0
+    return np.round(np.power(v / (1 + v), 1 / 2.2) * 255).astype(np.uint8)
+
+
 def radiance(path):
+    """Reads row by row: the whole view made small, and the near part at full size."""
     data = open(path, "rb").read()
     at = data.index(b"\n\n") + 2
     end = data.index(b"\n", at)
     size = data[at:end].split()
     height, width, at = int(size[1]), int(size[3]), end + 1
-    out = np.zeros((height, width, 4), np.uint8)
+    left, top, right, bottom = (round(f * n) for f, n in zip(NEAR, (width, height, width, height)))
+    step = width // WIDE_SIZE[0]
+    wide = np.zeros((*WIDE_SIZE[::-1], 3), np.float32)
+    near = np.zeros((bottom - top, right - left, 3), np.uint8)
+    row = np.zeros((width, 4), np.uint8)
     for y in range(height):
         at += 4
         for c in range(4):
@@ -31,11 +52,15 @@ def radiance(path):
             while x < width:
                 n = data[at]; at += 1
                 if n > 128:
-                    n -= 128; out[y, x:x + n, c] = data[at]; at += 1
+                    n -= 128; row[x:x + n, c] = data[at]; at += 1
                 else:
-                    out[y, x:x + n, c] = np.frombuffer(data, np.uint8, n, at); at += n
+                    row[x:x + n, c] = np.frombuffer(data, np.uint8, n, at); at += n
                 x += n
-    return out[..., :3] * np.exp2(out[..., 3:].astype(np.float32) - 136)
+        light = light_of(row)
+        wide[y // step] += light.reshape(-1, step, 3).mean(1) / step
+        if top <= y < bottom:
+            near[y - top] = squeeze(light[left:right])
+    return wide, near
 
 
 # Outlines drawn over the photograph, on a 4096 x 2048 grid, minus (1520, 880).
@@ -53,10 +78,10 @@ ROCKS = [[(752, 225), (755, 205), (790, 180), (840, 153), (885, 163), (908, 208)
 
 
 def main(panorama, colour, relief):
-    light = radiance(panorama)
+    light, near = radiance(panorama)
     height, width = light.shape[:2]
-    v = light * 2.0
-    Image.fromarray(np.round(np.power(v / (1 + v), 1 / 2.2) * 255).astype(np.uint8)).save(OUT + "/textures/beach.webp", quality=88, method=6)
+    Image.fromarray(squeeze(light)).save(OUT + "/textures/beach.webp", quality=88, method=6)
+    Image.fromarray(near).resize(NEAR_SIZE, Image.LANCZOS).save(OUT + "/textures/beach-near.webp", quality=80, method=6)
 
     small = light.reshape(64, height // 64, 128, width // 128, 3).mean((1, 3))
     top = np.maximum(small.max(-1), 1e-9)
