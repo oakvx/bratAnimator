@@ -68,10 +68,11 @@ try {
         });
         await check('toolbar buttons are touch sized and never clipped', async () => {
             const boxes = await page.$$eval('#editorToolbar button', nodes => nodes.filter(n => n.getClientRects().length).map(n => {
-                const r = n.getBoundingClientRect(); return { h: r.height, sw: n.scrollWidth, cw: n.clientWidth, text: n.textContent };
+                const r = n.getBoundingClientRect(); return { h: r.height, left: r.left, right: r.right, sw: n.scrollWidth, cw: n.clientWidth, text: n.textContent };
             }));
             for (const box of boxes) {
                 assert.ok(box.h >= 40, 'toolbar button too short: ' + JSON.stringify(box));
+                assert.ok(box.left >= 0 && box.right <= width, 'toolbar button off the screen: ' + JSON.stringify(box));
                 assert.ok(box.sw <= box.cw + 1, 'toolbar text clipped: ' + JSON.stringify(box));
             }
         });
@@ -131,11 +132,53 @@ try {
             assert.equal(await page.locator('#editorMenuBar').isVisible(), false, 'menu left open over the sheet');
             await page.evaluate(() => window.BratEditorWindow.setSheet(false));
             await page.locator('#editorMenuToggle').tap();
-            await page.locator('#timelineToggle').tap({ force: true });
+            await page.touchscreen.tap(width / 2, height * 0.7);
             assert.equal(await page.locator('#editorMenuBar').isVisible(), false, 'menu left open after tapping outside');
             await page.locator('#editorMenuToggle').tap();
             await page.keyboard.press('Escape');
             assert.equal(await page.locator('#editorMenuBar').isVisible(), false, 'escape did not close the menu');
+        });
+        await check('the preview is alive before there is a song, and its tune starts and stops', async () => {
+            const words = () => page.evaluate(() => getVisibleTextAt(demoTime()).text);
+            const first = await words();
+            await page.waitForFunction(text => getVisibleTextAt(demoTime()).text !== text, first);
+            assert.equal(await page.locator('#demoNote').isVisible(), true);
+            assert.equal(await page.locator('#stageSeekInput').isVisible(), false, 'nothing to scrub in a sample');
+            await page.locator('#stagePlayBtn').tap();
+            await page.waitForFunction(() => demoPlayer.sounding, null, { timeout: 20000 });
+            await page.locator('#stagePlayBtn').tap();
+            assert.equal(await page.evaluate(() => demoPlayer.tune), null);
+            await page.locator('#demoNoteBtn').tap();
+            assert.equal(await page.locator('#audioDropZone').isVisible(), true, 'the note must lead to the song');
+            await page.evaluate(() => window.BratEditorWindow.setSheet(false));
+        });
+        await check('the sheet is pulled up and down by its handle', async () => {
+            await page.locator('.editor-tab[data-open-tab="text"]').tap();
+            const pull = async by => {
+                const box = await page.locator('#editorSheetClose').boundingBox();
+                await page.mouse.move(width / 2, box.y + 12); await page.mouse.down();
+                await page.mouse.move(width / 2, box.y + 12 - by, { steps: 4 }); await page.mouse.up();
+                await page.waitForTimeout(50);
+                return page.evaluate(() => [document.body.classList.contains('editor-sheet-open'), document.body.classList.contains('editor-sheet-tall')]);
+            };
+            assert.deepEqual(await pull(80), [true, true]);
+            const canvas = await page.locator('#previewCanvas').boundingBox();
+            assert.ok(canvas.height > 40, 'a strip of video stays in sight: ' + JSON.stringify(canvas));
+            assert.deepEqual(await pull(-80), [true, false]);
+            assert.deepEqual(await pull(-80), [false, false]);
+        });
+        await check('no window and no taskbar: closing goes home, where About is in Settings', async () => {
+            for (const id of ['#studioTaskbar', '#studioEditorChrome > .window > .title-bar']) assert.equal(await page.locator(id).isVisible(), false, id);
+            await page.evaluate(() => window.BratWin7ShellInstance.minimize());
+            assert.equal(await page.locator('#homeGallery').isVisible(), true);
+            assert.equal(await page.evaluate(() => window.BratWin7ShellInstance.state().minimized), false);
+            const links = await page.$$eval('#studioNav .studio-nav-link', nodes => nodes.map(n => [n.scrollWidth, n.clientWidth, n.textContent.trim()]));
+            assert.equal(links.length, 5);
+            for (const [wide, room, name] of links) assert.ok(wide <= room + 1, 'home tab cut: ' + name);
+            await page.locator('#studioNav [data-studio-view="settings"]').tap();
+            await page.locator('#studioSettingsAbout').tap();
+            assert.equal(await page.locator('#studioAboutDialog').isVisible(), true);
+            await page.locator('#studioAboutClose').tap();
         });
         await check('no uncaught errors', async () => assert.deepEqual(errors, []));
         await page.screenshot({ path: path.join(output, 'mobile-' + label + '-editor.png') });

@@ -918,7 +918,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
 
         function getVisibleTextAt(timeSec) {
             return BratTiming.getVisibleTextAt(
-                state.timeline, timeSec, state.animationMode || "typewriter", state.style.letterChunkSize || 2
+                shownTimeline(), timeSec, state.animationMode || "typewriter", state.style.letterChunkSize || 2
             );
         }
 
@@ -966,7 +966,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             const isBratTypewriter = state.style.lyricsMode === "brat" && state.animationMode === "typewriter";
             if (unit === "letter" && !isBratTypewriter) unit = "line";
 
-            let lineIndex = state.timeline.findLastIndex(line => timeSec >= line.displayStart);
+            const timeline = shownTimeline();
+            let lineIndex = timeline.findLastIndex(line => timeSec >= line.displayStart);
             if (state.style.lyricsMode === "brat" && visible?.line) lineIndex = visible.line.lineIndex;
             lineIndex = Math.max(0, lineIndex);
             // Kinetic does not allow automatic full-screen palette flashes,
@@ -974,16 +975,16 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             if (["kinetic", "poster", "scene3d"].includes(state.style.lyricsMode)) return 0;
             if (unit === "line") return lineIndex;
 
-            const previousUnits = paletteOffset(state.timeline, unit, lineIndex);
+            const previousUnits = paletteOffset(timeline, unit, lineIndex);
 
             if (unit === "letter") {
-                const line = state.timeline[lineIndex];
+                const line = timeline[lineIndex];
                 let revealed = 0;
                 for (const char of line?.chars || []) if (timeSec >= char.timestamp) revealed += 1;
                 return previousUnits + Math.max(0, revealed - 1);
             }
 
-            const line = state.timeline[lineIndex];
+            const line = timeline[lineIndex];
             const words = getTimedWordTokens(line, lineIndex, timeSec);
             let currentWordIndex = 0;
             for (const token of words) {
@@ -1436,10 +1437,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         // Kinetic collage is drawn through the same scene function as normal preview,
         // PNG captures and MP4/WebM exports. No CSS text overlays are involved.
         function drawKineticScene(ctx, width, height, timeSec, options = {}) {
-            const placeholder = !state.timeline.length
-                ? { text: "brat animator", displayStart: 0, vocalEnd: 2,
-                    timedWords: [{ text: "brat", start: 0, end: 1 }, { text: "animator", start: 0, end: 2 }] }
-                : null;
+            const demo = typeDemo(), timeline = demo ? demo.timeline : state.timeline;
+            if (demo) timeSec %= demo.length;
             const theme = getFrameTheme(timeSec);
             ctx.save();
             ctx.clearRect(0, 0, width, height);
@@ -1449,13 +1448,10 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             }
             if (state.style.kineticLook === "wall" && BratKinetic) {
                 ensureKineticFonts();
-                const demo = typeDemo();
-                const frame = BratKinetic.buildWallFrame(ctx, demo ? demo.timeline : state.timeline, demo ? timeSec % demo.length : timeSec, width, height, state.style, state.seed);
+                const frame = BratKinetic.buildWallFrame(ctx, timeline, timeSec, width, height, state.style, state.seed);
                 BratKinetic.drawWall(ctx, frame, width, height, { ink: theme.text, accent: state.style.wordAnimation?.color || theme.text, paper: theme.stage });
             } else if (BratKinetic) {
-                const frame = state.timeline.length
-                    ? BratKinetic.buildTimelineFrameTrusted(ctx, state.timeline, timeSec, width, height, state.style, state.seed)
-                    : BratKinetic.buildFrame(ctx, placeholder, timeSec, width, height, state.style, state.seed);
+                const frame = BratKinetic.buildTimelineFrameTrusted(ctx, timeline, timeSec, width, height, state.style, state.seed);
                 ctx.textAlign = "center";
                 ctx.textBaseline = "alphabetic";
                 ctx.fillStyle = theme.text;
@@ -1478,15 +1474,11 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
 
         // Poster mode: BratPoster returns a display list (backgrounds, star
         // wipe, text runs) shared by preview, PNG frames and video exports.
-        const POSTER_PLACEHOLDER = Object.freeze([
-            { sourceRowId: "poster-demo-0", lineIndex: 0, text: "brat animator", displayStart: 0, displayEnd: 3, vocalEnd: 2.6 },
-            { sourceRowId: "poster-demo-1", lineIndex: 1, text: "poster mode", displayStart: 3, displayEnd: 6, vocalEnd: 5.6 }
-        ]);
         function drawPosterScene(ctx, width, height, timeSec, options = {}) {
             ctx.save();
             ctx.clearRect(0, 0, width, height);
             if (BratPoster) {
-                const demo = typeDemo(), timeline = demo ? demo.timeline : state.timeline.length ? state.timeline : POSTER_PLACEHOLDER;
+                const demo = typeDemo(), timeline = demo ? demo.timeline : state.timeline;
                 if (demo) timeSec %= demo.length;
                 const colors = getThemeColors();
                 // Words style without colour flashes sits on the configured
@@ -1544,11 +1536,15 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             return BratComposer.hasVisualClipsNormalized(state.multitrack) ||
                 (state.style.lyricsMode === "scene3d" && projectHasSound());
         }
-        // Before there are lyrics, every type shows itself with sample words.
-        // Brat classic keeps its famous single word.
+        // Before there are timed lyrics, every type shows itself with a sample
+        // verse, or with the words written so far.
         function typeDemo() {
-            if (state.timeline.length || state.style.lyricsMode === "brat" || canPlayWithoutLyrics()) return null;
-            return { timeline: BratSceneView.demoTimeline(document.documentElement.lang), length: BratSceneView.DEMO_LENGTH };
+            if (state.timeline.length || canPlayWithoutLyrics()) return null;
+            const written = BratLyricsSpread.stateOf(lyricsInput.value) === "missing" ? lyricsInput.value : "";
+            return BratDemoSong.demo(BratVideoTypes.match(state.style), document.documentElement.lang, written);
+        }
+        function shownTimeline() {
+            return state.timeline.length ? state.timeline : typeDemo()?.timeline || state.timeline;
         }
         function drawReactiveScene(ctx, width, height, timeSec, options = {}) {
             const view = getSceneView();
@@ -1563,7 +1559,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             ctx.restore();
             const drawn = Boolean(view?.draw(ctx, width, height, demo ? timeSec % demo.length : timeSec, {
                 style: state.style, timeline: demo ? demo.timeline : state.timeline,
-                transparent: Boolean(options.textOnly || media), preview: Boolean(options.preview), demo: Boolean(demo)
+                transparent: Boolean(options.textOnly || media), preview: Boolean(options.preview), demo: Boolean(demo) && !projectHasSound(), demoTrack: demoTracks.get(demo?.tune)
             }));
             if (!drawn) {
                 // Never let a dropped graphics context turn half a video into flat text.
@@ -1576,25 +1572,65 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             if (options.guides) drawSafeZones(ctx, width, height);
         }
 
-        // Before there is anything to play, the preview loops a demo of the
-        // chosen scene. It stops as soon as the canvas is hidden.
-        let sceneIdleFrame = null;
+        // Before there is anything to play, the preview loops the sample verse:
+        // silent on its own, with its tune after a press on Listen. It stops as
+        // soon as the canvas is hidden.
+        let sceneIdleFrame = null, demoBegan = 0, demoShown = "", demoAhead = 0;
         const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+        const demoTracks = new Map();
+        const demoPlayer = BratDemoSong.createPlayer({
+            environment: window,
+            onChange() { syncPlaybackButtonLabel(); wakeSceneIdle(); },
+            // The scenes listen to the sample tune just as they do to a real song.
+            onSong(tune, song) {
+                const buffer = { length: song.left.length, duration: song.duration, sampleRate: song.rate, numberOfChannels: 2, getChannelData: side => side ? song.right : song.left };
+                BratReactive.analyzeClipsAsync([{ buffer }]).then(track => { if (track) demoTracks.set(tune, track); }).catch(() => {});
+            }
+        });
+        const previewOnScreen = () => !document.hidden && previewCanvas.getClientRects().length > 0;
+        // The tune belongs to a project that has no sound of its own.
+        const demoCanSound = () => Boolean(typeDemo()) && !projectHasSound();
         function sceneShouldIdle() {
-            return Boolean(typeDemo()) && !state.isPlaying && !state.exportInProgress && !document.hidden &&
-                !reducedMotion?.matches && previewCanvas.getClientRects().length > 0 && (state.style.lyricsMode !== "scene3d" || getSceneView()?.supported);
+            return Boolean(typeDemo()) && !state.isPlaying && !state.exportInProgress && previewOnScreen() && (demoPlayer.tune || !reducedMotion?.matches) &&
+                (!projectHasSound() || state.pausedElapsedSec === 0) && (state.style.lyricsMode !== "scene3d" || getSceneView()?.supported);
         }
-        function sceneIdleTick(stamp) {
+        function demoTime(demo = typeDemo()) {
+            if (demoPlayer.sounding) return demoPlayer.time() % demo.length;
+            if (!sceneShouldIdle()) return demo.still;          // one good frame when nothing may move
+            return ((performance.now() - demoBegan) / 1000) % demo.length;
+        }
+        // Another type or other words start from their first word.
+        function followDemo() {
+            const demo = demoCanSound() ? typeDemo() : null, key = demo ? `${BratVideoTypes.match(state.style)}|${demo.timeline.length}|${demo.timeline[0]?.text}` : "";
+            if (key !== demoShown) {
+                if (!demoPlayer.sounding) demoBegan = performance.now();
+                clearTimeout(demoAhead);
+                if (demo && previewOnScreen()) demoAhead = setTimeout(() => demoPlayer.prepare(demo.tune).catch(() => {}), 700);
+            }
+            demoShown = key;
+            if (demoPlayer.tune && (!demo || !previewOnScreen())) demoPlayer.stop();
+            else if (demoPlayer.tune && demoPlayer.tune !== demo.tune) demoPlayer.play(demo.tune);
+        }
+        function toggleDemo(fromStart = false) {
+            const demo = typeDemo();
+            if (demoPlayer.tune && !fromStart) { demoBegan = performance.now() - demoTime(demo) * 1000; demoPlayer.stop(); return; }
+            demoBegan = performance.now();
+            demoPlayer.play(demo.tune);
+        }
+        function sceneIdleTick() {
             sceneIdleFrame = null;
+            followDemo();
             if (!sceneShouldIdle()) return;
-            drawScene(previewCtx, previewCanvas.width, previewCanvas.height, stamp / 1000, { guides: true, preview: true });
+            drawScene(previewCtx, previewCanvas.width, previewCanvas.height, demoTime(), { guides: true, preview: true });
             sceneIdleFrame = requestAnimationFrame(sceneIdleTick);
         }
         function wakeSceneIdle() {
             if (sceneIdleFrame == null && sceneShouldIdle()) sceneIdleFrame = requestAnimationFrame(sceneIdleTick);
         }
-        document.addEventListener("visibilitychange", wakeSceneIdle);
-        window.addEventListener("brat:studio-view", () => requestAnimationFrame(wakeSceneIdle));
+        document.addEventListener("visibilitychange", () => { followDemo(); wakeSceneIdle(); });
+        window.addEventListener("brat:studio-view", () => requestAnimationFrame(() => { followDemo(); wakeSceneIdle(); }));
+        // The canvas gets a size whenever the editor comes into view.
+        if (window.ResizeObserver) new ResizeObserver(wakeSceneIdle).observe(previewCanvas);
 
         // Fonts and audio analysis must be in place before the first frame.
         async function prepareDisplayMode({ tell = false } = {}) {
@@ -1652,6 +1688,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 drawReactiveScene(ctx, width, height, timeSec, options);
                 return;
             }
+            const demo = typeDemo();
+            if (demo) timeSec %= demo.length;
             const visible = getVisibleTextAt(timeSec);
             const theme = getFrameTheme(timeSec, visible);
             const displayText = visible.text;
@@ -1803,7 +1841,9 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             if (!state.exportInProgress && hasVisual) {
                 visualComposer.preview(state.multitrack, timeSec, state.isPlaying, visualFrame.all);
             }
-            drawScene(previewCtx, previewCanvas.width, previewCanvas.height, timeSec,
+            followDemo();
+            const demo = !state.isPlaying && !state.exportInProgress && (!projectHasSound() || state.pausedElapsedSec === 0) ? typeDemo() : null;
+            drawScene(previewCtx, previewCanvas.width, previewCanvas.height, demo ? demoTime(demo) : timeSec,
                 { guides: true, preview: true, visualFrame });
             wakeSceneIdle();
             drawWaveform();
@@ -1811,9 +1851,9 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         }
 
         function syncPlaybackButtonLabel() {
-            const key = state.isPlaying ? "pause" : "play";
+            const playing = state.isPlaying || Boolean(demoPlayer.tune), key = playing ? "pause" : "play";
             playPauseBtn.textContent = translateUi(key, key);
-            playPauseBtn.setAttribute("aria-pressed", String(state.isPlaying));
+            playPauseBtn.setAttribute("aria-pressed", String(playing));
         }
 
         function animationTick() {
@@ -1833,7 +1873,8 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         }
 
         function startFromBeginning() {
-            if (!state.timeline.length && !canPlayWithoutLyrics()) return;
+            if (demoCanSound()) { toggleDemo(true); return; }
+            if (!state.timeline.length && !canPlayWithoutLyrics() && !projectHasSound()) return;
 
             cancelAnimation();
             state.pausedElapsedSec = 0;
@@ -4612,7 +4653,8 @@ async function updateExportEstimate() {
             const frameCtx = frameCanvas.getContext("2d", {
                 alpha: false
             });
-            const timeSec = state.isPlaying ? getElapsedSeconds() : state.pausedElapsedSec;
+            const demo = !state.isPlaying && typeDemo();
+            const timeSec = demo ? demoTime(demo) : state.isPlaying ? getElapsedSeconds() : state.pausedElapsedSec;
 
             await prepareComposerFrame(timeSec);
             drawScene(frameCtx, frameCanvas.width, frameCanvas.height, timeSec, { guides: false });
@@ -4759,7 +4801,8 @@ async function updateExportEstimate() {
         });
 
         playPauseBtn.addEventListener("click", () => {
-            if (!state.timeline.length && !canPlayWithoutLyrics()) return;
+            if (demoCanSound()) { toggleDemo(); return; }
+            if (!state.timeline.length && !canPlayWithoutLyrics() && !projectHasSound()) return;
 
             if (state.isPlaying) {
                 stopPlayback(true);
@@ -5910,6 +5953,9 @@ async function updateExportEstimate() {
     const stagePlayBtn = document.getElementById('stagePlayBtn');
     const stageCurrentTime = document.getElementById('stageCurrentTime');
     const stageDuration = document.getElementById('stageDuration');
+    const demoNote = document.getElementById('demoNote');
+    const demoNoteText = document.getElementById('demoNoteText');
+    const demoNoteBtn = document.getElementById('demoNoteBtn');
     const stageSeekInput = document.getElementById('stageSeekInput');
 
     function formatStudioClock(seconds) {
@@ -5997,9 +6043,8 @@ async function updateExportEstimate() {
 
     function ensureTimeline() {
         if (state.timeline.length || BratComposer.hasVisualClipsNormalized(state.multitrack)) return true;
-        if (!lyricsInput?.value.trim()) return false;
-        rebuildTimelineFromCurrentInputs();
-        return state.timeline.length > 0;
+        if (lyricsInput?.value.trim()) rebuildTimelineFromCurrentInputs();
+        return state.timeline.length > 0 || projectHasSound();
     }
 
     function updateStageTransport(timeSec = state.isPlaying ? getElapsedSeconds() : state.pausedElapsedSec) {
@@ -6011,10 +6056,21 @@ async function updateExportEstimate() {
         stageSeekInput.style.setProperty('--range-progress', `${progress * 100}%`);
         if (stageCurrentTime) stageCurrentTime.textContent = formatStudioClock(safeTime);
         if (stageDuration) stageDuration.textContent = formatStudioClock(duration);
+        const demo = demoCanSound() ? typeDemo() : null, playing = state.isPlaying || Boolean(demoPlayer.tune);
         if (stagePlayBtn) {
-            stagePlayBtn.textContent = state.isPlaying ? 'pause' : 'play';
-            stagePlayBtn.setAttribute('aria-pressed', String(state.isPlaying));
-            stagePlayBtn.setAttribute('aria-label', `${state.isPlaying ? 'pause' : 'play'} preview`);
+            stagePlayBtn.textContent = demo && !playing ? translateUi('demoListen') : playing ? 'pause' : 'play';
+            stagePlayBtn.setAttribute('aria-pressed', String(playing));
+            stagePlayBtn.setAttribute('aria-label', demo && !playing ? translateUi('demoListenLong') : `${playing ? 'pause' : 'play'} preview`);
+        }
+        // With nothing to scrub, the transport says what this is and what comes next.
+        const transport = stagePlayBtn?.parentElement, note = !demo ? '' : demo.own ? 'own' : 'sample';
+        if (transport && (transport.dataset.demo || '') !== note) {
+            if (note) transport.dataset.demo = note; else delete transport.dataset.demo;
+            demoNote.hidden = !note;
+        }
+        if (note) {
+            const say = note === 'own' ? ['demoOwn', 'demoOwnGo'] : ['demoSample', 'demoSampleGo'];
+            [demoNoteText.textContent, demoNoteBtn.textContent] = say.map(key => translateUi(key));
         }
     }
 
@@ -6052,8 +6108,14 @@ async function updateExportEstimate() {
     stageFitBtn?.addEventListener('click', () => setPreviewZoom(100));
     stageFullscreenBtn?.addEventListener('click', () => fullscreenBtn?.click());
     stageRestartBtn?.addEventListener('click', () => restartBtn?.click());
+    demoNoteBtn?.addEventListener('click', () => {
+        const own = demoNote.parentElement.dataset.demo === 'own';
+        window.BratEditorNav?.openTab(own ? 'timing' : 'text');
+        (own ? document.getElementById('syncChoices') : document.getElementById('audioDropZone'))?.scrollIntoView({ block: 'center' });
+        (own ? document.getElementById('syncSpreadBtn') : document.getElementById('audioDropZone'))?.focus({ preventScroll: true });
+    });
     stagePlayBtn?.addEventListener('click', () => {
-        if (!ensureTimeline()) {
+        if (!demoCanSound() && !ensureTimeline()) {
             window.BratEditorNav?.openTab("timing");
             lyricsInput?.focus();
             return;
@@ -6061,7 +6123,7 @@ async function updateExportEstimate() {
         playPauseBtn?.click();
     });
     stageSeekInput?.addEventListener('input', () => {
-        if (!ensureTimeline()) return;
+        if (demoCanSound() || !ensureTimeline()) return;
         const duration = getPlaybackDuration();
         seekTo((Number(stageSeekInput.value) / 1000) * duration);
     });

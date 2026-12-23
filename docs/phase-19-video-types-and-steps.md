@@ -121,3 +121,27 @@ skipped so that picture and music stay together on slow computers.
 - Safari on iOS and Firefox were not tested on real devices.
 - A video made with *Night drive* must credit the author of the car
   (CC BY 4.0). Style shows the line to copy; see `assets/models/CREDITS.md`.
+
+## The sample: a preview that is alive from the first second
+
+Before there are timed words, `typeDemo()` hands every type a sample verse, so
+Brat, collage or the campfire move as soon as the editor opens.
+
+- `demo-song.js` holds the verse in four languages and four original tunes
+  (slow, pop, rap, rock) made with arithmetic: nothing to download, no rights to
+  clear. `BY_TYPE` says which type gets which tune; a new type needs a line there.
+- The tune is composed in a worker shortly after the editor opens, and played
+  only after *Listen*. The picture follows its clock, and the scenes react to it
+  through the same analysis as a real song.
+- Lyrics written without times are tried on at once in place of the sample verse.
+- With a song but no words, *Play* plays the song under the sample words.
+- The sample never enters `state.timeline`, so it is neither saved nor exported as
+  a video. With reduced motion the preview shows one still frame.
+
+## Phones
+
+Everything that concerns screens under 900px is in `phone.css`, loaded last: no
+window frame, no taskbar, a dark area for the video, the four steps at the bottom.
+The sheet opens at a little over half the height; its handle pulls it up to 84% or
+closes it. `--keyboard` (from `visualViewport`) keeps the video in sight while writing.
+Minimise and close lead home there, since no desktop exists behind the window.

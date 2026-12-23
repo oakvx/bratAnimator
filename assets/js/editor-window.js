@@ -87,11 +87,50 @@
 
     // telefono: il pannello diventa un foglio a mezza altezza aperto dai tab in basso
     const phone = root.matchMedia?.("(max-width: 899px)");
+    const landscape = root.matchMedia?.("(orientation: landscape) and (max-height: 520px)");
     const panel = $("panel");
     const isPhone = () => Boolean(phone?.matches);
-    function setSheet(open) {
+    // half height by default; pulled up it leaves a strip of video, pulled down it closes
+    function setSheet(open, tall = false) {
         document.body.classList.toggle("editor-sheet-open", open);
+        document.body.classList.toggle("editor-sheet-tall", open && tall);
     }
+    const handle = $("editorSheetClose");
+    let pull = null;
+    handle?.addEventListener("pointerdown", event => {
+        if (!isPhone() || landscape?.matches) return;
+        pull = { from: event.clientY, height: panel.getBoundingClientRect().height, moved: false };
+        handle.setPointerCapture?.(event.pointerId);
+    });
+    handle?.addEventListener("pointermove", event => {
+        if (!pull) return;
+        const by = pull.from - event.clientY;
+        if (Math.abs(by) > 6) pull.moved = true;
+        if (pull.moved) panel.style.flexBasis = `${Math.max(90, pull.height + by)}px`;
+    });
+    function letGo(event) {
+        if (!pull) return;
+        const by = pull.from - event.clientY, moved = pull.moved, tall = document.body.classList.contains("editor-sheet-tall");
+        pull = null;
+        panel.style.flexBasis = "";
+        if (!moved) return;                 // a plain tap closes, below
+        dragged = true;
+        setTimeout(() => { dragged = false; }, 0);
+        if (by > 40) setSheet(true, true);
+        else if (by < -40) setSheet(tall, false);
+    }
+    let dragged = false;
+    handle?.addEventListener("pointerup", letGo);
+    handle?.addEventListener("pointercancel", letGo);
+    // the keyboard covers the page instead of resizing it: make room, so the video stays in sight while writing
+    const seen = root.visualViewport;
+    function makeRoom() {
+        const hidden = isPhone() ? Math.max(0, root.innerHeight - seen.height - seen.offsetTop) : 0, open = hidden > 120;
+        document.documentElement.style.setProperty("--keyboard", open ? `${Math.round(hidden)}px` : "0px");
+        document.body.classList.toggle("keyboard-open", open);
+    }
+    seen?.addEventListener?.("resize", makeRoom);
+    seen?.addEventListener?.("scroll", makeRoom);
     function ensurePanel() {
         // su telefono il pannello non si nasconde mai: resta la barra dei tab
         if (isPhone() && panel?.classList.contains("hidden")) {
@@ -132,7 +171,7 @@
         ensurePanel();
         setSheet(true);
     });
-    $("editorSheetClose")?.addEventListener("click", () => setSheet(false));
+    handle?.addEventListener("click", () => { if (!dragged) setSheet(false); });
     phone?.addEventListener?.("change", event => {
         closeCompactMenu();
         bar?.close();
