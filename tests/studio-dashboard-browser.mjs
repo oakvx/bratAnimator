@@ -193,6 +193,10 @@ try {
     assert.equal(await evaluate("window.__hiddenExportClicks"),0);
     await evaluate("window.BratStudio.show('editor')");
     await until("document.body.classList.contains('studio-editor-open')");
+    // The first visit opens the guided tour, which walks through the steps by itself: it is seen, then closed.
+    await until("document.body.classList.contains('tutorial-open')");
+    await evaluate("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))");
+    await until("!document.body.classList.contains('tutorial-open')");
     // Nothing asks for permission on the way into the editor.
     assert.equal(await evaluate("document.querySelectorAll('.permission-notice-overlay').length"),0);
     assert.equal(await evaluate("document.getElementById('studioDashboard').hidden"),false);
