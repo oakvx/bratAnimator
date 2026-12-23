@@ -18,14 +18,14 @@ no backend. no uploads. no build step. no framework.
   <img alt="Top language" src="https://img.shields.io/github/languages/top/oakvx/bratAnimator?style=flat-square">
   <img alt="Repo size" src="https://img.shields.io/github/repo-size/oakvx/bratAnimator?style=flat-square">
   <a href="https://github.com/oakvx/bratAnimator/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/oakvx/bratAnimator?style=flat-square"></a>
-  <img alt="License: all rights reserved" src="https://img.shields.io/badge/license-all%20rights%20reserved-64748B?style=flat-square">
+  <a href="#license"><img alt="License: CC BY 4.0" src="https://img.shields.io/badge/license-CC%20BY%204.0-8ACE00?style=flat-square"></a>
   <img alt="PWA" src="https://img.shields.io/badge/PWA-offline%20ready-5A0FC8?style=flat-square">
   <img alt="No backend" src="https://img.shields.io/badge/uploads-zero-8ACE00?style=flat-square">
   <img alt="Build step" src="https://img.shields.io/badge/build%20step-none-8ACE00?style=flat-square">
   <img alt="Renderer" src="https://img.shields.io/badge/renderer-Canvas%202D%20%2B%20WebGL2-8ACE00?style=flat-square">
 </p>
 
-**App:** <https://oakvx.github.io/bratAnimator/> · **License:** all rights reserved (see [LICENSE](./LICENSE))
+**App:** <https://oakvx.github.io/bratAnimator/> · **License:** [CC BY 4.0](./LICENSE), just credit the project
 
 <!-- Screenshot slot — drop a PNG at docs/assets/studio.png and uncomment:
 <p align="center">
@@ -330,7 +330,15 @@ sw.js                 service worker
 
 ## License
 
-**All rights reserved.** Public visibility grants no right to reuse, redistribute or modify. See [LICENSE](./LICENSE). Third-party dependencies keep their own licenses; the 3D models are listed in [assets/models/CREDITS.md](assets/models/CREDITS.md).
+**Use it however you like, for paid work too. Just credit the project.** No need to ask.
+
+Brat Animator © 2026 oakvx is licensed under [Creative Commons Attribution 4.0](./LICENSE). Wherever you reuse, change or host it, add:
+
+> [Brat Animator](https://oakvx.github.io/bratAnimator/) by oakvx, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+and say if you changed it. For a video made with it, “Made with Brat Animator” in the description is enough.
+
+Third-party parts are not covered and keep their own licenses: libraries in `vendor/` and `assets/vendor/`, the fonts (license files beside them), and the 3D models, textures and photographs listed in [assets/models/CREDITS.md](assets/models/CREDITS.md). Lyrics, songs and media you load belong to their owners.
 
 ---
 

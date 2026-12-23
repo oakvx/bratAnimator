@@ -191,6 +191,7 @@
         carCredit: ["The car is an open model whose author asks to be named. When you publish the video, add:", "L'auto è un modello gratuito il cui autore chiede di essere citato. Quando pubblichi il video, aggiungi:", "Автомобиль — бесплатная модель, автор просит указывать его имя. При публикации видео добавьте:", "汽车是免费模型，作者要求署名。发布视频时请加上："],
         carCreditCopy: ["Copy", "Copia", "Копировать", "复制"],
         carCreditCopied: ["Copied", "Copiato", "Скопировано", "已复制"],
+        aboutLicense: ["Use Brat Animator however you like, for paid work too. Just credit it:", "Usa Brat Animator come vuoi, anche per lavoro. Basta citarlo:", "Используйте Brat Animator как угодно, в том числе для работы. Просто укажите автора:", "可以随意使用 Brat Animator，商业用途也可以，只需注明出处："],
         aboutModels: ["The 3D scenes use open models and photographs by Poly Haven, KayKit, the Smithsonian and Eric Chadwick / Darmstadt Graphics Group (car, CC BY 4.0, simplified).", "Le scene 3D usano modelli e foto gratuiti di Poly Haven, KayKit, Smithsonian ed Eric Chadwick / Darmstadt Graphics Group (auto, CC BY 4.0, semplificata).", "В 3D-сценах использованы бесплатные модели и фотографии Poly Haven, KayKit, Смитсоновского института и Эрика Чедвика / Darmstadt Graphics Group (автомобиль, CC BY 4.0, упрощён).", "3D 场景使用了 Poly Haven、KayKit、史密森尼学会以及 Eric Chadwick / Darmstadt Graphics Group（汽车，CC BY 4.0，已简化）的免费模型和照片。"],
         aboutCredits: ["Models and licences", "Modelli e licenze", "Модели и лицензии", "模型与许可"],
         // while the video is being made

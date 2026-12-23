@@ -181,7 +181,6 @@ try {
     assert.equal(await evaluate("document.getElementById('studioCodeCreate').disabled"),true);
     assert.equal(await evaluate("document.getElementById('studioCodeImport').disabled"),false);
     await evaluate("document.querySelector('[data-studio-view=home]').click()");
-    assert.equal(await evaluate("document.getElementById('permissionNotice').classList.contains('hidden')"),true);
     // The setup note may remain populated after closing the dialog; the
     // dialog itself must remain closed until the user explicitly opens it.
     assert.equal(await evaluate("document.getElementById('studioAuthDialog').hidden"),true);
@@ -194,8 +193,8 @@ try {
     assert.equal(await evaluate("window.__hiddenExportClicks"),0);
     await evaluate("window.BratStudio.show('editor')");
     await until("document.body.classList.contains('studio-editor-open')");
-    assert.equal(await evaluate("document.getElementById('permissionNotice').classList.contains('hidden')"),false);
-    await evaluate("document.getElementById('permissionNoticeAckBtn').click()");
+    // Nothing asks for permission on the way into the editor.
+    assert.equal(await evaluate("document.querySelectorAll('.permission-notice-overlay').length"),0);
     assert.equal(await evaluate("document.getElementById('studioDashboard').hidden"),false);
     assert.equal(await evaluate("getComputedStyle(document.getElementById('studioDashboard')).display"),"none");
     // Phase 7: non-destructive export readiness, including the existing parser.

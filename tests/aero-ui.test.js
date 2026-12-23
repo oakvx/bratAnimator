@@ -55,7 +55,7 @@ test("l'editor è una finestra 7.css con menu, toolbar e barra di stato", () => 
     const html = file("index.html");
     const start = html.indexOf('id="studioEditorChrome"');
     assert.ok(start > 0, "finestra editor mancante");
-    const end = html.indexOf('id="permissionNotice"', start);
+    const end = html.indexOf('id="tutorialOverlay"', start);
     assert.ok(end > html.indexOf("</main>", start), "anteprima e timeline devono stare dentro la finestra");
     const editor = html.slice(start, end);
     // Una riga sola: inizio, menu, salvataggio, annulla/ripeti, esporta.
@@ -65,7 +65,7 @@ test("l'editor è una finestra 7.css con menu, toolbar e barra di stato", () => 
     assert.ok(barStart > 0 && menuStart > barStart && menuEnd > menuStart, "il menu sta dentro la barra");
     const menu = editor.slice(menuStart, menuEnd);
     assert.match(menu, /role="menubar"/);
-    for (const id of ["loadDemoBtn", "commandPaletteBtn", "tutorialBtn", "stageFitBtn", "togglePanelBtn", "permissionLink"]) {
+    for (const id of ["loadDemoBtn", "commandPaletteBtn", "tutorialBtn", "stageFitBtn", "togglePanelBtn"]) {
         assert.match(menu, new RegExp('id="' + id + '"'), id + " deve stare nel menu");
     }
     for (const command of ["new", "projects", "snapshot", "bundle", "about", "close-editor"]) {

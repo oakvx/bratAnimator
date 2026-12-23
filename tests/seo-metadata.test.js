@@ -54,14 +54,15 @@ test("all localized pages and sitemap reciprocally declare their canonical langu
         assert.ok(sitemap.includes("<loc>" + canonical + "</loc>"));
     }
 });
-test("JSON-LD describes genuine free browser editing and rights caveat", () => {
+test("JSON-LD describes genuine free browser editing and the credit condition", () => {
     const graph = schema(read("index.html"))["@graph"];
     const application = graph.find(x => x["@type"] === "WebApplication");
     assert.equal(application.isAccessibleForFree, true);
     assert.ok(application.alternateName.includes("Free Brat Video Editor"), "Free search term remains in structured SEO data");
     assert.equal(application.offers.price, "0");
     assert.match(application.description, /Brat-style video editor/i);
-    assert.match(application.description, /requires permission/i);
+    assert.match(application.description, /with credit to the project/i);
+    assert.equal(application.license, "https://creativecommons.org/licenses/by/4.0/");
     assert.ok(application.featureList.some(v => /timeline/.test(v)));
     const faq = graph.find(x => x["@type"] === "FAQPage");
     assert.ok(faq.mainEntity.some(v => /free video editor/.test(v.name)));
@@ -114,5 +115,14 @@ test("localized pages expose a visible FAQ mirrored by FAQPage JSON-LD", () => {
         const html = read(locale + "/index.html");
         assert.ok(/"@type":\s*"FAQPage"/.test(html), locale + " missing FAQPage");
         assert.ok(html.includes("<h3>"), locale + " missing visible FAQ questions");
+    }
+});
+test("reuse only asks for credit, everywhere", () => {
+    assert.match(read("LICENSE"), /Creative Commons Attribution 4\.0 International/);
+    assert.match(read("README.md"), /Just credit the project/);
+    for (const page of ["index.html", "terms.html", "en/index.html", "it/index.html", "ru/index.html", "zh/index.html"]) {
+        const html = read(page);
+        assert.ok(html.includes("https://creativecommons.org/licenses/by/4.0/"), page + " must link the licence");
+        assert.doesNotMatch(html, /permission%20request|requires? (?:explicit )?(?:written )?permission|permissionNotice|richiedere il permesso|autorizzazione prevista|письменное разрешение|书面许可/i, page + " still asks for permission");
     }
 });

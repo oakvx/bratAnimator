@@ -8,7 +8,7 @@ Run these checks before tagging a release or pushing to GitHub Pages.
 - Confirm all six editor tabs are visible on desktop and narrow mobile widths.
 - Confirm the editor header, tabs, and timing controls remain evenly spaced without horizontal overflow.
 - Confirm canvas zoom, fit, playback, seek, restart, and fullscreen controls work from the stage toolbar.
-- Confirm the permission notice appears once, can be acknowledged, and the permission button opens `mailto:oakvx@icloud.com`.
+- Confirm no permission notice appears, and Help > About shows how to credit the project.
 
 ## Localhost / PWA
 

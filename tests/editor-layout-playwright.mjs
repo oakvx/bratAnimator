@@ -63,7 +63,6 @@ try {
         viewport: { width: 1366, height: 768 }, reducedMotion: 'no-preference'
     });
     await bootContext.addInitScript(() => {
-        sessionStorage.setItem('bratAnimator.permissionNotice.dismissed.v1', 'true');
         localStorage.setItem('bratAnimator.tutorial.seen.v1', 'true');
     });
     const bootPage = await bootContext.newPage();
@@ -177,7 +176,6 @@ try {
     ]) {
         const context = await browser.newContext({ viewport, reducedMotion: 'reduce' });
         await context.addInitScript(() => {
-            sessionStorage.setItem('bratAnimator.permissionNotice.dismissed.v1', 'true');
             localStorage.setItem('bratAnimator.tutorial.seen.v1', 'true');
         });
         const page = await context.newPage();

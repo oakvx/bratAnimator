@@ -77,7 +77,7 @@ try {
     };
     await cdp('Page.enable');
     await cdp('Runtime.enable');
-    await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `sessionStorage.setItem('bratAnimator.permissionNotice.dismissed.v1','true');localStorage.setItem('bratAnimator.tutorial.seen.v1','true');` });
+    await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('bratAnimator.tutorial.seen.v1','true');` });
     await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await cdp('Page.navigate', { url: origin });
     for (let retry = 0; retry < 100; retry += 1) {

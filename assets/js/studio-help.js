@@ -11,7 +11,6 @@
     };
     const home = () => root.BratStudio?.show("home");
     function showTour() {
-        if (!$("permissionNotice")?.classList.contains("hidden")) return;
         if (!root.BratGuidedTour) return;
         root.BratGuidedTour.start(0);
     }

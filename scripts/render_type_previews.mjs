@@ -52,7 +52,7 @@ const wav = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "brat-types-")), "so
 fs.writeFileSync(wav, song());
 const browser = await chromium.launch(), page = await (await browser.newContext({ viewport: { width: 1366, height: 800 }, locale: "it-IT", serviceWorkers: "block" })).newPage();
 page.on("pageerror", error => console.log("page error:", error.message));
-await page.addInitScript(() => { try { sessionStorage.setItem("bratAnimator.permissionNotice.dismissed.v1", "true"); localStorage.setItem("bratAnimator.tutorial.seen.v1", "true"); } catch {} });
+await page.addInitScript(() => { try { localStorage.setItem("bratAnimator.tutorial.seen.v1", "true"); } catch {} });
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.waitForFunction(() => window.BratStudio?.show && window.BratEditorNav && window.BratVideoTypes);
 await page.evaluate(() => BratStudio.show("editor"));

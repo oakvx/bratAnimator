@@ -4996,7 +4996,6 @@ async function updateExportEstimate() {
         document.addEventListener("keydown", (event) => {
             // Editor shortcuts must not fire behind the Windows 7 dashboard,
             // auth dialogs, or the editor command palette.
-            if (document.body.classList.contains("permission-notice-open")) return;
             if (document.body.classList.contains("studio-active") &&
                 !document.body.classList.contains("studio-editor-open")) return;
             if (document.querySelector('.studio-modal-backdrop:not([hidden])')) return;
@@ -5552,10 +5551,6 @@ async function updateExportEstimate() {
     const tutorialStepNav = document.getElementById('tutorialStepNav');
     const tutorialWindowClose = document.getElementById('tutorialWindowClose');
     const TUTORIAL_STORAGE_KEY = 'bratAnimator.tutorial.seen.v1';
-    const permissionNotice = document.getElementById('permissionNotice');
-    const permissionNoticeAckBtn = document.getElementById('permissionNoticeAckBtn');
-    const permissionNoticeRequestLink = document.getElementById('permissionNoticeRequestLink');
-    const PERMISSION_NOTICE_SESSION_KEY = 'bratAnimator.permissionNotice.dismissed.v1';
 
     // The tour follows the four steps; its words are in i18n-steps.js (tour*).
     const tutorialSteps = [
@@ -5636,20 +5631,6 @@ async function updateExportEstimate() {
         }
     }
 
-    function setPermissionNoticeDismissed() {
-        try {
-            sessionStorage.setItem(PERMISSION_NOTICE_SESSION_KEY, 'true');
-        } catch (_) {}
-    }
-
-    function hasDismissedPermissionNotice() {
-        try {
-            return sessionStorage.getItem(PERMISSION_NOTICE_SESSION_KEY) === 'true';
-        } catch (_) {
-            return false;
-        }
-    }
-
     function shouldAutoStartTutorial() {
         return !hasSeenTutorial() && !window.location.hash.startsWith('#project=');
     }
@@ -5657,40 +5638,6 @@ async function updateExportEstimate() {
     function scheduleTutorial(delay = 900) {
         if (shouldAutoStartTutorial()) {
             window.setTimeout(() => startTutorial(0), delay);
-        }
-    }
-
-    function closePermissionNotice() {
-        permissionNotice?.classList.add('hidden');
-        document.body.classList.remove('permission-notice-open');
-        setPermissionNoticeDismissed();
-        scheduleTutorial(420);
-    }
-
-    function showPermissionNotice() {
-        if (!permissionNotice || hasDismissedPermissionNotice()) return false;
-
-        permissionNotice.classList.remove('hidden');
-        document.body.classList.add('permission-notice-open');
-        window.setTimeout(() => permissionNoticeAckBtn?.focus({ preventScroll: true }), 40);
-        return true;
-    }
-
-    function trapPermissionNoticeFocus(event) {
-        if (!permissionNotice || permissionNotice.classList.contains('hidden') || event.key !== 'Tab') return;
-
-        const focusable = Array.from(permissionNotice.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'));
-        if (!focusable.length) return;
-
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-
-        if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault();
-            last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first.focus();
         }
     }
 
@@ -5885,22 +5832,8 @@ async function updateExportEstimate() {
     tutorialSkipBtn?.addEventListener('click', () => closeTutorial(true));
     tutorialBackBtn?.addEventListener('click', goToPreviousTutorialStep);
     tutorialNextBtn?.addEventListener('click', goToNextTutorialStep);
-    permissionNoticeAckBtn?.addEventListener('click', closePermissionNotice);
-    document.getElementById('permissionNoticeClose')?.addEventListener('click', closePermissionNotice);
-    permissionNoticeRequestLink?.addEventListener('click', closePermissionNotice);
 
     document.addEventListener('keydown', (event) => {
-        if (permissionNotice && !permissionNotice.classList.contains('hidden')) {
-            if (event.key === 'Escape') {
-                event.preventDefault();
-                closePermissionNotice();
-                return;
-            }
-
-            trapPermissionNoticeFocus(event);
-            return;
-        }
-
         if (!tutorialActive) return;
         if (event.key === 'Escape') closeTutorial(true);
         if (event.key === 'ArrowRight' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target?.tagName)) {
@@ -5950,15 +5883,14 @@ async function updateExportEstimate() {
     updateSidebarStatus();
 
     if (window.BratStudioShellEnabled) {
-        // Keep the first dashboard visit unobstructed. Show the existing usage
-        // notice when the user enters the editor, never silently dismiss it.
+        // Keep the first dashboard visit unobstructed: the tour waits for the editor.
         let editorEntered = false;
         window.BratEnterEditor = () => {
             if (editorEntered) return;
             editorEntered = true;
-            if (!showPermissionNotice()) scheduleTutorial();
+            scheduleTutorial();
         };
-    } else if (!showPermissionNotice()) {
+    } else {
         scheduleTutorial();
     }
 })();
