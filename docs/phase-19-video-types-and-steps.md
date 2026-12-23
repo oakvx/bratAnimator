@@ -59,8 +59,10 @@ little. *Camera movement* at 0% keeps everything still.
 
 `assets/js/stage/beach.js` puts a 360° photograph of a real beach on the ground
 and on the sky. The letters are carved into it with the light of its own sun; the
-photographed sea moves inside its outline; each wave carries a foam photograph
-and wipes the words of the finished line. Shell and starfish are museum scans.
+photographed sea moves inside its outline; each wave carries a foam photograph.
+Where the water arrives the grooves fill up, fall in and leave smooth wet sand,
+row by row and never before a word has been sung. Lines alternate between two
+stretches of sand, so the next one is written on the dry side. Shell and starfish are museum scans.
 
 ## How a scene hears the music
 

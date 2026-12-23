@@ -106,6 +106,19 @@ try {
             assert.ok(alpha.solid > alpha.total * 0.005, 'nothing drawn ' + JSON.stringify(alpha));
         });
     }
+    if (scenes.includes('beach')) await check('beach: the wave takes the writing away and leaves smooth sand', async () => {
+        const ink = await page.evaluate(() => {
+            const words = ['scritto', 'sulla', 'sabbia'].map((text, i) => ({ text, start: 0.3 + i * 0.4, end: 0.65 + i * 0.4 }));
+            const cues = BratScene3D.buildCues([{ text: 'scritto sulla sabbia', displayStart: 0.3, vocalEnd: 1.45, displayEnd: 1.45, timedWords: words }], 'line');
+            const signal = { bass: 0, mid: 0, high: 0, level: 0, hit: 0, word: 0, flow: 1, bands: new Float32Array(24) }, options = BratScene3D.normalize({ scene3dScene: 'beach' });
+            const copy = document.createElement('canvas'); copy.width = copy.height = 240; const pen = copy.getContext('2d', { willReadFrequently: true });
+            return [1.45, 2.0, 5].map(time => { pen.clearRect(0, 0, 240, 240); pen.drawImage(renderer.render({ width: 240, height: 240, time, cues, signal, options, transparent: true }), 0, 0);
+                const p = pen.getImageData(0, 0, 240, 240).data; let n = 0; for (let i = 3; i < p.length; i += 4) if (p[i] > 128) n++; return n; });
+        });
+        assert.ok(ink[0] > 600, 'the phrase must be whole when it ends: ' + ink);
+        assert.ok(ink[1] > 200, 'the last word needs time to be read: ' + ink);
+        assert.equal(ink[2], 0, 'nothing may be left after the wave: ' + ink);
+    });
     await check('sizes can alternate without mixing up pictures', async () => {
         const same = await page.evaluate(() => { const a = shot({ scene: 'chrome', time: 1.3 }); for (const size of [[100, 100], [300, 200], [64, 64], [200, 300]]) shot({ scene: 'city', time: 2, size }); return difference(a, shot({ scene: 'chrome', time: 1.3 })); });
         assert.equal(same, 0);

@@ -52,17 +52,27 @@ vec3 sea(vec2 uv, vec2 p, float wet){
 }
 `;
 
-const DOME = COMMON + `void main(){ if(uClear>.5) discard; vec2 uv=around(vAt); float wet=texture(uWater,uv).r; vec3 c=wet>.01?sea(uv,vAt.xz*vec2(1.,-1.)/max(.02,-vAt.y),wet):photo(uv); frag=vec4(c,1.); }`;
-
-const GROUND = COMMON + `
-uniform vec4 uRect; uniform float uDeep, uWash, uFront, uSurge, uRush, uWetTo, uDry, uSeed; uniform float uEdge[${EDGE.length}]; uniform vec4 uBird; uniform float uWing;
+// The edge of the water and how far a wave comes. The beach has two stretches, left and
+// right: each has its own wave, so one is washed while the other is written on.
+const SHORE = `
+uniform float uEdge[${EDGE.length}], uFront, uWetTo; uniform vec2 uMid, uSeed;
+float pick(vec2 v, float x){ return mix(v.x,v.y,smoothstep(uMid.x,uMid.y,x)); }
 float edge(float x){
   float r=uEdge[0];
   ${EDGE.slice(1).map(([x], i) => `r=mix(r,uEdge[${i + 1}],smoothstep(${EDGE[i][0].toFixed(2)},${x.toFixed(2)},x));`).join(" ")}
   return r;
 }
-float lobes(float x){ return .20*(vnoise(vec2(x*.95+uSeed*7.,uSeed))-.5)+.09*(vnoise(vec2(x*2.7+uSeed*3.,4.+uTime*.12))-.5)+.022*(vnoise(vec2(x*9.,uTime*.45))-.5); }
-float front(float x){ return mix(edge(x)+.05-.055*uFront+lobes(x)*.25,uWetTo+lobes(x),uSurge); }
+// The side of a tongue of water is round and uneven, not a wall.
+float bank(vec2 p){ return p.x+.42*(vnoise(vec2(p.y*2.1+3.7,uSeed.x*5.))-.5)+.13*(vnoise(vec2(p.y*6.3,uSeed.y*9.))-.5); }
+float lobes(float x){ float s=pick(uSeed,x); return .20*(vnoise(vec2(x*.95+s*7.,s))-.5)+.09*(vnoise(vec2(x*2.7+s*3.,4.+uTime*.12))-.5)+.022*(vnoise(vec2(x*9.,uTime*.45))-.5); }
+float still(float x){ return edge(x)+.05-.055*uFront+lobes(x)*.25; }
+`;
+
+const DOME = COMMON + `void main(){ if(uClear>.5) discard; vec2 uv=around(vAt); float wet=texture(uWater,uv).r; vec3 c=wet>.01?sea(uv,vAt.xz*vec2(1.,-1.)/max(.02,-vAt.y),wet):photo(uv); frag=vec4(c,1.); }`;
+
+const GROUND = COMMON + SHORE + `
+uniform vec4 uRect; uniform float uDeep; uniform vec2 uSurge, uRush, uDry; uniform vec4 uBird; uniform float uWing;
+float front(vec2 p){ return mix(still(p.x),uWetTo+lobes(p.x),pick(uSurge,bank(p))); }
 vec2 inside(vec2 p){ return (p-uRect.xy)/(uRect.zw-uRect.xy); }
 float dug(vec2 p){ vec2 q=inside(p); if(any(lessThan(q,vec2(0.)))||any(greaterThan(q,vec2(1.)))) return 0.; return textureLod(uDug,q,0.).r*uDeep; }
 float bubbles(vec2 p){
@@ -77,11 +87,11 @@ void main(){
   if(r>7.){ if(uClear>.5) discard; frag=vec4(wetPhoto>.01?sea(uv,p,wetPhoto):photo(uv),1.); return; }
 
   /* The sheet of water that runs over the sand. */
-  float line=front(p.x), in_=p.y-line, own=1.-smoothstep(.10,.75,p.y-edge(p.x));
+  float line=front(p), gap=p.y-line, e_=.02; vec2 away_=vec2(gap-(p.y-front(p-vec2(e_,0.))),e_+front(p-vec2(0.,e_))-line)/e_; float in_=gap/max(1.,length(away_)), rush=pick(uRush,p.x), surge=pick(uSurge,bank(p)), own=1.-smoothstep(.10,.75,p.y-edge(p.x));
   own*=1.-smoothstep(-.05,.10,p.y-edge(p.x))*(1.-smoothstep(.09,.24,dot(open(textureLod(uPhoto,uv,1.5).rgb),vec3(.33))));   // not over the rocks
   float cover=smoothstep(0.,.012,in_)*(uClear>.5?0.:1.);
   float depth=clamp(in_*.075,0.,.055)+.006*smoothstep(0.,.05,in_);
-  vec2 lean=ripples(p*1.6+vec2(0.,uRush*.35))*(.55+.6*uLevel)*uMove; float lip=(1.-smoothstep(0.,.045,in_))*cover;
+  vec2 lean=ripples(p*1.6+vec2(0.,rush*.35))*(.55+.6*uLevel)*uMove; float lip=(1.-smoothstep(0.,.045,in_))*cover;
   lean+=vec2(0.,-.55*lip);
   vec2 q=p+(lean*.45+away*.35)*depth*cover*own;
 
@@ -117,7 +127,7 @@ void main(){
   vec3 sand=base*mix(vec3(1.),uTint,1.-wetPhoto)*relit; sand*=mix(vec3(1.),vec3(.40,.325,.26)*uInk,smoothstep(.18,.75,groove));
 
   /* Wet where the last wave has been: darker, and it mirrors the sky. */
-  float reach=uWetTo+lobes(p.x), wet=max(cover,uDry*smoothstep(-.02,.05,p.y-reach))*own; sand*=mix(vec3(1.),vec3(.66,.60,.55),wet*.62);
+  float reach=uWetTo+lobes(p.x), wet=max(cover,pick(uDry,p.x)*smoothstep(-.02,.05,p.y-reach))*own; sand*=mix(vec3(1.),vec3(.66,.60,.55),wet*.62);
   vec3 col=sand;
   if(uClear<.5){
     vec2 chop=lean*.17+(texture(uWaves,p*4.1+vec2(.05,-.09)*uTime).xy+texture(uWaves,p*7.3-vec2(.06,.07)*uTime+.2).xy-1.)*.62*uMove; vec3 m=normalize(mix(n,vec3(-chop.x,1.,chop.y),max(cover,wet*.55))); vec3 back=reflect(view,m); back.y=abs(back.y);
@@ -128,13 +138,16 @@ void main(){
     if(cover>0.){
       // Light gathered by the ripples on the bottom, then the colour of the depth.
       float net=bubbles(q*5.+lean*1.6+.5*vec2(vnoise(q*4.+uTime*.4),vnoise(q*4.+8.-uTime*.3))); water*=1.+(.34*pow(1.-smoothstep(0.,.42,net),2.5)-.04)*smoothstep(.01,.05,depth)*own;
+      // Sand lifted from the writing that has just collapsed.
+      vec2 w=inside(q); float cloud=any(lessThan(w,vec2(0.)))||any(greaterThan(w,vec2(1.)))?0.:textureLod(uDug,w+lean*.012,0.).g; cloud*=.55+.9*fbm(q*9.+lean*2.);
+      water=mix(water,base*vec3(1.02,.92,.80)*.92,clamp(cloud,0.,1.)*.62*own);
       water*=mix(vec3(1.),exp(-vec3(5.6,2.3,2.2)/max(uSea,vec3(.2))*depth),own);
     }
     col=mix(sand,water,cover)+mirror*wet;
     // Foam from a photograph of sea foam: it thins out into lace.
-    vec2 f=vec2(p.x+.05*lean.x,in_*.85+uSeed*.37)*.95; f+=.03*vec2(fbm(p*5.+uTime*.2),fbm(p*5.+9.-uTime*.2)); vec3 lace=vec3(texture(uFoam,f).r,texture(uFoam,f*2.3+.4).r,texture(uFoam,f+vec2(.006,.012)).r);
+    vec2 f=vec2(p.x+.05*lean.x,(p.y-mix(2.1,uWetTo,max(uSurge.x,uSurge.y)))*.85)*.95; f+=.03*vec2(fbm(p*5.+uTime*.2),fbm(p*5.+9.-uTime*.2)); vec3 lace=vec3(texture(uFoam,f).r,texture(uFoam,f*2.3+.4).r,texture(uFoam,f+vec2(.006,.012)).r);
     float body=clamp(lace.x*.72+lace.y*.42,0.,1.);
-    float push=clamp(uRush,0.,1.), lace_=exp(-max(in_,0.)/(.16+.34*push))*(.36+.44*push+.10*uLevel)+.16*exp(-max(in_,0.)/.9)*uSurge;
+    float push=clamp(rush,0.,1.), lace_=exp(-max(in_,0.)/(.16+.34*push))*(.36+.44*push+.10*uLevel)+.16*exp(-max(in_,0.)/.9)*surge;
     float rim=smoothstep(.0,.008,in_)*(1.-smoothstep(.012,.03+.045*push+.03*vnoise(vec2(p.x*14.,uTime*.6)),in_));
     float foam=max(smoothstep(1.-lace_,1.32-lace_,body),rim*(.45+.55*smoothstep(.1,.5,body)))*own*cover;
     float cells=smoothstep(.0,.30,bubbles(p*95.+lean)); foam*=.90+.10*cells;
@@ -151,14 +164,23 @@ void main(){
 }`;
 
 /* Softened copies of the writing: red narrow, green wide. */
-const SOFTEN = `uniform sampler2D uTex; uniform vec2 uWay; void main(){ vec2 s=vec2(0.); float a=0., b=0.; for(int i=-9;i<=9;i++){ float x=float(i), w=exp(-x*x/18.), v=exp(-x*x/30.); s.x+=texture(uTex,vUv+uWay*x*1.1).r*w; a+=w; s.y+=textureLod(uTex,vUv+uWay*x*5.,2.).@*v; b+=v; } frag=vec4(s.x/a,s.y/b,0.,1.); }`;
-/* From softened writing to the height of the sand: a groove with crumbled sides. */
-const DIG = `uniform sampler2D uTex; uniform vec4 uRect;
+const SOFTEN = `uniform sampler2D uTex; uniform vec2 uWay; uniform vec3 uFine; void main(){ vec2 way=uWay*(vUv.x<uFine.z?uFine.x:uFine.y), s=vec2(0.); float a=0., b=0.; for(int i=-9;i<=9;i++){ float x=float(i), w=exp(-x*x/18.), v=exp(-x*x/30.); s.x+=texture(uTex,vUv+way*x*1.1).r*w; a+=w; s.y+=textureLod(uTex,vUv+way*x*5.,2.).@*v; b+=v; } frag=vec4(s.x/a,s.y/b,0.,1.); }`;
+/* From softened writing to the height of the sand: a groove with crumbled sides.
+ * Where the wave has arrived the groove fills up, its sides fall in and the sand
+ * comes out smooth. The moment depends only on the place and on the wave. */
+const DIG = `uniform sampler2D uTex; uniform vec4 uRect, uWave; uniform vec2 uDepth; uniform float uTime;
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
+${SHORE}
 void main(){ vec2 p=mix(uRect.xy,uRect.zw,vUv), wob=vec2(vnoise(p*34.),vnoise(p*34.+17.))-.5, fine=vec2(vnoise(p*95.),vnoise(p*95.+5.))-.5;
-  vec2 to=(wob*.0055+fine*.0035)/(uRect.zw-uRect.xy); vec2 s=texture(uTex,vUv+to).rg; float g=smoothstep(.30,.96,s.r), side=clamp(s.g*2.4,0.,1.)*(1.-smoothstep(.0,.45,s.r));
-  float crumbs=.4*vnoise(p*70.)+.6*vnoise(p*170.+3.); float h=-g*(.90+.10*vnoise(p*60.+9.))+side*(.10+.34*crumbs); frag=vec4(h,0.,0.,1.); }`;
+  bool right=p.x>.5*(uMid.x+uMid.y); vec2 wave=right?uWave.zw:uWave.xy;
+  float from=still(p.x), need=clamp((from-p.y)/(from-uWetTo-lobes(p.x)),0.,1.), since=wave.x-wave.y*(1.-sqrt(1.-need))-.10*vnoise(p*13.);
+  float slump=smoothstep(0.,.26,since), gone=smoothstep(.10,.62,since);
+  vec2 to=(wob*(.0055+.012*slump)+fine*.0035)/(uRect.zw-uRect.xy); vec2 s=texture(uTex,vUv+to).rg; float g=smoothstep(.30,.96,s.r), side=clamp(s.g*2.4,0.,1.)*(1.-smoothstep(0.,.45,s.r));
+  float crumbs=.4*vnoise(p*70.)+.6*vnoise(p*170.+3.); float h=-g*(.90+.10*vnoise(p*60.+9.))+side*(.10+.34*crumbs);
+  h=mix(h,-.50*smoothstep(.05,.8,s.g),slump)*(1.-gone);
+  float cloud=smoothstep(.02,.55,s.g)*smoothstep(0.,.18,since)*(1.-smoothstep(.35,1.7,since));
+  frag=vec4(h*(right?uDepth.y:uDepth.x),cloud,0.,1.); }`;
 
 export default async function beach(kit) {
     const { THREE, clamp, mix, smooth } = kit;
@@ -171,11 +193,14 @@ export default async function beach(kit) {
     const sheet = document.createElement("canvas"), pen = sheet.getContext("2d"), written = new THREE.CanvasTexture(sheet);
     written.generateMipmaps = true; written.minFilter = THREE.LinearMipmapLinearFilter; written.colorSpace = THREE.NoColorSpace;
     const target = () => new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, depthBuffer: false }), soft = [target(), target()], hole = target();
-    const across = kit.pass(SOFTEN.replace("@", "r"), { uTex: null, uWay: null }), down = kit.pass(SOFTEN.replace("@", "g"), { uTex: null, uWay: null }), dig = kit.pass(DIG, { uTex: null, uRect: null });
+    const across = kit.pass(SOFTEN.replace("@", "r"), { uTex: null, uWay: null, uFine: null }), down = kit.pass(SOFTEN.replace("@", "g"), { uTex: null, uWay: null, uFine: null }), dig = kit.pass(DIG, { uTex: null, uRect: null, uWave: null, uDepth: null, uTime: null, uEdge: null, uFront: null, uWetTo: null, uMid: null, uSeed: null });
 
     const shared = { uPhoto: { value: photo }, uWater: { value: water }, uGrain: { value: grain }, uWaves: { value: waves }, uFoam: { value: foam }, uDug: { value: hole.texture },
         uEye: { value: camera.position }, uSun: { value: new THREE.Vector3(...SUN).normalize() }, uTint: { value: new THREE.Color() }, uSea: { value: new THREE.Color() }, uInk: { value: new THREE.Color() } };
-    for (const name of ["uTime", "uFlow", "uBass", "uLevel", "uHigh", "uHit", "uGlow", "uClear", "uMove", "uDeep", "uWash", "uFront", "uSurge", "uRush", "uWetTo", "uDry", "uSeed", "uWing"]) shared[name] = { value: 0 };
+    for (const name of ["uTime", "uFlow", "uBass", "uLevel", "uHigh", "uHit", "uGlow", "uClear", "uMove", "uDeep", "uFront", "uWetTo", "uWing"]) shared[name] = { value: 0 };
+    for (const name of ["uMid", "uSurge", "uRush", "uDry", "uSeed"]) shared[name] = { value: new THREE.Vector2() };
+    const wave = new THREE.Vector4(), depth = new THREE.Vector2(), fine = new THREE.Vector3();
+    const shore = x => EDGE.slice(1).reduce((r, [to, z], i) => mix(r, z, smooth(clamp((x - EDGE[i][0]) / (to - EDGE[i][0])))), EDGE[0][1]);
     shared.uRect = { value: new THREE.Vector4() }; shared.uBird = { value: new THREE.Vector4() }; shared.uEdge = { value: EDGE.map(e => e[1]) };
     const paint = (fragmentShader, extra) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: shared, vertexShader: "out vec3 vAt; void main(){ vAt=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }", fragmentShader, ...extra });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(FAR, 96, 64), paint(DOME, { side: THREE.BackSide }));
@@ -211,34 +236,59 @@ export default async function beach(kit) {
         tint(o.bg, "#d8b886", U("uTint").value, 0.8); tint(o.accent, "#3f8f95", U("uSea").value, 0.9); tint(o.ink, "#6b4a2c", U("uInk").value, 0.6);
 
         /* --------------------------------------------------- where words go */
-        const font = f.font("hand"), centre = [tall ? 0.22 : 0.34, tall ? 1.42 : 1.43], box = { width: tall ? 1.12 : wide ? 2.0 : 1.42, height: tall ? 1.04 : 0.80, max: 0.50 }, STRETCH = tall ? 1.24 : 1.42;
-        centre[1] += o.offsetY * 0.9;
+        // Two stretches of dry sand, side by side: a phrase on one, the next on the other.
+        const font = f.font("hand"), STRETCH = tall ? 1.24 : 1.42, box = { width: tall ? 1.04 : wide ? 1.46 : 1.24, height: tall ? 0.94 : 0.80, max: 0.50 };
+        const row = (tall ? 1.42 : 1.43) + o.offsetY * 0.9, places_ = [tall ? 0.28 : 0.30, tall ? 1.84 : wide ? 2.20 : 2.00], half = box.width / 2, bottom = row - box.height * STRETCH / 2 - 0.25;
+        const sideOf = cue => cue.index % 2;
+        U("uMid").value.set(places_[0] + half - 0.04, places_[1] - half + 0.04);
         const measure = word => { pen.font = font.css.replace("{size}", 100); return pen.measureText(font.upper ? word.text.toLocaleUpperCase() : word.text).width / 100; };
-        const places = new Map(), layout = cue => { if (!places.has(cue)) places.set(cue, f.layout(cue.words, measure, box)); return places.get(cue); };
+        const places = new Map(), tides = new Map(), dryland = new Map(), layout = cue => { if (!places.has(cue)) places.set(cue, f.layout(cue.words, measure, box)); return places.get(cue); };
+
+        // Nobody writes where the sea already is: a phrase that would touch it moves down.
+        const centreOf = cue => {
+            if (dryland.has(cue)) return dryland.get(cue);
+            const x = places_[sideOf(cue)]; let down = 0;
+            for (const item of layout(cue).items) for (const side of [-0.5, 0.5]) down = Math.max(down, row + (item.y + item.size * 0.40) * STRETCH - shore(x + item.x + side * measure(item.word) * item.size) + 0.10);
+            const spot = [x, row - Math.min(down, 0.14)]; dryland.set(cue, spot); return spot;
+        };
 
         /* ------------------------------------------------------------ waves */
-        let surge = 0, rush = 0, washed = null;
-        for (const cue of f.cues) {
-            if (cue.start > time + 2) break;
-            const next = f.cues[cue.index + 1], long = cue.end - cue.start, gap = next ? next.start - cue.end : 9;
-            if (long < 1.1 && gap < 1) continue;
-            const last = cue.words[cue.words.length - 1];
-            // The wave leaves when the last word has begun, so there is time to read it.
-            const rise = clamp(Math.min(long * 0.36, cue.end - last.start) + gap * 0.25, 0.46, 1.25), fall = next ? clamp((next.end - next.start) * 0.42 + gap * 0.3, 0.45, 2.4) : 2.6, at = cue.end + Math.min(gap * 0.6, 1.0), t = time - at;
-            const up = t < 0 ? clamp(1 + t / rise) : 1, back = t < 0 ? 0 : clamp(t / fall), now = t < 0 ? 1 - Math.pow(1 - up, 2) : 1 - smooth(back);
-            if (now >= surge) { surge = now; rush = t < 0 ? up * (1 - 0.35 * up) * 1.5 : 0.95 * Math.pow(1 - back, 2); }
-            if (t >= 0) washed = { cue, t };
+        // Every phrase has its wave. It comes down the beach row by row, never before a word
+        // has been sung, and is back in the sea before that stretch is written on again.
+        const waveOf = cue => {
+            if (tides.has(cue)) return tides.get(cue);
+            const next = f.cues[cue.index + 1], again = f.cues[cue.index + 2], free = again ? again.start - cue.end : 9, gap = next ? next.start - cue.end : 1.5;
+            const rise = clamp(free * 0.42, 0.42, 1.5), [cx, cz] = centreOf(cue); let start = -1e9;
+            for (const item of layout(cue).items) {
+                const read = Math.max(item.word.end, item.word.start + 0.45) + 0.08 + clamp(gap * 0.3, 0, 0.45), reach = measure(item.word) * item.size / 2, z = cz + (item.y + item.size * 0.45) * STRETCH;
+                for (const x of [cx + item.x - reach, cx + item.x, cx + item.x + reach]) {
+                    const from = shore(x) + 0.05, need = clamp((from - z) / (from - bottom));
+                    start = Math.max(start, read - rise * (1 - Math.sqrt(1 - need)));
+                }
+            }
+            const tide = { start, rise, peak: start + rise, fall: clamp((again ? again.start - 0.05 : 1e9) - start - rise, 0.4, 3.2) };
+            tides.set(cue, tide); return tide;
+        };
+        const surge = [0, 0], rush = [0, 0], dry = [0, 0], seed = [0.2, 0.57];
+        for (let i = Math.max(0, f.current - 8); i <= f.current; i++) {
+            const cue = f.cues[i], tide = waveOf(cue), k = sideOf(cue), t = time - tide.peak; if (time < tide.start) continue;
+            const up = clamp(1 + t / tide.rise), back = clamp(t / tide.fall), now = t < 0 ? 1 - Math.pow(1 - up, 2) : 1 - smooth(back);
+            if (now >= surge[k]) { surge[k] = now; rush[k] = t < 0 ? up * (1 - 0.35 * up) * 1.5 : 0.95 * Math.pow(1 - back, 2); seed[k] = (i * 0.37) % 1 + 0.2; }
+            if (t >= 0) dry[k] = Math.exp(-Math.max(0, t - 1) / 6);
         }
 
         /* ---------------------------------------------------------- writing */
-        const PIX = 620, rect = [centre[0] - box.width / 2 - 0.32, centre[1] - box.height * STRETCH / 2 - 0.30, centre[0] + box.width / 2 + 0.32, centre[1] + box.height * STRETCH / 2 + 0.30];
+        const PIX = wide ? 520 : 580, rect = [places_[0] - half - 0.32, row - box.height * STRETCH / 2 - 0.30, places_[1] + half + 0.32, row + box.height * STRETCH / 2 + 0.30];
         const w = Math.round((rect[2] - rect[0]) * PIX), h = Math.round((rect[3] - rect[1]) * PIX);
         if (sheet.width !== w || sheet.height !== h) { sheet.width = w; sheet.height = h; written.dispose(); for (const t of [...soft, hole]) t.setSize(w >> 1, h >> 1); }
         pen.setTransform(1, 0, 0, 1, 0, 0); pen.fillStyle = "#000"; pen.fillRect(0, 0, w, h); pen.fillStyle = pen.strokeStyle = "#fff"; pen.lineJoin = pen.lineCap = "round"; pen.textAlign = "center"; pen.textBaseline = "alphabetic";
-        const cue = washed?.cue === f.cue ? null : f.cue; let deep = 0.03, fine = 1.5;
-        if (cue) {
-            const place = layout(cue), quick = clamp((cue.end - cue.start) / cue.words.length * 0.9, 0.12, 0.5);
-            deep = clamp((place.items[0]?.size || 0.3) * 0.044, 0.006, 0.019); fine = clamp((place.items[0]?.size || 0.3) * PIX * 0.0085, 0.8, 3.2);
+        wave.set(-1e3, 1, -1e3, 1); depth.set(0, 0); fine.set(1.5, 1.5, ((places_[0] + places_[1]) / 2 - rect[0]) / (rect[2] - rect[0]));
+        for (const cue of [f.cues[f.current - 1], f.cues[f.current]]) {
+            if (!cue) continue;
+            const place = layout(cue), tide = waveOf(cue), k = sideOf(cue), centre = centreOf(cue), quick = clamp((cue.end - cue.start) / cue.words.length * 0.9, 0.12, 0.5), size = place.items[0]?.size || 0.3;
+            if (time > tide.peak + 2) continue;
+            wave.setComponent(k * 2, time - tide.start); wave.setComponent(k * 2 + 1, tide.rise);
+            depth.setComponent(k, clamp(size * 0.044, 0.006, 0.019)); fine.setComponent(k, clamp(size * PIX * 0.0085, 0.8, 3.2));
             place.items.forEach((item, i) => {
                 const p = clamp((time - item.word.start + 0.05) / Math.min(quick, Math.max(0.12, (item.word.end - item.word.start) * 0.8)));
                 if (p <= 0) return;
@@ -250,19 +300,21 @@ export default async function beach(kit) {
                 pen.restore();
             });
         }
+        const deep = Math.max(depth.x, depth.y); if (deep > 0) depth.divideScalar(deep);
         written.needsUpdate = true;
-        kit.run(across, { uTex: written, uWay: new THREE.Vector2(fine / w, 0) }, soft[0]);
-        kit.run(down, { uTex: soft[0].texture, uWay: new THREE.Vector2(0, fine / h) }, soft[1]);
-        U("uRect").value.set(...rect);
-        kit.run(dig, { uTex: soft[1].texture, uRect: U("uRect").value }, hole);
+        kit.run(across, { uTex: written, uWay: new THREE.Vector2(1 / w, 0), uFine: fine }, soft[0]);
+        kit.run(down, { uTex: soft[0].texture, uWay: new THREE.Vector2(0, 1 / h), uFine: fine }, soft[1]);
+        U("uRect").value.set(...rect); U("uSeed").value.set(...seed); U("uSurge").value.set(...surge); U("uRush").value.set(...rush); U("uDry").value.set(...dry);
+        set({ uTime: time, uFront: 0.5 + 0.5 * Math.sin(time * 0.8) + 1.6 * s.bass, uWetTo: bottom });
+        const given = name => U(name).value;
+        kit.run(dig, { uTex: soft[1].texture, uRect: given("uRect"), uWave: wave, uDepth: depth, uTime: time, uEdge: given("uEdge"), uFront: given("uFront"), uWetTo: bottom, uMid: given("uMid"), uSeed: given("uSeed") }, hole);
 
-        set({ uTime: time, uFlow: s.flow, uBass: s.bass, uLevel: s.level, uHigh: s.high, uHit: s.hit, uGlow: o.glow, uClear: f.transparent ? 1 : 0, uMove: 0.6 + 0.4 * Math.min(1.5, cam), uDeep: cue ? deep : 0,
-            uFront: 0.5 + 0.5 * Math.sin(time * 0.8) + 1.6 * s.bass, uSurge: surge, uRush: rush, uWetTo: tall ? 0.70 : 0.74, uDry: washed ? Math.exp(-Math.max(0, washed.t - 1) / 6) : 0, uSeed: washed ? (washed.cue.index * 0.37) % 1 + 0.2 : 0.2 });
+        set({ uFlow: s.flow, uBass: s.bass, uLevel: s.level, uHigh: s.high, uHit: s.hit, uGlow: o.glow, uClear: f.transparent ? 1 : 0, uMove: 0.6 + 0.4 * Math.min(1.5, cam), uDeep: deep });
         const pass = Math.floor(time / 6.5), fly = time / 6.5 - pass, side = f.noise(pass, "side") < 0.5 ? -1 : 1, t = fly * 2.6;      // a gull every now and then
         U("uBird").value.set(side * mix(-2.4, 2.6, t), mix(0.7, 1.9, f.noise(pass, "from")) + (f.noise(pass, "to") - 0.4) * 1.2 * t, f.noise(pass, "bird") < 0.62 && t < 1 ? 0.24 : 0, -side * (Math.PI / 2 - 0.25)); U("uWing").value = 0.5 + 0.5 * Math.sin(time * 9 + pass);
 
         finds.visible = !f.transparent;
-        const spot = tall ? [[-0.30, 0.80, 0.6], [0.50, 0.70, 2.2]] : wide ? [[-0.80, 0.90, 0.6], [0.86, 0.80, 2.2]] : [[-0.50, 0.86, 0.6], [0.62, 0.78, 2.2]];
+        const spot = tall ? [[-0.32, 0.80, 0.6], [0.92, 0.66, 2.2]] : wide ? [[-0.80, 0.90, 0.6], [1.12, 0.74, 2.2]] : [[-0.50, 0.86, 0.6], [1.04, 0.72, 2.2]];
         things.forEach((thing, i) => { thing.position.set(spot[i][0], -1, -spot[i][1]); thing.rotation.y = spot[i][2]; });
 
         /* ----------------------------------------------------------- camera */
@@ -270,10 +322,10 @@ export default async function beach(kit) {
         const angles = (eye, to) => { const x = to[0] - eye[0], z = to[1] - eye[2]; return [Math.atan2(x, z), Math.atan2(-1 - eye[1], Math.hypot(x, z)), ...eye, 0]; };
         const wait = [0.02, tall ? -0.30 : wide ? -0.20 : -0.24, 0, 0, 0, 0];
         const pose = follow(stopsOf(f.cues, f.current, (word, cue, i) => {
-            const item = layout(cue).items[i], x = item.x, z = item.y * STRETCH, eye = [x * 0.42 * cam, (tall ? 0.20 : 0.34) - 0.10 * cam, 0.16 + z * 0.26 * cam], to = angles(eye, [centre[0] + x * 0.34 * cam, centre[1] + z * 0.42 * cam]);
+            const item = layout(cue).items[i], centre = centreOf(cue), x = item.x, z = item.y * STRETCH, eye = [centre[0] * 0.78 + x * 0.42 * cam, (tall ? 0.06 : 0.30) - 0.10 * cam, (tall ? 0.24 : 0.18) + z * 0.26 * cam], to = angles(eye, [centre[0] + x * 0.34 * cam, centre[1] + z * 0.42 * cam]);
             to[5] = -x * 0.13 * cam;
             return to;
-        }, wait, { lead: 0.16, back: 2.2 }), time, 0.26);
+        }, wait, { lead: 0.16, back: 2.2, stay: 1.3 }), time, 0.26);
         const [yaw, pitch, ex, ey, ez, roll] = pose, breath = [Math.sin(time * 0.37) * 0.012 * cam, Math.sin(time * 0.29 + 1) * 0.010 * cam];
         const eye = [ex + breath[0], ey + breath[1] - 0.012 * s.hit * cam, -ez], a = yaw - breath[0] * 0.6, b = pitch + 0.004 * s.bass * cam;
         kit.aim(camera, f, eye, [eye[0] + Math.sin(a) * Math.cos(b), eye[1] + Math.sin(b), eye[2] - Math.cos(a) * Math.cos(b)], { field: 48, roll, near: 0.15, far: 90 });

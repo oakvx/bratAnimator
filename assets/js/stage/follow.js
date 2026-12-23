@@ -16,7 +16,7 @@ export function follow(stops, time, soft = 0.22) {
 
 /* Stops for the cues around a moment. place(word, cue, index) gives the spot
  * of a word; between one phrase and the next the camera comes back to rest. */
-export function stopsOf(cues, current, place, rest, { lead = 0.12, back = 0.9 } = {}) {
+export function stopsOf(cues, current, place, rest, { lead = 0.12, back = 0.9, stay = 0.25 } = {}) {
     const stops = [{ at: -1e9, to: rest }];
     for (let i = Math.max(0, current - 2); i <= Math.min(cues.length - 1, current + 1); i++) {
         const cue = cues[i], next = cues[i + 1];
@@ -25,7 +25,7 @@ export function stopsOf(cues, current, place, rest, { lead = 0.12, back = 0.9 } 
             if (to) stops.push({ at, to });
         });
         const last = cue.words[cue.words.length - 1];
-        if (!next || next.start - last.end > back) stops.push({ at: Math.max(last.end + 0.25, stops[stops.length - 1].at), to: rest });
+        if (!next || next.start - last.end > back) stops.push({ at: Math.max(last.end + stay, stops[stops.length - 1].at), to: rest });
     }
     return stops;
 }
