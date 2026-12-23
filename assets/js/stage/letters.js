@@ -199,17 +199,19 @@ export function createLetters(document) {
     const cache = new Map();
     const set = (font, pixels) => { pen.font = font.css.replace("{size}", pixels); pen.textAlign = "left"; pen.textBaseline = "alphabetic"; };
     function word(label, font, options) {
+        const heavy = options.weight || 0;                // extra thickness of the strokes, in ems
         let pixels = PIXELS;
         set(font, pixels);
         let box = pen.measureText(label);
         if (box.width > 2200) { pixels = Math.max(30, Math.floor(PIXELS * 2200 / box.width)); set(font, pixels); box = pen.measureText(label); }
-        const left = Math.ceil(box.actualBoundingBoxLeft ?? 0), right = Math.ceil(box.actualBoundingBoxRight ?? box.width);
-        const up = Math.ceil(box.actualBoundingBoxAscent ?? pixels * 0.8), down = Math.ceil(box.actualBoundingBoxDescent ?? pixels * 0.2);
+        const more = heavy * pixels / 2, left = Math.ceil((box.actualBoundingBoxLeft ?? 0) + more), right = Math.ceil((box.actualBoundingBoxRight ?? box.width) + more);
+        const up = Math.ceil((box.actualBoundingBoxAscent ?? pixels * 0.8) + more), down = Math.ceil((box.actualBoundingBoxDescent ?? pixels * 0.2) + more);
         const cap = pen.measureText("H").actualBoundingBoxAscent || pixels * 0.72;
         const width = Math.max(8, left + right + PAD * 2), height = Math.max(8, up + down + PAD * 2);
         canvas.width = width; canvas.height = height;
         set(font, pixels);
         pen.fillText(label, PAD + left, PAD + up);
+        if (heavy) { pen.lineWidth = heavy * pixels; pen.lineJoin = "round"; pen.strokeText(label, PAD + left, PAD + up); }
         const data = pen.getImageData(0, 0, width, height).data, alpha = new Float32Array(width * height);
         for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3] / 255;
         const cx = width / 2, cy = PAD + up - cap / 2;
@@ -219,10 +221,10 @@ export function createLetters(document) {
         const turned = loops.reduce((sum, loop) => sum + area(loop), 0) >= 0 ? loops : loops.map(loop => loop.reverse());
         return { geometry: solid(turned, options), width: (left + right) / pixels, cap: cap / pixels, advance: box.width / pixels, shift: (right - left) / 2 / pixels };
     }
-    function get(text, font, { depth = 0.2, bevel = 0.028, steps = 4 } = {}) {
-        const label = font.upper ? text.toLocaleUpperCase() : text, key = [font.css, label, depth, bevel, steps].join("|");
+    function get(text, font, { depth = 0.2, bevel = 0.028, steps = 4, weight = 0 } = {}) {
+        const label = font.upper ? text.toLocaleUpperCase() : text, key = [font.css, label, depth, bevel, steps, weight].join("|");
         if (cache.has(key)) { const item = cache.get(key); cache.delete(key); cache.set(key, item); return item; }
-        const item = word(label, font, { depth, bevel, steps });
+        const item = word(label, font, { depth, bevel, steps, weight });
         cache.set(key, item);
         if (cache.size > 220) { const [old, value] = cache.entries().next().value; value.geometry.dispose(); cache.delete(old); }
         return item;

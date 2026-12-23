@@ -5,5 +5,5 @@
     "use strict";
     const Engine = root.BratScene3D || (typeof require === "function" ? require("./scene3d.js") : null);
     if (!Engine) return;
-    for (const name of ["campfire", "pond", "vinyl", "cellar", "drive"]) Engine.registerStage(name, "assets/js/stage/" + name + ".js");
+    for (const name of ["campfire", "pond", "vinyl", "silk", "cellar", "drive"]) Engine.registerStage(name, "assets/js/stage/" + name + ".js");
 })(typeof globalThis !== "undefined" ? globalThis : window);
