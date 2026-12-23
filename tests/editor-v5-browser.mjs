@@ -343,6 +343,21 @@ try {
         await test(`${label} v5 settings fit viewport`, () => evaluate(async width => { BratEditorNav.openTab('design'); document.getElementById('textSettings').scrollIntoView({ block: 'start', behavior: 'instant' }); window.dispatchEvent(new Event('resize')); await document.fonts.ready; await Promise.all(document.getAnimations().filter(animation => Number.isFinite(animation.effect?.getTiming().iterations)).map(animation => animation.finished.catch(() => {}))); await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); const offenders = [...document.querySelectorAll('body *')].filter(node => { const rect = node.getBoundingClientRect(); return rect.width > 0 && rect.right > width + 1; }).slice(0, 8).map(node => ({ tag: node.tagName, id: node.id, class: node.className, right: node.getBoundingClientRect().right })); auditAssert(document.documentElement.scrollWidth <= width + 1, `horizontal overflow ${document.documentElement.scrollWidth}/${width}: ${JSON.stringify(offenders)}`); for (const id of ['styleScopeSelect','phraseSelect','fontScaleInput','entranceModeSelect','randomAngleInput']) { const node = document.getElementById(id); const rect = node.getBoundingClientRect(); node.closest('details') && (node.closest('details').open = true); auditAssert(rect.width > 0 && rect.left >= -1 && rect.right <= innerWidth + 1, `clipped ${id}: ${JSON.stringify(rect.toJSON())}`); } return { width: innerWidth, scrollWidth: document.documentElement.scrollWidth }; }, width));
         const screenshot = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }); const screenshotPath = path.join(artifacts, `${label}-editor-v5.png`); await writeFile(screenshotPath, Buffer.from(screenshot.data, 'base64')); console.log(`Screenshot: ${screenshotPath}`);
     }
+    // A song loaded as a clip with nothing to show used to paint flat words over the whole 3D scene.
+    await test('a clip under the words that shows nothing leaves the scene as it is', () => evaluate(async () => {
+        const before = state.multitrack; state.exportInProgress = true;
+        try {
+            applyVideoType('ferro'); await prepareDisplayMode();
+            const canvas = document.createElement('canvas'), pen = canvas.getContext('2d', { willReadFrequently: true }); canvas.width = 320; canvas.height = 180;
+            const picture = () => { drawScene(pen, 320, 180, 2, {}); return pen.getImageData(0, 0, 320, 180).data; };
+            const alone = picture(), tracks = JSON.parse(JSON.stringify(state.multitrack));
+            tracks.tracks.find(track => track.kind === 'video').clips.push({ id: 'nothing-to-show', kind: 'image', name: 'x', start: 0, duration: 60, trimStart: 0, opacity: 1, source: { assetId: 'missing' }, transform: { x: 0.5, y: 0.5, width: 1, height: 1 } });
+            state.multitrack = BratTracks.normalize(tracks);
+            const under = picture(); let changed = 0; for (let i = 0; i < alone.length; i++) if (Math.abs(alone[i] - under[i]) > 2) changed++;
+            auditAssert(changed === 0, `${changed} values changed`);
+            return { changed };
+        } finally { state.multitrack = before; state.exportInProgress = false; }
+    }));
     await test('no uncaught JavaScript errors', async () => { assert.deepEqual(runtimeErrors, []); return runtimeErrors; });
 } catch (error) { failures += 1; console.error(error.stack || error); }
 finally { await cdp?.('Browser.close').catch(() => {}); socket?.close(); browser.kill(); server.close(); console.log(`Browser artifacts: ${artifacts}`); }
