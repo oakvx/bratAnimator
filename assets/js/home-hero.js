@@ -98,8 +98,10 @@
         function compose() { if (inView) player.prepare(tune()).catch(() => {}); }
         function move() {
             const now = film();
-            if (inView && (running || player.sounding) && !document.hidden) now.play?.()?.catch?.(() => {}); else now.pause?.();
+            if (inView && (running || player.sounding) && !document.hidden) now.play?.()?.catch?.(refused); else now.pause?.();
         }
+        // A phone saving its battery lets nothing start alone: the button then says play.
+        function refused(error) { if (error?.name === "NotAllowedError" && running) { running = false; refresh(); } }
         function ended() {
             const long = film().duration || SHORTEST;
             if (!chosen && !player.tune && ++passes * long >= SHORTEST) { show((index + 1) % FILMS.length); return; }
