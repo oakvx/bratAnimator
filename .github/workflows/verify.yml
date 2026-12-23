@@ -38,7 +38,14 @@ jobs:
           node --check assets/js/multitrack-ui.js
           node --check assets/js/timeline-core.js
           node --check assets/js/timeline-editor.js
-          node --check assets/js/editor-templates.js
+          node --check assets/js/video-types.js
+          node --check assets/js/i18n-steps.js
+          node --check assets/js/lyrics-spread.js
+          node --check assets/js/editor-steps.js
+          node --check assets/js/flow-lyrics.js
+          node --check assets/js/reactive.js
+          for file in assets/js/scene3d*.js; do node --check "$file"; done
+          for file in assets/js/stage/*.js; do node --input-type=module --check < "$file"; done
           node --check assets/js/editor-tabs.js
           node --check assets/js/editor-window.js
           node --check assets/js/tiktok-link.js

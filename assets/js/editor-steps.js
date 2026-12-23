@@ -18,12 +18,11 @@
         const type = Types.get(currentType()), own = [type.style.bgColor, type.style.textColor, accentOf(type.style)];
         return [own, ...Types.PALETTES.filter(palette => palette[0].toLowerCase() !== own[0].toLowerCase())];
     }
-    function accentOf(style) { return style.lyricsMode === "scene3d" ? style.scene3dAccent || "#8ACE00" : style.backgroundFill?.color2 || style.bgColor; }
+    function accentOf(style) { return style.backgroundFill?.color2 || style.bgColor; }
     function applyPalette([bg, ink, accent]) {
         commitProjectChange("colours", () => {
             const fill = state.style.backgroundFill || { type: "solid", angle: 135 };
-            const next = { ...state.style, bgColor: bg, textColor: ink, backgroundFill: { ...fill, color2: fill.type === "solid" ? bg : accent } };
-            if (next.lyricsMode === "scene3d") next.scene3dAccent = accent;
+            const next = { ...state.style, bgColor: bg, textColor: ink, backgroundFill: { ...fill, color2: accent } };
             state.style = next;
             writeStyleControls(next, state.animationMode);
             setTheme("custom");

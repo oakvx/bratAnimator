@@ -11,14 +11,14 @@ test("the boot dialog renders supplied frames and starts hidden", () => {
     assert.doesNotMatch(html, /win7-boot-pane|studioBootProgress/);
 });
 
-test("7.css menubar includes actionable File/Edit/View/Tools/Help groups", () => {
+test("7.css menubar keeps two short groups and every command exists once", () => {
     const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
     const css = fs.readFileSync(path.join(__dirname, "../vendor/7css/7.scoped.css"), "utf8");
     assert.match(html, /id="studioWin7MenuBar" role="menubar"/);
     const studioMenu = html.slice(html.indexOf('id="studioWin7MenuBar"'), html.indexOf('id="studioNav"'));
-    assert.equal((studioMenu.match(/<li role="menuitem" tabindex="[^"]+" aria-haspopup="true"/g) || []).length, 5);
-    for (const action of ["new","projects","editor","timeline","minimize","maximize","help","about","settings","sounds"]) {
-        assert.ok(html.includes('data-win7-command="' + action + '"'), action + " missing");
+    assert.equal((studioMenu.match(/<li role="menuitem" tabindex="[^"]+" aria-haspopup="true"/g) || []).length, 2);
+    for (const action of ["new","projects","settings","close","help","about"]) {
+        assert.equal(studioMenu.split('data-win7-command="' + action + '"').length, 2, action + " once");
     }
     assert.match(css, /\[role=menubar\]/);
     assert.match(css, /\[role=menu\]/);

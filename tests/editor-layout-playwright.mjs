@@ -169,7 +169,7 @@ try {
     assert.equal(await bootPage.evaluate(async () => (await window.BratBoot.ready).reason), 'unavailable');
     await bootContext.close();
     console.log('WINDOWS 7 SHELL PASS: offline theme import, boot frames, 7.css menus, Start and window controls.');
-    const tabs = ['text', 'timeline', 'style', 'export'];
+    const tabs = ['type', 'text', 'style', 'export'];
     const summary = [];
     for (const viewport of [
         { width: 1440, height: 900, name: 'desktop' },
@@ -189,11 +189,16 @@ try {
         assert.equal(await page.locator('#studioBoot').isVisible(), false);
         assert.equal(await page.locator('#studioMainWindow.window.glass.active').isVisible(), true);
         assert.equal(await page.locator('#studioAddressCurrent').textContent(), 'Home');
-        assert.equal(await page.locator('[data-studio-quick-tab]').count(), 2);
-        await page.locator('[data-studio-quick-tab="tracks"]').click();
-        assert.equal(await page.evaluate(() => window.BratStudio.getView()), 'editor');
+        // The home page asks one question; a card opens the editor already set up.
+        assert.equal(await page.locator('#homeGallery .type-card').count(), 20);
+        await page.locator('#homeGallery .type-genre[data-genre="rock"]').click();
+        assert.ok(await page.locator('#homeGallery .type-cell:visible').count() < 20);
+        await page.locator('#homeGallery [data-type="collage"]').click();
+        await page.waitForFunction(() => window.BratStudio.getView() === 'editor' && document.getElementById('lyricsDisplayModeSelect').value === 'kinetic');
+        assert.equal(await page.locator('#formatPresetSelect').inputValue(), 'vertical');
+        await page.evaluate(() => { BratEditorNav.openTab('tracks'); });
         assert.equal(await page.locator('#section-tracks').isVisible(), true);
-        await page.evaluate(() => window.BratStudio.show('home'));
+        await page.evaluate(() => { applyVideoType('brat', { format: true }); BratStudio.show('home'); });
         assert.equal(await page.locator('.studio-seo-intro').count(), 0, 'Promotional free editor banner must not return');
         assert.ok(!(await page.locator('#studioHomeView').innerText()).includes('Free Brat Video Editor Online'));
         await page.screenshot({ path: path.join(output, viewport.name + '-aero-home.png'), fullPage: true });
@@ -201,17 +206,18 @@ try {
         // working progress, selectable steps and a demo action on the timeline.
         await page.locator('#studioAddressHelp').click();
         await page.waitForSelector('#tutorialOverlay:not(.hidden)');
-        assert.equal(await page.locator('#tutorialStepNav button').count(), 9);
-        assert.equal(await page.locator('#tutorialBar').getAttribute('max'), '9');
-        await page.locator('#tutorialStepNav button').nth(3).click();
-        assert.equal(await page.locator('#tutorialTitle').textContent(), 'Arrange clips on the timeline');
+        assert.equal(await page.locator('#tutorialStepNav button').count(), 5);
+        assert.equal(await page.locator('#tutorialBar').getAttribute('max'), '5');
+        for (let step = 0; step < 5; step++) {
+            await page.locator('#tutorialStepNav button').nth(step).click();
+            await page.waitForFunction(() => document.querySelector('.tutorial-focus')?.getBoundingClientRect().height > 0);
+            assert.ok((await page.locator('#tutorialBody').textContent()).length > 40);
+        }
+        await page.locator('#tutorialStepNav button').nth(2).click();
         await page.locator('#tutorialActionBtn').click();
-        assert.ok(await page.evaluate(() => window.BratMultitrackHost.snapshot().tracks
-            .some(track => track.clips.some(clip => clip.name === 'Brat demo title'))),
-            'Interactive tutorial action did not add a reversible sample clip');
+        assert.match(await page.locator('#lyricsInput').inputValue(), /\[\d\d:\d\d/, 'The example words did not arrive');
         await page.screenshot({ path: path.join(output, viewport.name + '-aero-guided-tour.png'), fullPage: true });
-        await page.locator('#tutorialStepNav button').nth(6).click();
-        assert.equal(await page.evaluate(() => window.BratStudio.getView()), 'sounds');
+        await page.evaluate(() => { document.getElementById('undoBtn').click(); BratStudio.show('sounds'); });
         assert.equal(await page.locator('#studioSoundPlayerbar').isVisible(), false,
             'Sound Hub must not show its player until an audio track is selected');
         await page.locator('#tutorialWindowClose').click();
@@ -288,9 +294,9 @@ try {
         assert.equal(architecture.groupsReady, true);
         assert.deepEqual(architecture.order, tabs, 'Navigation must match the editor workflow');
         assert.deepEqual(architecture.moved, {
-            clearProject: 'project', portableExport: 'project', safeZones: 'canvas'
+            clearProject: 'export', portableExport: 'export', safeZones: 'export'
         });
-        assert.equal(architecture.strayClipHeadings, 1);
+        assert.ok(architecture.strayClipHeadings <= 1);
         assert.equal(architecture.strayExportNotes, 0);
         assert.deepEqual(architecture.duplicateIds, []);
         console.log('EDITOR IA ' + viewport.name + ': ' + JSON.stringify(architecture));
@@ -338,7 +344,7 @@ try {
                     start: 0, duration: 2, source: { kind: 'text', text: 'Title' } }
             });
         });
-        await page.locator('[data-open-tab="timeline"]').click({ force: true });
+        await page.evaluate(() => BratEditorNav.openTab('tracks'));
         assert.equal(await page.locator('[data-layout-group="track-visual"]').isVisible(), true);
         assert.equal(await page.locator('[data-layout-group="track-audio"]').isVisible(), false);
         await page.screenshot({ path: path.join(output, viewport.name + '-visual-properties.png'), fullPage: true });
@@ -352,8 +358,8 @@ try {
         assert.equal(await page.locator('[data-layout-group="track-audio"]').isVisible(), true);
         await page.screenshot({ path: path.join(output, viewport.name + '-audio-properties.png'), fullPage: true });
         // The advanced editor must remain usable after controls were moved.
-        await page.locator('#editorModeSelect').selectOption('advanced');
         await page.locator('[data-open-tab="style"]').click({ force: true });
+        await page.evaluate(() => document.querySelectorAll('#step-style details').forEach(node => { node.open = true; }));
         assert.equal(await page.locator('#entranceSettings').isVisible(), true);
         assert.equal(await page.locator('#textSettings').isVisible(), true);
         await page.screenshot({ path: path.join(output, viewport.name + '-advanced-design.png'), fullPage: true });

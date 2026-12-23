@@ -43,7 +43,7 @@ test("native 7.css modal wrappers are visible without URL :target", () => {
 test("optional shell sounds use recordings and a user preference", () => {
     const html = file("index.html");
     const source = file("assets/js/dashboard-audio.js");
-    assert.match(html, /id="studioSoundToggle"/);
+    assert.equal((html.match(/data-dashboard-sound-toggle/g) || []).length, 1, "un solo interruttore, nelle impostazioni");
     assert.match(html, /id="studioSettingsSound"/);
     assert.match(source, /BratWin7Assets/);
     assert.match(source, /addEventListener\("click", handleClick, \{ capture: true \}\)/);
@@ -58,18 +58,23 @@ test("l'editor è una finestra 7.css con menu, toolbar e barra di stato", () => 
     const end = html.indexOf('id="permissionNotice"', start);
     assert.ok(end > html.indexOf("</main>", start), "anteprima e timeline devono stare dentro la finestra");
     const editor = html.slice(start, end);
+    // Una riga sola: inizio, menu, salvataggio, annulla/ripeti, esporta.
+    const barStart = editor.indexOf('id="editorToolbar"');
     const menuStart = editor.indexOf('id="editorMenuBar"');
-    const menuEnd = editor.indexOf('id="editorToolbar"');
-    assert.ok(menuStart > 0 && menuEnd > menuStart, "menubar prima della toolbar");
+    const menuEnd = editor.indexOf('class="editor-toolbar-spacer"');
+    assert.ok(barStart > 0 && menuStart > barStart && menuEnd > menuStart, "il menu sta dentro la barra");
     const menu = editor.slice(menuStart, menuEnd);
     assert.match(menu, /role="menubar"/);
-    for (const id of ["loadDemoBtn", "commandPaletteBtn", "tutorialBtn", "bgBtn", "darkBtn", "togglePanelBtn",
-        "textSettingsBtn", "permissionLink"]) {
+    for (const id of ["loadDemoBtn", "commandPaletteBtn", "tutorialBtn", "stageFitBtn", "togglePanelBtn", "permissionLink"]) {
         assert.match(menu, new RegExp('id="' + id + '"'), id + " deve stare nel menu");
     }
-    for (const command of ["undo", "redo", "about", "close-editor"]) {
+    for (const command of ["new", "projects", "snapshot", "bundle", "about", "close-editor"]) {
         assert.match(menu, new RegExp('data-win7-command="' + command + '"'), command + " nel menu");
     }
+    const bar = editor.slice(menuEnd, editor.indexOf('class="window-body'));
+    for (const id of ["undoBtn", "redoBtn", "autosaveBadge"]) assert.match(bar, new RegExp('id="' + id + '"'), id + " nella barra");
+    // Ogni comando in un posto solo.
+    for (const once of ['data-win7-command="undo"', 'data-win7-command="redo"']) assert.ok(!editor.includes(once), once + " doppio");
     const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
     assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], "id duplicati");
     assert.equal((menu.match(/class="lang-btn"/g) || []).length, 4, "4 lingue nel menu");
@@ -97,5 +102,5 @@ test("l'editor ha un solo css windows 7, senza !important", () => {
     const editor = html.indexOf("assets/css/win7-editor.css");
     assert.ok(editor > vendor, "win7-editor.css dopo 7.css");
     const links = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]);
-    assert.equal(links.at(-1), "assets/css/win7-editor.css", "win7-editor.css è l'ultimo foglio di stile");
+    assert.deepEqual(links.slice(-2), ["assets/css/win7-editor.css", "assets/css/studio-steps.css"], "prima windows 7, poi i passi");
 });

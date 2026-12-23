@@ -1631,23 +1631,23 @@
     <div id="tutorialOverlay" class="tutorial-overlay win7 hidden" role="dialog" aria-modal="false" aria-labelledby="tutorialTitle" aria-describedby="tutorialBody">
         <div class="tutorial-card window glass active win7">
             <div class="title-bar">
-                <div class="title-bar-text"><img src="favicon.svg" width="16" height="16" alt=""> Guida introduttiva — Brat Animator</div>
+                <div class="title-bar-text"><img src="favicon.svg" width="16" height="16" alt=""> <span data-i18n="tourName">Guida introduttiva</span></div>
                 <div class="title-bar-controls"><button id="tutorialWindowClose" type="button" aria-label="Close" title="Chiudi guida"></button></div>
             </div>
             <div class="window-body">
-                <div class="tutorial-heading"><span class="tutorial-kicker">BRAT STUDIO / GUIDED TOUR</span><span id="tutorialProgress" class="tutorial-progress">1 / 8</span></div>
-                <progress id="tutorialBar" class="tutorial-bar" value="1" max="8" aria-label="Progresso guida"></progress>
-                <h2 id="tutorialTitle">Discover your workspace</h2>
-                <p id="tutorialBody">Learn the editor with real interactions.</p>
+                <div class="tutorial-heading"><span id="tutorialProgress" class="tutorial-progress">1 / 5</span></div>
+                <progress id="tutorialBar" class="tutorial-bar" value="1" max="5" aria-label="Progresso guida"></progress>
+                <h2 id="tutorialTitle"></h2>
+                <p id="tutorialBody"></p>
                 <div id="tutorialTip" class="tutorial-tip" hidden></div>
                 <div id="tutorialStepNav" class="tutorial-step-nav" aria-label="Passaggi della guida"></div>
                 <div class="tutorial-actions">
-                    <button id="tutorialSkipBtn" type="button">Chiudi</button>
-                    <button id="tutorialBackBtn" type="button">Indietro</button>
+                    <button id="tutorialSkipBtn" type="button" data-i18n="tourClose">Chiudi</button>
+                    <button id="tutorialBackBtn" type="button" data-i18n="stepBack">Indietro</button>
                     <button id="tutorialActionBtn" type="button" class="hidden">Prova</button>
                     <button id="tutorialNextBtn" type="button" class="primary">Avanti</button>
                 </div>
-                <p class="tutorial-keyboard">← → per navigare · Esc per uscire · F1 per riaprire</p>
+                <p class="tutorial-keyboard" data-i18n="tourKeys">← → per spostarti · Esc per uscire · F1 per riaprirla</p>
             </div>
         </div>
     </div>

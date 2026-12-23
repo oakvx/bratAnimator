@@ -67,11 +67,27 @@ test("Italian UI translates tutorial, accessibility and status copy without repl
 
 test("ogni intestazione dei gruppi dell'editor ha la traduzione italiana", () => {
     const layout = fs.readFileSync(require.resolve("../assets/js/editor-layout.js"), "utf8");
-    const strings = [...layout.matchAll(/"([A-Z][^"]{3,})"/g)].map(match => match[1].trim())
-        .filter(text => !text.endsWith("·"));
-    assert.ok(strings.length > 30, "unexpected layout string count");
+    const strings = [...layout.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/"([A-Z][^"]{3,})"/g)].map(match => match[1].trim())
+        .filter(text => !text.endsWith("·") && text !== "SUMMARY" && text !== "SPAN");
+    assert.ok(strings.length >= 3, "unexpected layout string count");
     const missing = strings.filter(text => italian.translate(text) === text);
     assert.deepEqual(missing, []);
+});
+
+test("i quattro passi e la home parlano quattro lingue, con le stesse chiavi", () => {
+    const tables = { en: {}, it: {}, ru: {}, zh: {} };
+    const source = fs.readFileSync(require.resolve("../assets/js/i18n-steps.js"), "utf8");
+    require("node:vm").runInNewContext(source, { BRAT_TRANSLATIONS: tables });
+    const keys = Object.keys(tables.en);
+    assert.ok(keys.length > 100);
+    for (const [language, table] of Object.entries(tables)) for (const key of keys) assert.ok(table[key]?.trim(), `${key} manca in ${language}`);
+    // Ogni etichetta della pagina e dei pannelli esiste nel dizionario.
+    const i18n = fs.readFileSync(require.resolve("../assets/js/i18n.js"), "utf8");
+    const known = key => key in tables.en || new RegExp(`\\b${key}\\s*:`).test(i18n);
+    const html = fs.readFileSync(require("node:path").join(__dirname, "../index.html"), "utf8");
+    const layout = fs.readFileSync(require.resolve("../assets/js/editor-layout.js"), "utf8");
+    const used = [...html.matchAll(/data-i18n(?:-[a-z-]+)?="([^"]+)"/g), ...layout.matchAll(/(?:field|make|retext)\([^)]*?"([a-z]+[A-Z][A-Za-z0-9]+)"\)/g)].map(match => match[1]);
+    assert.deepEqual([...new Set(used)].filter(key => !known(key) && /^[a-z]+[A-Z]/.test(key) && !/(Input|Select|Btn|Checkbox|Color|Zone)$/.test(key)), []);
 });
 
 test("la descrizione dei gruppi è testo d'interfaccia traducibile", () => {

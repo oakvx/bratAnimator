@@ -171,10 +171,10 @@ try {
     await evaluate("document.getElementById('studioAuthGuest').click()");
     await evaluate("window.BratStudio.show('home')");
     assert.equal(await evaluate("window.BratDashboardAudio.isEnabled()"),true);
-    await evaluate("document.getElementById('studioSoundToggle').click()");
+    await evaluate("document.getElementById('studioSettingsSound').click()");
     assert.equal(await evaluate("window.BratDashboardAudio.isEnabled()"),false);
     assert.equal(await evaluate("document.getElementById('studioSettingsSound').getAttribute('aria-pressed')"),"false");
-    await evaluate("document.getElementById('studioSoundToggle').click()");
+    await evaluate("document.getElementById('studioSettingsSound').click()");
     assert.equal(await evaluate("window.BratDashboardAudio.isEnabled()"),true);
     await evaluate("document.querySelector('[data-studio-view=share]').click()");
     await until("!document.getElementById('studioShareView').hidden");
@@ -231,16 +231,23 @@ try {
     assert.equal(await evaluate("window.BratMultitrackHost.snapshot().tracks.at(-1).clips.length"),3);
     // Legacy lyric video must remain intact while phase-14 clip metadata is edited.
     assert.equal(await evaluate("document.getElementById('lyricsInput').value"),"[00:01.00] smoke test lyric");
-    // Phase 12: real DOM template controls drive the existing editor engine.
-    await evaluate("BratEditorNav.openTab('design');document.querySelector('[data-template=kinetic-reels]').click()");
-    assert.equal(await evaluate("document.getElementById('formatPresetSelect').value"),"vertical");
+    // Step 1: picking a type changes the look, never lyrics, clips or shape, and is one undo step.
+    await evaluate("BratEditorNav.openTab('type');window.__shape=document.getElementById('formatPresetSelect').value;document.querySelector('#typeGallery [data-type=collage]').click()");
+    assert.equal(await evaluate("document.getElementById('formatPresetSelect').value === window.__shape"),true);
     assert.equal(await evaluate("document.getElementById('lyricsDisplayModeSelect').value"),"kinetic");
-    assert.equal(await evaluate("document.getElementById('themePresetSelect').value"),"kinetic-blue");
+    assert.equal(await evaluate("document.querySelector('#typeGallery [data-type=collage]').getAttribute('aria-pressed')"),"true");
+    assert.equal(await evaluate("window.BratMultitrackHost.snapshot().tracks.at(-1).clips.length"),3);
+    await evaluate("document.getElementById('undoBtn').click()");
+    assert.equal(await evaluate("document.getElementById('lyricsDisplayModeSelect').value"),"brat");
+    await evaluate("document.getElementById('redoBtn').click()");
+    assert.equal(await evaluate("document.getElementById('lyricsDisplayModeSelect').value"),"kinetic");
+    await evaluate("applyVideoType('collage',{format:true})");
+    assert.equal(await evaluate("document.getElementById('formatPresetSelect').value"),"vertical");
     const verseReset = await evaluate("(function(){ const rows = window.BratTiming.buildTimeline(window.BratCore.parseLRC('[00:01.00] OLD WORDS\\n\\n[00:03.00] NEW WORDS')); const ctx = document.createElement('canvas').getContext('2d'); return [2.4,3.01].map(time => window.BratKinetic.buildTimelineFrame(ctx, rows, time, 1080, 1920, { kineticWords: 2 }, 1).groups[0].nodes.map(node=>node.text)); })()");
     assert.deepEqual(verseReset,[["OLD","WORDS"],["NEW"]]);
     assert.equal(await evaluate("document.getElementById('lyricsInput').value"),"[00:01.00] smoke test lyric");
     assert.equal(await evaluate("document.getElementById('previewCanvas').width===1080 && document.getElementById('previewCanvas').height===1920"),true);
-    await evaluate("document.querySelector('[data-template=brat-classic]').click()");
+    await evaluate("applyVideoType('brat',{format:true})");
     assert.equal(await evaluate("document.getElementById('formatPresetSelect').value"),"square");
     await until("document.getElementById('exportPreflight').dataset.state !== 'blocked'");
     assert.equal(await evaluate("document.getElementById('exportPreflightList').textContent.includes('1 timed lyric line recognized')"),true);

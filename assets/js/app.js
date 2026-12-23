@@ -5549,86 +5549,15 @@ async function updateExportEstimate() {
     const permissionNoticeRequestLink = document.getElementById('permissionNoticeRequestLink');
     const PERMISSION_NOTICE_SESSION_KEY = 'bratAnimator.permissionNotice.dismissed.v1';
 
+    // The tour follows the four steps; its words are in i18n-steps.js (tour*).
     const tutorialSteps = [
-        {
-            title: 'The video preview',
-            body: 'This is what your audience will see. Editing text, clips or effects updates the preview without uploading your media.',
-            target: '.stage-wrap',
-            tip: 'The timeline sits directly below the preview. Your media files remain local.'
-        },
-        {
-            title: 'Find or write lyrics',
-            body: 'Search for synchronized lyrics, or write your own. You do not need LRC lyrics to create a regular video edit.',
-            tab: 'lyrics',
-            target: '#searchQueryInput',
-            tip: 'Select a lyrics provider, enter a title and review the result before importing.'
-        },
-        {
-            title: 'Try the timing editor',
-            body: 'Create an LRC example with timestamps, then edit the text and individual timings in this panel.',
-            tab: 'timing',
-            target: '#starterLrcBtn',
-            actionLabel: 'Insert example lyrics',
-            action() { starterLrcBtn?.click(); },
-            tip: 'This changes the current project. You can undo it or skip the example.'
-        },
-        {
-            title: 'Arrange clips on the timeline',
-            body: 'Move clips, trim them by their handles, zoom in and out, and snap clip boundaries together. Try creating a short title clip.',
-            tab: 'tracks',
-            target: '#studioTimelineDock',
-            actionLabel: 'Add a demo title',
-            action() {
-                const host = window.BratMultitrackHost;
-                if (!host) return;
-                host.apply('add-clip', { trackId: 'main-overlay', clip: {
-                    kind: 'text', name: 'Brat demo title', start: Math.min(host.currentTime(), 86400 - 3),
-                    duration: 3, source: { kind: 'text', text: 'BRAT DEMO' }
-                } });
-                window.BratTimelineUI?.render();
-            },
-            tip: 'Drag the sample on the timeline. Ctrl+Z reverses the change.'
-        },
-        {
-            title: 'Design your Brat look',
-            body: 'Choose typography, colors and animation. The controls have been grouped so the common settings are visible first.',
-            tab: 'design',
-            target: '#themePresetSelect',
-            tip: 'The advanced sections can be expanded only when you need them.'
-        },
-        {
-            title: 'Choose your format',
-            body: 'Switch between square, vertical and landscape output. Safe zones show where social-platform interfaces may cover text.',
-            tab: 'canvas',
-            target: '[data-preset-quick="vertical"]',
-            actionLabel: 'Try vertical video',
-            action() { document.querySelector('[data-preset-quick="vertical"]')?.click(); },
-            tip: 'Use the same Canvas tab to return to square format.'
-        },
-        {
-            title: 'Explore Sound Hub',
-            body: 'Organize audio into collections, preview tracks and add local files to your project. There is no need to upload audio to an external service.',
-            studioView: 'sounds',
-            target: '#studioSoundImport',
-            actionLabel: 'Select a local audio file',
-            action() { document.getElementById('studioSoundImport')?.click(); },
-            tip: 'The compact preview player appears only after selecting a track.'
-        },
-        {
-            title: 'Export your edit',
-            body: 'Choose MP4, WebM or a still image. Use the readiness checks to confirm your browser supports the selected codecs.',
-            tab: 'export',
-            target: '#exportVideoBtn',
-            tip: 'Export runs on your device. Avoid very long projects when device memory is limited.'
-        },
-        {
-            title: 'Save and return',
-            body: 'Keep named project snapshots in your browser and export a portable backup to preserve the media files.',
-            studioView: 'projects',
-            target: '#studioBackupActive',
-            tip: 'JSON only includes settings; the complete .brat.zip backup includes locally available media.'
-        }
+        { key: 'tourType', tab: 'type', target: '#typeGallery' },
+        { key: 'tourMusic', tab: 'music', target: '#audioDropZone' },
+        { key: 'tourWords', tab: 'lyrics', target: '#lyricsInput', actionKey: 'tourWordsTry', action() { starterLrcBtn?.click(); } },
+        { key: 'tourStyle', tab: 'style', target: '#paletteRow' },
+        { key: 'tourExport', tab: 'export', target: '#exportVideoBtn' }
     ];
+    const tourText = key => window.BratI18n?.t(key) || key;
 
     let tutorialIndex = 0;
     let tutorialActive = false;
@@ -5772,16 +5701,12 @@ async function updateExportEstimate() {
         const step = tutorialSteps[tutorialIndex];
         if (!step) return;
 
-        if (step.studioView) {
-            if (window.BratStudio?.getView() !== step.studioView) window.BratStudio?.show(step.studioView);
-        } else {
-            if (window.BratStudio?.getView() !== 'editor') window.BratStudio?.show('editor');
-            if (panel.classList.contains('hidden')) {
-                panel.classList.remove('hidden');
-                syncPanelState();
-            }
-            if (step.tab) openEditorTab(step.tab);
+        if (window.BratStudio?.getView() !== 'editor') window.BratStudio?.show('editor');
+        if (panel.classList.contains('hidden')) {
+            panel.classList.remove('hidden');
+            syncPanelState();
         }
+        openEditorTab(step.tab);
 
         tutorialProgress.textContent = `${tutorialIndex + 1} / ${tutorialSteps.length}`;
         if (tutorialBar) {
@@ -5795,8 +5720,8 @@ async function updateExportEstimate() {
                 button.type = 'button';
                 button.className = 'tutorial-step-dot';
                 button.textContent = String(index + 1);
-                button.title = item.title;
-                button.setAttribute('aria-label', `Go to step ${index + 1}: ${item.title}`);
+                button.title = tourText(item.key);
+                button.setAttribute('aria-label', `${index + 1}. ${tourText(item.key)}`);
                 button.setAttribute('aria-current', String(index === tutorialIndex));
                 button.onclick = () => {
                     tutorialIndex = index;
@@ -5806,23 +5731,16 @@ async function updateExportEstimate() {
             });
         }
         tutorialOverlay.dataset.placement = step.placement || 'top';
-        tutorialTitle.textContent = step.title;
-        tutorialBody.textContent = step.body;
-
-        if (step.tip) {
-            tutorialTip.hidden = false;
-            tutorialTip.textContent = step.tip;
-        } else {
-            tutorialTip.hidden = true;
-            tutorialTip.textContent = '';
-        }
+        tutorialTitle.textContent = tourText(step.key);
+        tutorialBody.textContent = tourText(`${step.key}Body`);
+        tutorialTip.hidden = true;
 
         tutorialBackBtn.disabled = tutorialIndex === 0;
-        tutorialNextBtn.textContent = tutorialIndex === tutorialSteps.length - 1 ? 'Finish tour' : 'Next step';
+        tutorialNextBtn.textContent = tourText(tutorialIndex === tutorialSteps.length - 1 ? 'tourDone' : 'stepNext');
 
-        if (step.actionLabel && typeof step.action === 'function') {
+        if (step.action) {
             tutorialActionBtn.classList.remove('hidden');
-            tutorialActionBtn.textContent = step.actionLabel;
+            tutorialActionBtn.textContent = tourText(step.actionKey);
             tutorialActionBtn.onclick = () => {
                 step.action();
                 renderTutorialStep();

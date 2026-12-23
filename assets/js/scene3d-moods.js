@@ -75,7 +75,7 @@
         const prop = props(g, scenery);
         const DIST = 4.6, frame = g.view(DIST);
         const spot = g.place(g.V.mix(rest, eye, 0.7), look, DIST, 0, (tall ? -0.12 : -0.17) - o.offsetY);
-        const cues = g.near(0, 0.8);
+        const cues = g.near(0, 0.42);
 
         const floaters = mirror => {
             g.camera(eye, look, { roll, mirror, near: 0.15, far: 120 });
@@ -93,13 +93,13 @@
             for (const side of [-1, 1]) prop(cylinder(g, 8), M.chain(boat, between(g, [-0.2, 0.32, side * 0.36], [-0.55 + oar, 0.02, side * 1.05], 0.018)), [0.46, 0.25, 0.12]);
 
             for (const cue of cues) {
-                const out = clamp((time - cue.end) / 0.8);
+                const out = clamp((time - cue.end) / 0.42);
                 const place = g.layout(cue, "serif", { width: frame.width * (tall ? 0.86 : 0.74), height: frame.height * (tall ? 0.22 : 0.3), max: frame.short * 0.30 });
                 place.items.forEach((item, index) => {
                     const age = time - item.word.start;
                     if (age < 0) return;
                     const p = age / entry(cue, 0.9), up = ease.out(p), [wh, wx] = waveAt(spot[0] + item.x, spot[2], swell, clock);
-                    const y = spot[1] + item.y + wh * 0.8 - (1 - up) * 0.8 * item.size - ease.in(out) * 1.2;
+                    const y = spot[1] + item.y + wh * 0.8 - (1 - up) * 0.8 * item.size - ease.in(out) * 1.5;
                     g.word(item.word.text, "serif", M.chain(M.translate(spot[0] + item.x, y, spot[2] - (1 - up) * 0.4), M.rotateZ(wx * 0.7 + (1 - up) * 0.18 * (index % 2 ? 1 : -1)), M.rotateX(-0.04 + Math.sin(time * 0.8 + index) * 0.05), M.rotateY(Math.sin(time * 0.5 + index * 0.9) * 0.10 * (0.3 + cam)), M.scale(item.size * (1 + s.hit * 0.012))),
                         { color: colors.ink, side: g.V.mix(colors.ink, colors.accent, 0.55), emit: 0.12, sideEmit: 0.2, depth: 0.16, bevel: 0.8, floor: mirror ? 0 : -0.35, fog: mirror ? 0.35 : 0, fogColor: g.V.mix(colors.accent, colors.bg, 0.5) });
                 });
