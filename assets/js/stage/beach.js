@@ -46,12 +46,14 @@ vec3 smooth_(sampler2D image, vec2 uv, vec2 size){
   vec3 r=textureLod(image,vec2(b.x,a.y),0.).rgb*s.x*w0.y+textureLod(image,vec2(a.x,b.y),0.).rgb*w0.x*s.y+textureLod(image,b,0.).rgb*s.x*s.y+textureLod(image,vec2(c.x,b.y),0.).rgb*w3.x*s.y+textureLod(image,vec2(b.x,c.y),0.).rgb*s.x*w3.y;
   return clamp(r/(s.x*w0.y+w0.x*s.y+s.x*s.y+w3.x*s.y+s.x*w3.y),0.,1.);
 }
-// The whole view, and over it the part seen from close in high definition.
-vec3 photo(vec2 uv){
+// The whole view, and over it the part seen from close in high definition. How fine the
+// picture must be read (gx, gy) is worked out once, before any branch: inside one it is
+// not defined, and the same frame would come out different from time to time.
+vec3 photo(vec2 uv, vec2 gx, vec2 gy){
   vec2 q=(uv-vec2(${NEAR[0]},${NEAR[1]}))/vec2(${NEAR[2] - NEAR[0]},${NEAR[3] - NEAR[1]}), e=min(q,1.-q), one=vec2(textureSize(uPhoto,0)), two=vec2(textureSize(uNear,0));
-  vec2 g=fwidth(uv)*one, h=fwidth(q)*two; float close_=smoothstep(0.,.03,min(e.x,e.y)); vec3 wide=vec3(0.), near=vec3(0.);
+  vec2 part=vec2(${NEAR[2] - NEAR[0]},${NEAR[3] - NEAR[1]}), g=(abs(gx)+abs(gy))*one, h=(abs(gx)+abs(gy))/part*two; float close_=smoothstep(0.,.03,min(e.x,e.y)); vec3 wide=vec3(0.), near=vec3(0.);
   if(close_<1.) wide=max(g.x,g.y)>.9?textureLod(uPhoto,uv,max(0.,log2(max(g.x,g.y)))).rgb:smooth_(uPhoto,uv,one);
-  if(close_>0.) near=max(h.x,h.y)>.9?textureGrad(uNear,q,dFdx(q),dFdy(q)).rgb:smooth_(uNear,q,two);
+  if(close_>0.) near=max(h.x,h.y)>.9?textureGrad(uNear,q,gx/part,gy/part).rgb:smooth_(uNear,q,two);
   return open(mix(wide,near,close_));
 }
 vec3 lightness(vec3 c){ return vec3(dot(c,vec3(.25,.6,.15))); }
@@ -59,16 +61,16 @@ vec3 lightness(vec3 c){ return vec3(dot(c,vec3(.25,.6,.15))); }
 // one fading out before it has gone too far and starting again, never both at once.
 const float TURN_=5.2;
 vec2 flowing(float k){ float a=fract(uTime/TURN_+k); return vec2((a-.5)*TURN_,1.-abs(2.*a-1.)); }
-vec3 travel(vec2 p, vec2 way, float hold){
+vec3 travel(vec2 p, vec2 way, vec2 gx, vec2 gy){
   vec3 sum=vec3(0.), calm=open(textureLod(uPhoto,around(vec3(p.x,-1.,-p.y)),3.5).rgb); float w2=0.;
-  for(int i=0;i<2;i++){ vec2 f=flowing(float(i)*.5), q=p+way*f.x; vec2 uv=around(vec3(q.x,-1.,-q.y)); if(hold>0.&&texture(uWater,uv).r<.6) uv=around(vec3(p.x,-1.,-p.y)); sum+=photo(uv)*f.y; w2+=f.y*f.y; }
+  for(int i=0;i<2;i++){ vec2 f=flowing(float(i)*.5), q=p+way*f.x; vec2 uv=around(vec3(q.x,-1.,-q.y)); if(textureLod(uWater,uv,0.).r<.6) uv=around(vec3(p.x,-1.,-p.y)); sum+=photo(uv,gx,gy)*f.y; w2+=f.y*f.y; }
   return max(calm+(sum-calm)/sqrt(w2),calm*.25);
 }
 // The sea of the photograph, set in motion. Music only lights it up.
-vec3 sea(vec2 uv, vec2 p, float wet){
-  float r=length(p); vec3 still_=photo(uv); if(r>30.) return still_;
+vec3 sea(vec2 uv, vec2 p, float wet, vec2 gx, vec2 gy){
+  float r=length(p); vec3 still_=photo(uv,gx,gy); if(r>30.) return still_;
   float swell=sin(p.y*1.5+uTime*.75+.9*sin(p.x*.45))*uMove; vec2 way=vec2(.02,.085+.022*r)*uMove;
-  vec3 c=travel(p+vec2(0.,.030*swell),way,1.), calm=open(textureLod(uPhoto,uv,3.5).rgb); c=mix(still_,c,wet*(1.-smoothstep(16.,30.,r)));
+  vec3 c=travel(p+vec2(0.,.030*swell),way,gx,gy), calm=open(textureLod(uPhoto,uv,3.5).rgb); c=mix(still_,c,wet*(1.-smoothstep(16.,30.,r)));
   c*=1.+.10*swell*wet; c=mix(c,c*mix(vec3(1.),uSea,.85),wet);
   // Glints catch more sun with the beat; the water itself is not moved by it.
   c+=max(c-calm,0.)*wet*(-.42+(.65*uLevel+.35*uBass+.40*uHigh)*uGlow);
@@ -76,9 +78,9 @@ vec3 sea(vec2 uv, vec2 p, float wet){
 }
 // Shallow water of the same photograph, for the wave that runs over the sand: x along the shore, d out to sea.
 uniform sampler2D uShallow;
-vec3 shallows(vec2 p){
-  vec3 mean=textureLod(uShallow,vec2(.5),12.).rgb, sum=vec3(0.); float w2=0.;
-  for(int i=0;i<2;i++){ vec2 f=flowing(float(i)*.5), q=p+vec2(.01,.055)*uMove*f.x+float(i)*vec2(.71,.43); sum+=(texture(uShallow,q*1.55/vec2(${TILE[2].toFixed(2)},${TILE[3].toFixed(2)})).rgb-mean)*f.y; w2+=f.y*f.y; }
+vec3 shallows(vec2 p, vec2 gx, vec2 gy){
+  const vec2 k=1.55/vec2(${TILE[2].toFixed(2)},${TILE[3].toFixed(2)}); vec3 mean=textureLod(uShallow,vec2(.5),12.).rgb, sum=vec3(0.); float w2=0.;
+  for(int i=0;i<2;i++){ vec2 f=flowing(float(i)*.5), q=p+vec2(.01,.055)*uMove*f.x+float(i)*vec2(.71,.43); sum+=(textureGrad(uShallow,q*k,gx*k,gy*k).rgb-mean)*f.y; w2+=f.y*f.y; }
   // Brighter glints are gathered in, or the water would turn to milk.
   vec3 c=max(mean+sum/sqrt(w2),mean*.2); return c/(1.+.16*max(c/mean-1.,0.));
 }
@@ -100,7 +102,7 @@ float lobes(float x){ float s=pick(uSeed,x); return .20*(vnoise(vec2(x*.95+s*7.,
 float still(float x){ return edge(x)+.05-.075*uFront*(.75+.5*vnoise(vec2(x*.9+3.,uTime*.12)))+lobes(x)*.25; }
 `;
 
-const DOME = COMMON + `void main(){ if(uClear>.5) discard; vec2 uv=around(vAt); float wet=texture(uWater,uv).r; vec3 c=wet>.01?sea(uv,vAt.xz*vec2(1.,-1.)/max(.02,-vAt.y),wet):photo(uv); frag=vec4(c,1.); }`;
+const DOME = COMMON + `void main(){ if(uClear>.5) discard; vec2 uv=around(vAt), gx=dFdx(uv), gy=dFdy(uv); float wet=textureLod(uWater,uv,0.).r; vec3 c=wet>.01?sea(uv,vAt.xz*vec2(1.,-1.)/max(.02,-vAt.y),wet,gx,gy):photo(uv,gx,gy); frag=vec4(c,1.); }`;
 
 const GROUND = COMMON + SHORE + `
 uniform vec4 uRect; uniform float uDeep; uniform vec2 uSurge, uRush, uDry; uniform vec4 uBird; uniform float uWing, uLap;
@@ -115,8 +117,8 @@ float bubbles(vec2 p){
 void main(){
   vec2 p=vec2(vAt.x,-vAt.z), eye=vec2(uEye.x,-uEye.z); vec3 view=normalize(vec3(vAt.x,-1.,vAt.z)-uEye); float r=length(p);
   vec2 away=(p-eye)/(uEye.y+1.);                                              // how far a look slides for each step down
-  vec2 uv=around(vec3(p.x,-1.,-p.y)); float wetPhoto=texture(uWater,uv).r;
-  if(r>7.){ if(uClear>.5) discard; frag=vec4(wetPhoto>.01?sea(uv,p,wetPhoto):photo(uv),1.); return; }
+  vec2 uv=around(vec3(p.x,-1.,-p.y)); vec2 gx=dFdx(uv), gy=dFdy(uv), px=dFdx(p), py=dFdy(p); float wetPhoto=texture(uWater,uv).r;
+  if(r>7.){ if(uClear>.5) discard; frag=vec4(wetPhoto>.01?sea(uv,p,wetPhoto,gx,gy):photo(uv,gx,gy),1.); return; }
 
   /* The sheet of water that runs over the sand. */
   float line=front(p), gap=p.y-line, e_=.02; vec2 away_=vec2(gap-(p.y-front(p-vec2(e_,0.))),e_+front(p-vec2(0.,e_))-line)/e_; float in_=gap/max(1.,length(away_)), rush=pick(uRush,p.x), surge=pick(uSurge,bank(p)), own=1.-smoothstep(.10,.75,p.y-edge(p.x));
@@ -125,7 +127,7 @@ void main(){
   float depth=clamp(in_*.075,0.,.055)+.006*smoothstep(0.,.05,in_);
   // The water slides over the sand in one piece, together with what it carries.
   float slid=mix(2.1,uWetTo,max(uSurge.x,uSurge.y)); vec2 on=vec2(p.x,p.y-slid);
-  vec2 lean=(texture(uWaves,on*.42).xy+.6*texture(uWaves,on*.95+.37).xy-.8)*.9*uMove; float lip=(1.-smoothstep(0.,.045,in_))*cover;
+  vec2 lean=(textureGrad(uWaves,on*.42,px*.42,py*.42).xy+.6*textureGrad(uWaves,on*.95+.37,px*.95,py*.95).xy-.8)*.9*uMove; float lip=(1.-smoothstep(0.,.045,in_))*cover;
   lean+=vec2(0.,-.55*lip);
   vec2 q=p+(lean*.45+away*.35)*depth*cover*own;
 
@@ -145,9 +147,9 @@ void main(){
     float round=0.; for(int i=0;i<6;i++){ float a=float(i)*1.0472+shift*6.; round+=max(0.,dug(s+vec2(cos(a),sin(a))*.030)-low); }
     open_=1./(1.+round/6./.018);
   }
-  vec2 at=around(vec3(s.x,-1.,-s.y)); vec3 base=photo(at);
+  vec2 at=around(vec3(s.x,-1.,-s.y)); vec3 base=photo(at,gx,gy);
   // Very close the photograph ends: scanned sand adds the finest grain and its relief.
-  vec3 g1=texture(uGrain,s*1.15).rgb, g2=texture(uGrain,s.yx*2.9+.3).rgb; float closeBy=(1.-smoothstep(1.2,3.6,r))*(1.-wetPhoto);
+  vec3 g1=textureGrad(uGrain,s*1.15,px*1.15,py*1.15).rgb, g2=textureGrad(uGrain,s.yx*2.9+.3,px.yx*2.9,py.yx*2.9).rgb; float closeBy=(1.-smoothstep(1.2,3.6,r))*(1.-wetPhoto);
   base*=mix(1.,(g1.b/.50)*(g2.b/.50),closeBy*.35);
   float speck=h21(floor(s*900.)), size=vnoise(s*260.); base*=1.+closeBy*(.08*(speck-.5)+.10*(size-.5));
   vec2 tilt=slope*1.1-closeBy*((g1.rg-.5)*.45+(g2.rg-.5)*.35)+closeBy*(vec2(size,vnoise(s*260.+31.))-.5)*.16;
@@ -171,7 +173,7 @@ void main(){
     vec3 water=sand;
     if(cover>0.){
       // Real shallow water: thin at the front, where it only plays with the light on the sand, then deeper.
-      vec3 real=shallows(on), mean=textureLod(uShallow,vec2(.5),12.).rgb; real+=max(real-mean*1.4,0.)*(.5*uLevel+.3*uBass+.4*uHigh)*uGlow;
+      vec3 real=shallows(on,px,py), mean=textureLod(uShallow,vec2(.5),12.).rgb; real+=max(real-mean*1.4,0.)*(.5*uLevel+.3*uBass+.4*uHigh)*uGlow;
       vec3 light=clamp(real/max(mean,.02),.45,3.2); float deep_=smoothstep(.03,.75,in_)*own;
       water*=mix(vec3(1.),light,smoothstep(0.,.10,in_)*.55*own);
       // Sand lifted from the writing that has just collapsed.
@@ -182,7 +184,7 @@ void main(){
     }
     col=mix(sand,water,cover)+mirror*wet;
     // Foam from a photograph of sea foam: it thins out into lace.
-    vec2 f=vec2(p.x,on.y*.85)*.95; f+=.03*vec2(fbm(on*5.),fbm(on*5.+9.)); vec3 lace=vec3(texture(uFoam,f).r,texture(uFoam,f*2.3+.4).r,texture(uFoam,f+vec2(.006,.012)).r);
+    vec2 f=vec2(p.x,on.y*.85)*.95, fx=px*vec2(.95,.81), fy=py*vec2(.95,.81); f+=.03*vec2(fbm(on*5.),fbm(on*5.+9.)); vec3 lace=vec3(textureGrad(uFoam,f,fx,fy).r,textureGrad(uFoam,f*2.3+.4,fx*2.3,fy*2.3).r,textureGrad(uFoam,f+vec2(.006,.012),fx,fy).r);
     float body=clamp(lace.x*.72+lace.y*.42,0.,1.);
     float push=clamp(rush,0.,1.), lace_=exp(-max(in_,0.)/(.16+.34*push))*(.36+.44*push)+.16*exp(-max(in_,0.)/.9)*surge;
     float rim=smoothstep(.0,.008,in_)*(1.-smoothstep(.012,.03+.045*push+.03*vnoise(vec2(p.x*14.,3.)),in_))*mix(clamp(.35+.9*uLap,0.,1.),1.,smoothstep(.02,.25,surge));
@@ -192,7 +194,7 @@ void main(){
     col=mix(col,vec3(1.28,1.24,1.16)*(.62+.50*body+.25*(lace.x-lace.z)),foam*.94);
     // A thin shadow in front of the lip.
     col*=1.-.30*smoothstep(-.016,0.,in_)*(1.-cover)*own;
-    if(wetPhoto>.01){ vec3 live=sea(uv,p,wetPhoto); col=mix(live,col,own*(1.-wetPhoto*.0)); col=mix(col,live,wetPhoto*(1.-own*cover*.55)); }
+    if(wetPhoto>.01){ vec3 live=sea(uv,p,wetPhoto,gx,gy); col=mix(live,col,own*(1.-wetPhoto*.0)); col=mix(col,live,wetPhoto*(1.-own*cover*.55)); }
     // The sun comes and goes slowly with how full the music is.
     frag=vec4(col*(.94+.15*uLevel*uGlow),1.);
   } else {
