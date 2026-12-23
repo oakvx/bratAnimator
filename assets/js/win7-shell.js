@@ -21,7 +21,14 @@
         const editorMaximize = $("studioEditorMaximize");
         const showDesktopButton = $("studioShowDesktop");
         if (!desktop || !taskbar || !maximize) return null;
+        const phone = win.matchMedia?.("(max-width: 899px)");
         let minimizedEditor = false;
+        // A phone has no desktop behind the window: leaving it means going home.
+        function goHome() {
+            minimizedEditor = false;
+            restore();
+            win.BratStudio?.show("home");
+        }
         function isVisible() {
             return !body.classList.contains(MINIMIZED) && !body.classList.contains(CLOSED);
         }
@@ -59,10 +66,12 @@
             reflect();
         }
         function minimize() {
+            if (phone?.matches) { goHome(); return; }
             showDesktop();
             taskbar.focus();
         }
         function close() {
+            if (phone?.matches) { goHome(); return; }
             minimizedEditor = false;
             if (body.classList.contains("studio-editor-open")) win.BratStudio?.show("home");
             body.classList.remove(MINIMIZED);
@@ -132,6 +141,7 @@
         // Passive clock update; window/controls otherwise use event handlers.
         if (win.setInterval) win.setInterval(clock, 60000);
         win.addEventListener?.("brat:studio-view", reflect);
+        phone?.addEventListener?.("change", event => { if (event.matches && !isVisible()) restore(); });
         reflect();
         return Object.freeze({ restore, minimize, close, toggleMaximize, state: () => ({
             minimized: body.classList.contains(MINIMIZED),

@@ -152,7 +152,7 @@
             if (slow >= 10 && level < SIZES.length - 1) { level++; slow = 0; }
         }
 
-        function draw(ctx, width, height, time, { style, timeline, transparent = false, preview = false, demo = false } = {}) {
+        function draw(ctx, width, height, time, { style, timeline, transparent = false, preview = false, demo = false, demoTrack = null } = {}) {
             loadFonts();
             if (!demo) watch();
             const target = getRenderer();
@@ -171,7 +171,7 @@
                 }
                 return false;
             }
-            const signal = demo ? demoSignal(time, options.react) : Reactive.combine(track, cues, time, options.react);
+            const signal = demo && !demoTrack ? demoSignal(time, options.react) : demo ? Reactive.combine(demoTrack, cues, time, options.react) : Reactive.combine(track, cues, time, options.react);
             const scale = preview ? Math.min(1, SIZES[level] / Math.min(width, height)) : 1;
             const picture = target.render({ width: width * scale, height: height * scale, time, cues, signal, options, transparent });
             if (!picture) return false;

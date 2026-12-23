@@ -159,6 +159,7 @@
         document.body.classList.toggle("timeline-closed", !open);
         toggle.setAttribute("aria-expanded", String(open));
         $("timelineNote").hidden = open || clips > 0;
+        document.body.classList.toggle("timeline-empty", !clips);
         if (remember) { wanted = open ? "yes" : "no"; try { localStorage.setItem(KEY, wanted); } catch (_) { /* Same as above. */ } }
         if (open) window.BratTimelineUI?.render();
     }
@@ -167,6 +168,7 @@
         clips = clipCount();
         if (clips > before) setTimeline(true); // something just arrived: show it
         else if (!clips && before) setTimeline(wanted === "yes");
+        document.body.classList.toggle("timeline-empty", !clips);
         $("timelineNote").hidden = clips > 0 || toggle.getAttribute("aria-expanded") === "true";
     }
     toggle.addEventListener("click", () => setTimeline(toggle.getAttribute("aria-expanded") !== "true", true));

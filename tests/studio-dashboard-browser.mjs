@@ -33,7 +33,7 @@ const origin = "http://127.0.0.1:" + server.address().port;
 const browser = spawn(chrome, [
     "--headless=new", "--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu",
     "--no-first-run", "--no-default-browser-check", "--disable-background-networking",
-    "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank"
+    "--remote-debugging-port=0", "--window-size=1366,900", "--user-data-dir=" + profile, "about:blank"
 ], { stdio:"ignore" });
 
 let ws;

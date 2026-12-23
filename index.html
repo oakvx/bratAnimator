@@ -31,6 +31,7 @@
     <link rel="stylesheet" href="assets/css/win7-desktop-polish.css" />
     <link rel="stylesheet" href="assets/css/win7-editor.css" />
     <link rel="stylesheet" href="assets/css/studio-steps.css" />
+    <link rel="stylesheet" href="assets/css/phone.css" />
     <script>
         window.BratStudioShellEnabled = true;
         try {
@@ -304,6 +305,7 @@
     <script src="assets/js/kinetic.js" defer></script>
     <script src="assets/js/flow-lyrics.js" defer></script>
     <script src="assets/js/video-types.js" defer></script>
+    <script src="assets/js/demo-song.js" defer></script>
     <script src="assets/js/poster.js" defer></script>
     <script src="assets/js/reactive.js" defer></script>
     <script src="assets/js/scene3d.js" defer></script>
@@ -523,6 +525,7 @@
     <button id="studioTikTokDisconnect" type="button" hidden>Scollega TikTok</button>
   </div>
 </div>
+                <div class="studio-settings-card"><h3>Brat Animator</h3><div class="studio-settings-actions"><button id="studioSettingsAbout" type="button" data-i18n="menuAbout">Informazioni su Brat Animator</button></div></div>
             </div>
 
             <div id="studioFutureView" class="studio-view" hidden><div class="studio-future"><h2 id="studioFutureTitle">Informazioni</h2><p id="studioFutureText"></p><span id="studioFutureIcon" hidden>♫</span><button type="button" data-studio-view="home">Indietro</button></div></div>
@@ -1567,6 +1570,7 @@
                     <span id="stageCurrentTime" class="transport-time">0:00</span>
                     <input id="stageSeekInput" type="range" min="0" max="1000" value="0" step="1" aria-label="preview playhead" />
                     <span id="stageDuration" class="transport-time">0:00</span>
+                    <p id="demoNote" class="demo-note" hidden><span id="demoNoteText"></span> <button id="demoNoteBtn" type="button"></button></p>
                 </div>
                 <p id="stageSourceCredit" class="mini-copy" hidden></p>
             </div>

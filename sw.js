@@ -1,4 +1,4 @@
-const CACHE_NAME = "brat-animator-v47-credit";
+const CACHE_NAME = "brat-animator-v48-alive";
 const APP_ASSETS = [
   "./",
   "./index.html",
@@ -11,6 +11,7 @@ const APP_ASSETS = [
   "./assets/css/studio-win7.css",
   "./assets/css/win7-editor.css",
   "./assets/css/studio-steps.css",
+  "./assets/css/phone.css",
   "./assets/css/timeline-editor.css",
   "./assets/css/studio-aero-polish.css",
   "./assets/css/win7-boot.css",
@@ -45,6 +46,7 @@ const APP_ASSETS = [
   "./assets/js/scene3d-view.js",
   "./assets/js/flow-lyrics.js",
   "./assets/js/video-types.js",
+  "./assets/js/demo-song.js",
   "./assets/fonts/scene3d/Unbounded-Latin.woff2",
   "./assets/fonts/scene3d/Unbounded-Cyrillic.woff2",
   "./assets/fonts/scene3d/Anton-Latin.woff2",

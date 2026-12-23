@@ -217,7 +217,8 @@ try {
         await page.evaluate(() => { document.getElementById('undoBtn').click(); BratStudio.show('sounds'); });
         assert.equal(await page.locator('#studioSoundPlayerbar').isVisible(), false,
             'Sound Hub must not show its player until an audio track is selected');
-        await page.locator('#tutorialWindowClose').click();
+        // phones show a plain card: its own Close button, no title bar
+        await page.locator('#tutorialWindowClose:visible, #tutorialSkipBtn:visible').first().click();
         assert.equal(await page.locator('#tutorialOverlay').isVisible(), false);
         // Explorer-style empty state must have working, discoverable controls.
         const emptyImport = page.locator('.studio-sound-empty-primary');

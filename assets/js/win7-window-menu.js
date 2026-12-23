@@ -154,6 +154,7 @@
                 run("new");
             }
         });
+        $("studioSettingsAbout")?.addEventListener("click", () => run("about"));
         $("studioAboutClose")?.addEventListener("click", () => { $("studioAboutDialog").hidden = true; });
         $("studioAboutDialog")?.addEventListener("click", event => {
             if (event.target === $("studioAboutDialog")) $("studioAboutDialog").hidden = true;

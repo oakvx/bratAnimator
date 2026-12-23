@@ -1,5 +1,5 @@
 /* The four steps, the gallery of types and the home page.
- * Loaded last. The window comes from 7.css; inside, the look is the Windows 7
+ * The window comes from 7.css; inside, the look is the Windows 7
  * wizard: white page, blue titles, one decision at a time, buttons at the bottom.
  */
 :root {
@@ -205,33 +205,9 @@ body.timeline-closed #studioTimelineDock .studio-tl-toolbar > :not(.studio-tl-ti
 #studioDashboard .studio-dashboard-head p { font-size:12px; }
 body.studio-dashboard-open:has(#studioHomeView:not([hidden])) #studioDashboard .studio-dashboard-head { padding-block:8px; border-bottom:1px solid var(--step-line); }
 
-/* ---------- phone ---------- */
-@media (max-width:899px) {
-  :root { --step-text:14px; --step-small:13px; }
-  #studioEditorChrome .editor-toolbar > .editor-menubar { display:none; }
-  body.editor-menu-open #studioEditorChrome .editor-toolbar > .editor-menubar { display:block; background:#fff; }
-  #studioEditorChrome .editor-toolbar > button { flex:0 0 auto; min-height:40px; padding-inline:10px; }
-  #studioEditorChrome .editor-toolbar > [data-editor-action="export"] { margin-left:auto; }
-  #studioEditorChrome .editor-toolbar > :is(#undoBtn,#redoBtn) { min-width:44px; }
-  #studioEditorChrome .editor-toolbar > :is(#undoBtn,#redoBtn) [data-i18n] { display:none; }
-  #studioEditorChrome .editor-tabs button { min-height:54px; padding:6px 2px; }
-  #studioEditorChrome .editor-tab-strip { padding:0; }
-  #studioEditorChrome .editor-tabs button { border-bottom:0; border-top:3px solid transparent; }
-  #studioEditorChrome .editor-tabs button[aria-selected="true"] { border-top-color:var(--brat); }
-  #studioEditorChrome .editor-section { margin:0; padding:12px 14px 16px; }
-  #studioEditorChrome .step-footer { position:static; margin-top:0; }
-  #studioEditorChrome .stage-shapes button { min-height:34px; padding-inline:8px; }
-  .studio-tl-note { display:none; }
-  #editCanvasBtn [data-i18n] { display:none; }
-}
-@media (max-width:899px) {
-  #studioDashboard .studio-home { padding:14px 12px 24px; }
-  #studioDashboard .home-heading h2 { font-size:21px; }
-  #studioDashboard .type-grid { grid-template-columns:repeat(auto-fill,minmax(146px,1fr)); gap:16px 12px; }
-  #studioDashboard .type-genres { flex-wrap:nowrap; margin-inline:-12px; padding:2px 12px 6px; overflow-x:auto; scrollbar-width:none; }
-  #studioDashboard .type-genres .type-genre { flex:0 0 auto; min-height:38px; }
-  #studioEditorChrome .type-genres { flex-wrap:nowrap; margin-inline:-14px; padding:2px 14px 6px; overflow-x:auto; scrollbar-width:none; }
-  #studioEditorChrome .type-genres .type-genre { flex:0 0 auto; min-height:36px; }
-}
-@media (max-width:420px) { #studioEditorChrome .stage-shapes button { gap:5px; padding-inline:6px; } }
+/* ---------- the sample in the preview: what it is, and what comes next ---------- */
+.demo-note { display:flex; flex:1 1 auto; align-items:center; justify-content:flex-end; gap:4px 12px; min-width:0; margin:0; color:#4b5660; font-size:var(--step-text); }
+.demo-note[hidden] { display:none; }
+.stage-transport[data-demo] > :is(#stageRestartBtn,input,.transport-time) { display:none; }
+
 @media (prefers-reduced-motion:reduce) { #panel .step-more > summary::before { transition:none; } }
