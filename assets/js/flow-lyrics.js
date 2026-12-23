@@ -143,7 +143,9 @@
             }
         };
         const letters = Array.from(token.text);
-        const held = live && look.glow > 0 && length >= LONG_NOTE && letters.length > 1 && letters.length <= 14;
+        // Emoji, accents typed apart and joined scripts must not be taken to pieces.
+        const whole = /\p{Extended_Pictographic}|\p{M}|[\u0590-\u08ff]/u.test(token.text);
+        const held = live && look.glow > 0 && length >= LONG_NOTE && letters.length > 1 && letters.length <= 14 && !whole;
         if (held) {
             // A held note swells letter by letter, like a wave, and shines.
             const power = Math.min(1, 0.45 + (length - LONG_NOTE) * 0.4), step = length / (letters.length + 2);

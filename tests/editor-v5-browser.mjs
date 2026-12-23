@@ -130,6 +130,52 @@ try {
         }
         return 'ok';
     }));
+    await test('the Style step shows a general control only where it changes the picture', () => evaluate(async () => {
+        BratStudio.show('editor');
+        lyricsInput.value = '[00:00.50] stanotte resto qui con te\n[00:02.50] le luci si accendono piano\n[00:04.60] balliamo ancora\n[00:06.50] fino a domani';
+        rebuildTimelineFromCurrentInputs();
+        const changes = {
+            blurInput: { blur: 4 }, verticalPositionInput: { verticalPosition: 0.2 }, stretchInput: { stretch: 1.4 }, letterSpacingInput: { letterSpacing: 12 }, lineSpacingInput: { lineSpacing: 1.4 },
+            backgroundFillTypeSelect: { backgroundFill: { type: 'linear', color2: '#00ffff', angle: 90 } }, colorSwapEnabledCheckbox: look => ({ colorSwap: { enabled: !look.colorSwap.enabled, unit: 'line', interval: 1 } }),
+            fontFamilySelect: { fontFamily: 'Georgia, serif' }
+        };
+        const picture = () => [2.95, 3.2, 4.9].map(time => {
+            renderPreviewAt(time);
+            const pixels = previewCanvas.getContext('2d').getImageData(0, 0, previewCanvas.width, previewCanvas.height).data;
+            let sum = 0;
+            for (let i = 0; i < pixels.length; i += 4) sum = (sum * 31 + pixels[i] * 7 + pixels[i + 1] * 3 + pixels[i + 2]) | 0;
+            return sum;
+        }).join();
+        const wrong = [];
+        for (const type of ['brat', 'elastic', 'cinematic', 'karaoke', 'collage', 'poster', 'words']) {
+            applyVideoType(type, {});
+            BratEditorNav.openTab('style');
+            document.querySelectorAll('#panel .editor-section.active details').forEach(node => { node.open = true; });
+            await document.fonts.ready;
+            await new Promise(resolve => setTimeout(resolve, 250));
+            const look = structuredClone(state.style), before = picture();
+            auditAssert(picture() === before, type + ' does not repeat');
+            for (const [id, change] of Object.entries(changes)) {
+                const visible = document.getElementById(id).getClientRects().length > 0;
+                writeStyleControls({ ...structuredClone(look), ...(typeof change === 'function' ? change(look) : change) }, state.animationMode);
+                if ((picture() !== before) !== visible) wrong.push(type + ' ' + id + (visible ? ' does nothing' : ' is hidden but works'));
+            }
+            writeStyleControls(look, state.animationMode);
+        }
+        auditAssert(!wrong.length, wrong.join(' · '));
+        return 'ok';
+    }));
+    await test('the car scene shows how to credit its author, the others do not', () => evaluate(async () => {
+        const credit = document.getElementById('sceneCredit');
+        for (const [type, shown] of [['drive', true], ['city', false], ['brat', false]]) {
+            applyVideoType(type, {});
+            BratEditorNav.openTab('style');
+            await new Promise(resolve => setTimeout(resolve, 60));
+            auditAssert(credit.getClientRects().length > 0 === shown, type);
+        }
+        auditAssert(/Eric Chadwick.*CC BY 4\.0/.test(credit.textContent), credit.textContent);
+        return 'ok';
+    }));
     await test('menubar keys stay inside the menu and arrows walk the submenu', () => evaluate(() => {
         const key = (target, k) => target.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k === ' ' ? 'Space' : k, bubbles: true, cancelable: true }));
         const file = document.querySelector('#editorMenuBar > [aria-haspopup="true"]');

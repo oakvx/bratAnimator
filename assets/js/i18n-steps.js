@@ -187,6 +187,11 @@
         optSceneHelp: ["Bass, voice, highs and beats move the scene. Without a song it follows the words.", "Bassi, voce, acuti e colpi muovono la scena. Senza canzone segue le parole.", "Бас, голос, верха и удары двигают сцену. Без песни она следует за словами.", "低音、人声、高音和节拍带动场景；没有歌曲时跟随歌词。"],
         optNoGpu: ["This browser has no 3D graphics, so the video shows plain text. Turn on hardware acceleration or try another browser.", "Questo browser non ha la grafica 3D: il video mostra solo il testo. Attiva l'accelerazione hardware o prova un altro browser.", "В этом браузере нет 3D-графики, поэтому видео показывает только текст. Включите аппаратное ускорение или попробуйте другой браузер.", "此浏览器没有 3D 图形，视频只显示文字。请开启硬件加速或换个浏览器。"],
         optSlash: ["Type \" / \" inside a line to start a new row.", "Scrivi \" / \" dentro una riga per andare a capo.", "Напишите « / » внутри строки, чтобы начать новый ряд.", "在一行里写“ / ”即可换行。"],
+        carCredit: ["The car is a free model whose author asks to be named. When you publish the video, add:", "L'auto è un modello gratuito il cui autore chiede di essere citato. Quando pubblichi il video, aggiungi:", "Автомобиль — бесплатная модель, автор просит указывать его имя. При публикации видео добавьте:", "汽车是免费模型，作者要求署名。发布视频时请加上："],
+        carCreditCopy: ["Copy", "Copia", "Копировать", "复制"],
+        carCreditCopied: ["Copied", "Copiato", "Скопировано", "已复制"],
+        aboutModels: ["The 3D scenes use free models by Poly Haven, KayKit and Eric Chadwick / Darmstadt Graphics Group (car, CC BY 4.0, simplified).", "Le scene 3D usano modelli gratuiti di Poly Haven, KayKit ed Eric Chadwick / Darmstadt Graphics Group (auto, CC BY 4.0, semplificata).", "В 3D-сценах использованы бесплатные модели Poly Haven, KayKit и Эрика Чедвика / Darmstadt Graphics Group (автомобиль, CC BY 4.0, упрощён).", "3D 场景使用了 Poly Haven、KayKit 以及 Eric Chadwick / Darmstadt Graphics Group（汽车，CC BY 4.0，已简化）的免费模型。"],
+        aboutCredits: ["Models and licences", "Modelli e licenze", "Модели и лицензии", "模型与许可"],
         // guided tour
         tourName: ["Guided tour", "Guida introduttiva", "Знакомство", "新手引导"],
         tourKeys: ["← → to move · Esc to leave · F1 to open it again", "← → per spostarti · Esc per uscire · F1 per riaprirla", "← → листать · Esc закрыть · F1 открыть снова", "← → 切换 · Esc 退出 · F1 重新打开"],

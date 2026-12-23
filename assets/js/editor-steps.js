@@ -49,7 +49,7 @@
         for (const chip of palettes.children) chip.setAttribute("aria-pressed", String(chip.dataset.colours === chosen));
     }
 
-    // Which general controls change the picture of each kind (measured, see tests/editor-v5-browser.mjs).
+    // Which general controls change the picture of each kind (checked by drawing, in tests/editor-v5-browser.mjs).
     const EFFECT = {
         blurInput: ["brat", "music", "beautiful"], verticalPositionInput: ["brat", "kinetic", "poster", "scene3d"], stretchInput: ["brat"],
         letterSpacingInput: ["brat", "music"], lineSpacingInput: ["brat"], backgroundFillTypeSelect: ["brat", "music", "beautiful", "kinetic"],
@@ -75,6 +75,7 @@
         $("entranceSettings").hidden = mode !== "brat";
         $("editCanvasBtn").hidden = mode !== "brat";
         $("sceneAccentField").hidden = !scene;
+        $("sceneCredit").hidden = !scene || state.style.scene3dScene !== "drive";
         $("secondColourField").hidden = scene || fill === "solid";
         for (const [id, modes] of Object.entries(EFFECT)) $(id).closest("fieldset.effect-setting, label").hidden = !modes.includes(mode);
         const font = fontMatters(mode);
@@ -87,6 +88,13 @@
         gallery.refresh();
         window.dispatchEvent(new Event("brat:style-shown"));
     }
+
+    $("sceneCreditCopy").addEventListener("click", async event => {
+        const button = event.currentTarget;
+        if (!await copyText($("sceneCreditText").textContent).catch(() => false)) return;
+        button.textContent = say("carCreditCopied");
+        setTimeout(() => { button.textContent = say("carCreditCopy"); }, 1600);
+    });
 
     // ---- 2 · Words that have no times yet
     function syncWords() {
