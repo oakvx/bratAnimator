@@ -3440,10 +3440,12 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 const last = state.tapSync.stamps.at(-1) ?? 0;
                 state.tapSync.stamps.push(last + 2);
             }
-            lyricsInput.value = state.tapSync.lines.map((line, index) => `${secondsToTag(state.tapSync.stamps[index])} ${line}`).join("\n");
+            commitProjectChange("tap sync", () => {
+                lyricsInput.value = state.tapSync.lines.map((line, index) => `${secondsToTag(state.tapSync.stamps[index])} ${line}`).join("\n");
+                rebuildTimelineFromCurrentInputs();
+            });
             state.tapSync.active = false;
             tapSyncStatus.textContent = "LRC generated from tap sync";
-            rebuildTimelineFromCurrentInputs();
             updateMeta();
             renderLrcRows();
             renderTimeline();
@@ -3882,10 +3884,12 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             ];
             const picked = starters[Math.floor(Math.random() * starters.length)];
             const start = 1.2 + Math.random() * 1.4;
-            lyricsInput.value = picked
-                .map((line, index) => `${secondsToTag(start + index * (2.15 + index * 0.18))} ${line}`)
-                .join("\n");
-            rebuildTimelineFromCurrentInputs();
+            commitProjectChange("example words", () => {
+                lyricsInput.value = picked
+                    .map((line, index) => `${secondsToTag(start + index * (2.15 + index * 0.18))} ${line}`)
+                    .join("\n");
+                rebuildTimelineFromCurrentInputs();
+            });
             updateMeta();
             renderLrcRows();
             renderTimeline();
@@ -4173,13 +4177,15 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
 
         function applyImportedLyrics(result, item = null) {
             stopPlayback(false);
-            lyricsInput.value = result.lyrics;
-            state.lyricRows = result.rows ? BratCore.reconcileLyricRows(result.rows) : [];
-            state.selectedSong = null;
-            state.metadata = { trackName: "", artistName: "", albumName: "", duration: 0, source: "", sourceUrl: "", ...result.metadata };
-            if (item) setMetadataFromLrclibItem(item);
+            commitProjectChange("import lyrics", () => {
+                lyricsInput.value = result.lyrics;
+                state.lyricRows = result.rows ? BratCore.reconcileLyricRows(result.rows) : [];
+                state.selectedSong = null;
+                state.metadata = { trackName: "", artistName: "", albumName: "", duration: 0, source: "", sourceUrl: "", ...result.metadata };
+                if (item) setMetadataFromLrclibItem(item);
+                rebuildTimelineFromCurrentInputs();
+            });
             if (lyricsImportStatus) lyricsImportStatus.textContent = `${result.format.toUpperCase()} · ${result.nativeWordCount} ${translateUi("nativeWordTiming", "words with original start/end times")}`;
-            rebuildTimelineFromCurrentInputs();
             updateMeta();
             updateExportEstimate();
             renderLrcRows();
@@ -4624,9 +4630,11 @@ async function updateExportEstimate() {
         });
 
         loadDemoBtn.addEventListener("click", () => {
-            lyricsInput.value = demoLyrics;
+            commitProjectChange("demo lyrics", () => {
+                lyricsInput.value = demoLyrics;
+                rebuildTimelineFromCurrentInputs();
+            });
             updateMeta();
-            rebuildTimelineFromCurrentInputs();
             renderLrcRows();
             renderTimeline();
             updateExportEstimate();
@@ -4838,7 +4846,7 @@ async function updateExportEstimate() {
             gradientColorInput.value = event.target.value;
             gradientColorInput.dispatchEvent(new Event("input", { bubbles: true }));
         });
-        randomStyleBtn?.addEventListener("click", randomizeStyle);
+        randomStyleBtn?.addEventListener("click", () => commitProjectChange("random style", randomizeStyle));
         textSizeDecreaseBtn?.addEventListener("click", () => setTextSize(Number(fontScaleInput.value) - 5));
         textSizeIncreaseBtn?.addEventListener("click", () => setTextSize(Number(fontScaleInput.value) + 5));
         document.querySelectorAll("[data-text-size]").forEach((button) => {
@@ -5961,7 +5969,6 @@ async function updateExportEstimate() {
     const autoContrastBtn = document.getElementById('autoContrastBtn');
     const contrastRatio = document.getElementById('contrastRatio');
     const contrastStatus = document.getElementById('contrastStatus');
-    const stageFormatLabel = document.getElementById('stageFormatLabel');
     const stageZoomOutBtn = document.getElementById('stageZoomOutBtn');
     const stageZoomInBtn = document.getElementById('stageZoomInBtn');
     const stageZoomValue = document.getElementById('stageZoomValue');
@@ -6044,11 +6051,6 @@ async function updateExportEstimate() {
         updateContrastBadge();
     }
 
-    function updateStageFormatLabel() {
-        const dims = getExportDimensions();
-        if (stageFormatLabel) stageFormatLabel.textContent = `${dims.width} × ${dims.height}`;
-    }
-
     function updateZoomLabel() {
         if (!previewZoomInput || !stageZoomValue) return;
         stageZoomValue.textContent = `${previewZoomInput.value}%`;
@@ -6099,7 +6101,6 @@ async function updateExportEstimate() {
     const updateMetaBeforeStudio = updateMeta;
     updateMeta = function updateMetaWithStudio() {
         updateMetaBeforeStudio();
-        updateStageFormatLabel();
         updateStageTransport();
     };
 
@@ -6134,11 +6135,6 @@ async function updateExportEstimate() {
     });
     previewZoomInput?.addEventListener('input', updateZoomLabel);
 
-    [lyricsInput, startFromZeroCheckbox, useAudioTimingCheckbox, formatPresetSelect, exportSizeSelect, exportFpsSelect].forEach((control) => {
-        control?.addEventListener('input', updateStageFormatLabel);
-        control?.addEventListener('change', updateStageFormatLabel);
-    });
-
     document.querySelectorAll('.editor-tab').forEach((tab, tabIndex, tabs) => {
         tab.addEventListener('keydown', (event) => {
             if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
@@ -6160,6 +6156,5 @@ async function updateExportEstimate() {
 
     updateContrastBadge();
     updateZoomLabel();
-    updateStageFormatLabel();
     updateStageTransport();
 })();

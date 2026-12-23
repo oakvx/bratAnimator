@@ -188,7 +188,6 @@ try {
         await page.waitForFunction(() => window.BratBoot && !window.BratBoot.isVisible());
         assert.equal(await page.locator('#studioBoot').isVisible(), false);
         assert.equal(await page.locator('#studioMainWindow.window.glass.active').isVisible(), true);
-        assert.equal(await page.locator('#studioAddressCurrent').textContent(), 'Home');
         // The home page asks one question; a card opens the editor already set up.
         assert.equal(await page.locator('#homeGallery .type-card').count(), 20);
         await page.locator('#homeGallery .type-genre[data-genre="rock"]').click();
@@ -197,7 +196,7 @@ try {
         await page.waitForFunction(() => window.BratStudio.getView() === 'editor' && document.getElementById('lyricsDisplayModeSelect').value === 'kinetic');
         assert.equal(await page.locator('#formatPresetSelect').inputValue(), 'vertical');
         await page.evaluate(() => { BratEditorNav.openTab('tracks'); });
-        assert.equal(await page.locator('#section-tracks').isVisible(), true);
+        assert.equal(await page.locator('#panel [data-part="tracks"]').isVisible(), true);
         await page.evaluate(() => { applyVideoType('brat', { format: true }); BratStudio.show('home'); });
         assert.equal(await page.locator('.studio-seo-intro').count(), 0, 'Promotional free editor banner must not return');
         assert.ok(!(await page.locator('#studioHomeView').innerText()).includes('Free Brat Video Editor Online'));
@@ -286,18 +285,20 @@ try {
                 portableExport: document.getElementById('exportProjectBtn').closest('.editor-section')?.dataset.editorTab,
                 safeZones: document.getElementById('safeZonesCheckbox').closest('.editor-section')?.dataset.editorTab
             },
-            strayClipHeadings: [...document.querySelectorAll('#section-tracks > .section-title')].length,
-            strayExportNotes: document.querySelectorAll('#section-export > .pill-note').length,
+            // What has no place in the four steps is a duplicate of a button elsewhere.
+            leftOver: [...document.querySelectorAll('#panelParts :is(button, input, select, textarea)')].map(node => node.id).filter(Boolean),
+            leftOverVisible: document.getElementById('panelParts').getClientRects().length,
             duplicateIds: [...document.querySelectorAll('[id]')].map(n => n.id)
                 .filter((id, index, ids) => ids.indexOf(id) !== index)
         }));
         assert.equal(architecture.groupsReady, true);
         assert.deepEqual(architecture.order, tabs, 'Navigation must match the editor workflow');
         assert.deepEqual(architecture.moved, {
-            clearProject: 'export', portableExport: 'export', safeZones: 'export'
+            clearProject: 'export', portableExport: 'export', safeZones: 'style'
         });
-        assert.ok(architecture.strayClipHeadings <= 1);
-        assert.equal(architecture.strayExportNotes, 0);
+        assert.deepEqual(architecture.leftOver, ['startBtn', 'playPauseBtn', 'restartBtn', 'resetBtn', 'lyricsDisplayModeSelect',
+            'fullscreenBtn', 'canvasFullscreenBtn', 'sidebarExportProjectBtn', 'sidebarClearSavedBtn']);
+        assert.equal(architecture.leftOverVisible, 0);
         assert.deepEqual(architecture.duplicateIds, []);
         console.log('EDITOR IA ' + viewport.name + ': ' + JSON.stringify(architecture));
         for (const name of tabs) {
@@ -310,7 +311,7 @@ try {
                 const actives = [...document.querySelectorAll('.editor-section.active')];
                 const nodes = actives.flatMap(node => [...node.querySelectorAll('input, select, textarea, button')]).filter(n => {
                     const r = n.getBoundingClientRect(), style = getComputedStyle(n);
-                    return r.width > 0 && r.height > 0 && style.visibility !== 'hidden' && style.display !== 'none';
+                    return r.width > 1 && r.height > 1 && style.visibility !== 'hidden' && style.display !== 'none';
                 });
                 const overflow = nodes.filter(n => {
                     const box = n.getBoundingClientRect(), sectionBox = active.getBoundingClientRect();
@@ -397,9 +398,9 @@ try {
         const at = () => page.evaluate(id => window.BratMultitrackHost.snapshot().tracks
             .flatMap(track => track.clips).find(clip => clip.id === id)?.start, imageId);
         assert.ok(Math.abs((await at()) - 3) < .08, 'Drag did not move clip from 1s to 3s');
-        await page.locator('#studioTlUndo').click();
+        await page.locator('#undoBtn').click();
         assert.equal(await at(), 1, 'Undo failed to restore timeline clip');
-        await page.locator('#studioTlRedo').click();
+        await page.locator('#redoBtn').click();
         assert.ok(Math.abs((await at()) - 3) < .08, 'Redo failed to replay drag');
         const zoomBefore = Number(await page.locator('#studioTlZoom').inputValue());
         await page.locator('#studioTlZoomIn').click();

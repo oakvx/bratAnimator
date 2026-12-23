@@ -397,7 +397,7 @@ try {
         }));
         const screenshot = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
         await writeFile(path.join(artifacts, `${label}.png`), Buffer.from(screenshot.data, 'base64'));
-        await evaluate(() => document.getElementById('timingSpeedInput').scrollIntoView({ block: 'center', behavior: 'instant' }));
+        await evaluate(() => { const input = document.getElementById('timingSpeedInput'); input.closest('details').open = true; input.scrollIntoView({ block: 'center', behavior: 'instant' }); });
         await new Promise(resolve => setTimeout(resolve, 100));
         await test(`${label} timing speed control is visible`, () => evaluate(() => {
             const input = document.getElementById('timingSpeedInput');

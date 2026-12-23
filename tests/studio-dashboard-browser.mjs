@@ -192,7 +192,7 @@ try {
     // Hidden editor shortcuts must never export while browsing the dashboard.
     await evaluate("window.__hiddenExportClicks=0; document.getElementById('exportVideoBtn').addEventListener('click', () => window.__hiddenExportClicks++); document.dispatchEvent(new KeyboardEvent('keydown',{key:'e',bubbles:true,cancelable:true}))");
     assert.equal(await evaluate("window.__hiddenExportClicks"),0);
-    await evaluate("document.getElementById('studioContinue').click()");
+    await evaluate("window.BratStudio.show('editor')");
     await until("document.body.classList.contains('studio-editor-open')");
     assert.equal(await evaluate("document.getElementById('permissionNotice').classList.contains('hidden')"),false);
     await evaluate("document.getElementById('permissionNoticeAckBtn').click()");
@@ -213,7 +213,7 @@ try {
     await until("Boolean(window.BratMultitrackHost && window.BratMultitrackUI)");
     assert.equal(await evaluate("window.BratEditorWorkspace.snapshot().multitrack.tracks.length"),4);
     await evaluate("BratEditorNav.openTab('tracks')");
-    assert.equal(await evaluate("document.getElementById('section-tracks').classList.contains('active')"),true);
+    assert.equal(await evaluate("document.querySelector('#panel [data-part=tracks]').getClientRects().length > 0"),true);
     await evaluate("document.getElementById('mtTrackType').value='overlay';document.getElementById('mtAddTrack').click()");
     assert.equal(await evaluate("window.BratMultitrackHost.snapshot().tracks.length"),5);
     await evaluate("document.getElementById('mtTrackName').value='Upper thirds';document.getElementById('mtRenameTrack').click()");
@@ -315,7 +315,7 @@ try {
     assert.equal(await evaluate("document.body.classList.contains('studio-editor-open')"),true);
     await evaluate("document.querySelector('[data-studio-view=\"projects\"]').click()");
     await until("document.body.classList.contains('studio-dashboard-open')");
-    await evaluate("document.querySelector('[data-studio-view=\"editor\"]').click()");
+    await evaluate("window.BratStudio.show('editor')");
     await until("document.body.classList.contains('studio-editor-open')");
     await send("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:true});
     await new Promise(resolve=>setTimeout(resolve,300));

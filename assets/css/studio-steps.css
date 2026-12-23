@@ -197,7 +197,7 @@ body.studio-dashboard-open:has(#studioHomeView:not([hidden])) #studioDashboard .
   :root { --step-text:14px; --step-small:13px; }
   #studioEditorChrome .editor-toolbar > .editor-menubar { display:none; }
   body.editor-menu-open #studioEditorChrome .editor-toolbar > .editor-menubar { display:block; background:#fff; }
-  #studioEditorChrome .editor-toolbar > button { flex:0 1 auto; }
+  #studioEditorChrome .editor-toolbar > button { flex:0 0 auto; min-height:40px; padding-inline:10px; }
   #studioEditorChrome .editor-toolbar > [data-editor-action="export"] { margin-left:auto; }
   #studioEditorChrome .editor-toolbar > :is(#undoBtn,#redoBtn) { min-width:44px; }
   #studioEditorChrome .editor-toolbar > :is(#undoBtn,#redoBtn) [data-i18n] { display:none; }
