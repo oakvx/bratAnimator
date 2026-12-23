@@ -18,7 +18,7 @@ const FPS = 24, BLEND = 10, SHAPES = { wide: [1280, 720], tall: [720, 810] };
 const FILMS = {
     campfire: { lines: ["stanotte resto qui con te", "le luci si accendono piano"], still: 0.72, crf: 27 },
     stretch: { lines: ["non dormo mai di lunedì", "la mia città non chiude mai"], still: 0.62, crf: 25 },
-    beach: { lines: ["scrivilo sulla sabbia", "il mare lo sa già"], still: 0.8, crf: 30 },
+    beach: { lines: ["scrivilo sulla sabbia", "il mare lo sa già"], still: 0.6, crf: 30 },
     cellar: { lines: ["alza il volume e salta", "non torno a casa stasera"], still: 0.8, crf: 28 },
     pond: { lines: ["le parole cadono", "piano nell'acqua chiara"], still: 0.72, crf: 29 },
     drive: { lines: ["andiamo via da qui", "finché c'è strada"], still: 0.3, crf: 30 },
