@@ -76,7 +76,7 @@
         { id: "cutout", kind: "drawn", genres: ["rock", "indie"], format: "vertical", animation: "word", style: scene("cutout", "#e8c11c", "#1b1b1b", "#e0262e", { scene3dWords: "line" }),
             text: { en: ["Cut-out letters", "Letters snipped from newspapers, like a punk flyer."], it: ["Ritagli", "Lettere ritagliate dai giornali, come un volantino punk."],
                 ru: ["Вырезки", "Буквы, вырезанные из газет, как панк-листовка."], zh: ["剪报", "从报纸上剪下的字母，像朋克传单。"] } },
-        { id: "glass", kind: "scene", genres: ["slow", "indie", "rap", "songs"], format: "vertical", animation: "line", style: scene("glass", "#16283f", "#f3f6fa", "#ffb35c", calm),
+        { id: "glass", kind: "scene", genres: ["slow", "indie", "rap", "songs"], format: "vertical", animation: "line", style: scene("glass", "#6f849b", "#0f1826", "#ffb35c", calm),
             text: { en: ["Foggy window", "Words drawn with a finger on the glass, with the rain and the city behind."], it: ["Vetro appannato", "Parole scritte col dito sul vetro, con la pioggia e la città dietro."],
                 ru: ["Запотевшее окно", "Слова пальцем по стеклу, за ним дождь и город."], zh: ["起雾的窗", "手指在玻璃上写字，窗外是雨和城市。"] } },
         { id: "poster", kind: "flat", genres: ["indie", "songs", "pop"], format: "classic", animation: "word",

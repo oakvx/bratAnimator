@@ -27,10 +27,9 @@ touches words, song, photos or timeline.
 
 | Kind | Types |
 | --- | --- |
-| 3D with models (`assets/js/stage/`) | campfire, pond, turntable, silk, punk cellar, night drive, beach |
+| 3D with models (`assets/js/stage/`) | campfire, pond, turntable, silk, punk cellar, night drive, beach, foggy window |
 | 3D by shaders (`scene3d-scenes.js`, `scene3d-moods.js`) | liquid chrome, light tunnel, particles, ferrofluid, equalizer city, flying windows, gulf |
 | Only type on a canvas (`assets/js/flat/`) | giant words, cut-out letters, handwritten, echo, falling letters, seventies, halftone, magazine, jazz sleeve |
-| Drawn window (`assets/js/flat/glass.js`) | foggy window |
 | Typographic, older modes | Cinematic, Brat, Kinetic Collage, Poster, Karaoke, Words, Elastic |
 
 The gallery previews in `assets/types/` are real renders, made by
@@ -64,7 +63,21 @@ moves inside its outline; each wave carries a foam photograph. Where the water
 arrives the grooves fill up, fall in and leave smooth wet sand, row by row and
 never before a word has been sung. Lines alternate between two stretches of
 sand, so the next one is written on the dry side. Shell and starfish are museum
-scans.
+scans. The moving water is the photograph too: two copies of it slide towards
+the shore and take turns, so nothing is bent out of shape and nothing shakes.
+The music only lights up the sun and the glints; it never moves the water.
+
+### The foggy window
+
+`assets/js/stage/glass.js` looks at a 360° photograph of a city at night through
+a lens focused on the pane, so every light is a disc
+(`scripts/pack_night.py`). The lights are kept in three groups that breathe with
+the bass, the voices and the highs. `rain.js` works out the water: drops settle,
+grow, join, let go in fits and starts and leave a wet track that fogs up again.
+Each drop bends the light and shows the city upside down. A sung word is wiped
+in the fog from left to right; the water pushed aside stays in beads on its
+edges and runs down from the feet of the letters. In the *Transparent*
+background only the words and their water are drawn.
 
 ## How a scene hears the music
 

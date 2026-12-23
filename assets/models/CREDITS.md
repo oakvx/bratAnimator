@@ -36,6 +36,7 @@ The Style step of the editor shows this line with a Copy button.
 | `../textures/concrete-*` | `brushed_concrete` | [Poly Haven](https://polyhaven.com/textures) |
 | `../textures/parquet-*` | `wood_floor` | [Poly Haven](https://polyhaven.com/textures) |
 | `beach.hdr`, `../textures/beach.webp`, `../textures/beach-near.webp`, `../textures/beach-water.webp` | Secluded Beach, by Greg Zaal | [Poly Haven](https://polyhaven.com/a/secluded_beach) |
+| `../textures/night.webp`, `../textures/night-one.webp`, `../textures/night-two.webp`, `../textures/night-around.webp` | Shanghai Bund, by Greg Zaal | [Poly Haven](https://polyhaven.com/a/shanghai_bund) |
 | `../textures/beach-grain.webp` | Damp Beach Sand | [Poly Haven](https://polyhaven.com/textures) |
 | `seashell.glb` | *Cypraecassis rufa*, USNM 1127926 | [Smithsonian Open Access](https://www.si.edu/openaccess) |
 | `starfish.glb` | *Linckia laevigata*, USNM E15868 | [Smithsonian Open Access](https://www.si.edu/openaccess) |
