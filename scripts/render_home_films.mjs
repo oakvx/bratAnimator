@@ -1,7 +1,7 @@
 /* Draws the large films at the top of the home page (assets/home) with the real
  * editor: two lines written for each type, over the first half of its sample
  * tune, so film and tune stay together when the visitor presses Listen.
- * usage: node scripts/render_home_films.mjs [id,id…] [wide|tall]
+ * usage: node scripts/render_home_films.mjs [id,id…] [wide|tall] [--stills]
  * Slow without a graphics card: run one process for each type.
  * Needs Playwright with Chromium, and ffmpeg. */
 import { createServer } from "node:http";
@@ -19,7 +19,7 @@ const FILMS = {
     campfire: { lines: ["stanotte resto qui con te", "le luci si accendono piano"], still: 0.72, crf: 27 },
     stretch: { lines: ["non dormo mai di lunedì", "la mia città non chiude mai"], still: 0.62, crf: 25 },
     beach: { lines: ["scrivilo sulla sabbia", "il mare lo sa già"], still: 0.8, crf: 30 },
-    cellar: { lines: ["alza il volume e salta", "non torno a casa stasera"], still: 0.5, crf: 28 },
+    cellar: { lines: ["alza il volume e salta", "non torno a casa stasera"], still: 0.8, crf: 28 },
     pond: { lines: ["le parole cadono", "piano nell'acqua chiara"], still: 0.72, crf: 29 },
     drive: { lines: ["andiamo via da qui", "finché c'è strada"], still: 0.3, crf: 27 },
     brat: { lines: ["non ho sonno", "metti un'altra canzone"], still: 1.9, crf: 24 }
@@ -41,7 +41,7 @@ function encoder(args) {
 
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 fs.mkdirSync(target, { recursive: true });
-const ids = process.argv[2]?.split(",") || Object.keys(FILMS), shapes = process.argv[3]?.split(",") || Object.keys(SHAPES);
+const ids = process.argv[2]?.split(",") || Object.keys(FILMS), shapes = process.argv[3]?.replace(/^--.*/, "").match(/\w+/g) || Object.keys(SHAPES);
 const browser = await chromium.launch(), page = await (await browser.newContext({ viewport: { width: 1366, height: 800 }, locale: "it-IT", serviceWorkers: "block" })).newPage();
 page.on("pageerror", error => console.log("page error:", error.message));
 await page.addInitScript(() => { try { localStorage.setItem("bratAnimator.tutorial.seen.v1", "true"); } catch {} });
@@ -77,6 +77,7 @@ for (const id of ids) {
         const input = ["-f", "image2pipe", "-c:v", "mjpeg", "-framerate", String(FPS), "-i", "-"];
         const still = encoder([...input, "-frames:v", "1", "-c:v", "libwebp", "-quality", "84", name + ".webp"]);
         await still.write(await shot(long + film.still * line, 0.98)); await still.end();
+        if (process.argv.includes("--stills")) continue;
         // The tail melts into the beginning, so the loop has no seam.
         const job = encoder([...input, "-filter_complex", `[0]${COLOURS},split[a][b];[a]trim=end_frame=${frames},setpts=PTS-STARTPTS[body];[b]trim=start_frame=${frames},setpts=PTS-STARTPTS,format=yuva420p,fade=t=out:st=0:d=${blend}:alpha=1[tail];[body][tail]overlay=eof_action=pass,format=yuv420p[v]`,
             "-map", "[v]", "-c:v", "libx264", ...LABELS, "-preset", "slow", "-crf", String(film.crf), "-movflags", "+faststart", "-an", name + ".mp4"]);
