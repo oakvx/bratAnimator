@@ -42,6 +42,8 @@ jobs:
           node --check assets/js/i18n-steps.js
           node --check assets/js/lyrics-spread.js
           node --check assets/js/editor-steps.js
+          node --check assets/js/start-link.js
+          node --check assets/js/landing.js
           node --check assets/js/flow-lyrics.js
           node --check assets/js/reactive.js
           for file in assets/js/scene3d*.js; do node --check "$file"; done

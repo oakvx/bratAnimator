@@ -1,12 +1,13 @@
 <!doctype html>
 <html lang="en">
+<!-- Written by scripts/build_landing.mjs: change the texts there, not here. -->
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Brat Animator — Brat Video Editor Online</title>
   <meta name="description" content="Brat Animator is a free online video editor for Brat-style lyric videos. Arrange clips, images and audio on a multitrack timeline, then export MP4 or WebM online." />
   <meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large" />
-  <meta name="theme-color" content="#8ACE00" />
+  <meta name="theme-color" content="#000000" />
   <meta name="application-name" content="Brat Animator" />
   <link rel="canonical" href="https://oakvx.github.io/bratAnimator/en/" />
   <link rel="alternate" hreflang="en" href="https://oakvx.github.io/bratAnimator/en/" />
@@ -15,6 +16,7 @@
   <link rel="alternate" hreflang="zh-CN" href="https://oakvx.github.io/bratAnimator/zh/" />
   <link rel="alternate" hreflang="x-default" href="https://oakvx.github.io/bratAnimator/" />
   <script>
+    document.documentElement.classList.add("has-script");
     if (/^https?:$/.test(window.location.protocol)) {
       const manifestLink = document.createElement("link");
       manifestLink.rel = "manifest";
@@ -24,7 +26,8 @@
   </script>
   <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="../icon-192.png" />
-  <link rel="stylesheet" href="../assets/css/style.css" />
+  <link rel="preload" href="../assets/fonts/poster/RobotoCondensed-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="../assets/css/landing.css" />
   <meta property="og:locale" content="en_US" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Brat Animator — Brat Video Editor Online" />
@@ -37,78 +40,150 @@
   <meta property="og:image:alt" content="Brat Animator preview showing a green brat-style lyric video canvas." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Brat Animator — Brat Video Editor Online" />
-  <meta name="twitter:description" content="Make Brat lyric videos and multitrack video edits for free. Export MP4 or WebM online." />
+  <meta name="twitter:description" content="Create Brat-style videos for free in your browser using synced lyrics, video overlays and audio tracks. Export MP4 or WebM." />
   <meta name="twitter:image" content="https://oakvx.github.io/bratAnimator/social-preview.png" />
   <meta name="twitter:image:alt" content="Brat Animator preview showing a green brat-style lyric video canvas." />
-  <script type="application/ld+json">{
-    "@context": "https://schema.org",
-    "@type": "WebPage",
-    "@id": "https://oakvx.github.io/bratAnimator/en/#webpage",
-    "url": "https://oakvx.github.io/bratAnimator/en/",
-    "name": "Brat Animator – Free Brat Video Editor Online",
-    "description": "Free online Brat video editor. Create lyric videos, arrange video clips, images and audio on a multitrack timeline, and export MP4 or WebM in your browser.",
-    "isPartOf": {
-      "@id": "https://oakvx.github.io/bratAnimator/#website"
-    },
-    "about": {
-      "@id": "https://oakvx.github.io/bratAnimator/#app"
-    },
-    "inLanguage": "en",
-    "potentialAction": {
-      "@type": "ViewAction",
-      "target": "https://oakvx.github.io/bratAnimator/?lang=en"
-    }
-  }</script>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "en", "mainEntity": [{"@type": "Question", "name": "Do I need to install anything?", "acceptedAnswer": {"@type": "Answer", "text": "No. Brat Animator runs in your browser, with no download or sign-up needed to edit. You can publish the results, commercially too: just credit the project."}}, {"@type": "Question", "name": "Do my videos get uploaded to a server?", "acceptedAnswer": {"@type": "Answer", "text": "No. Imported video, image and audio files stay in your browser while you edit and export. Optional account features are separate."}}, {"@type": "Question", "name": "Which formats can I export?", "acceptedAnswer": {"@type": "Answer", "text": "MP4 or WebM, plus PNG images, depending on the codecs your browser and device support."}}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://oakvx.github.io/bratAnimator/en/#webpage","url":"https://oakvx.github.io/bratAnimator/en/","name":"Brat Animator – Free Brat Video Editor Online","description":"Free online Brat video editor. Create lyric videos, arrange video clips, images and audio on a multitrack timeline, and export MP4 or WebM in your browser.","inLanguage":"en","isPartOf":{"@id":"https://oakvx.github.io/bratAnimator/#website"},"about":{"@id":"https://oakvx.github.io/bratAnimator/#app"},"potentialAction":{"@type":"ViewAction","target":"https://oakvx.github.io/bratAnimator/?lang=en"}},{"@type":"FAQPage","@id":"https://oakvx.github.io/bratAnimator/en/#faq","inLanguage":"en","mainEntity":[{"@type":"Question","name":"Do I need to install anything?","acceptedAnswer":{"@type":"Answer","text":"No. Brat Animator runs in your browser, with no download or sign-up needed to edit."}},{"@type":"Question","name":"Do my videos get uploaded to a server?","acceptedAnswer":{"@type":"Answer","text":"No. Imported video, image and audio files stay in your browser while you edit and export. Accounts and lyrics search are separate services, used only if you want them."}},{"@type":"Question","name":"Can I make a video without lyrics?","acceptedAnswer":{"@type":"Answer","text":"Yes. You can arrange clips, photos, titles and audio on several tracks without a single line of lyrics."}},{"@type":"Question","name":"Which formats can I export?","acceptedAnswer":{"@type":"Answer","text":"MP4 or WebM, plus PNG images, depending on the codecs your browser and device support."}},{"@type":"Question","name":"Can I use a YouTube link?","acceptedAnswer":{"@type":"Answer","text":"Only as a preview to follow while you work: the video is not downloaded and its audio is not extracted."}},{"@type":"Question","name":"Can I use it for work?","acceptedAnswer":{"@type":"Answer","text":"Yes. Publish your videos, host the editor or change it, for paid work too. The only condition is to credit the project: Brat Animator by oakvx (CC BY 4.0). The details are in the terms of service."}}]}]}</script>
+  <script src="../assets/js/core.js" defer></script>
+  <script src="../assets/js/timing.js" defer></script>
+  <script src="../assets/js/demo-song.js" defer></script>
+  <script src="../assets/js/video-types.js" defer></script>
+  <script src="../assets/js/reactive.js" defer></script>
+  <script src="../assets/js/scene3d.js" defer></script>
+  <script src="../assets/js/scene3d-scenes.js" defer></script>
+  <script src="../assets/js/scene3d-stages.js" defer></script>
+  <script src="../assets/js/scene3d-view.js" defer></script>
+  <script src="../assets/js/start-link.js" defer></script>
+  <script src="../assets/js/landing.js" defer></script>
 </head>
 <body>
-  <main class="seo-copy localized-seo">
-    <h1>Brat Animator — Brat Video Editor Online</h1>
-    <p>Brat Animator is a browser-based video editor focused on Brat-style lyric videos. Edit synced lyrics, arrange video clips and images, mix supported audio tracks, and export MP4 or WebM locally.</p>
-    <nav class="internal-links" aria-label="site links">
-      <strong>Site links</strong>
-      <a href="../">Main app</a>
-      <a href="../en/" hreflang="en">English</a>
-      <a href="../it/" hreflang="it">Italiano</a>
-      <a href="../ru/" hreflang="ru">Русский</a>
-      <a href="../zh/" hreflang="zh-CN">中文</a>
-      <a href="../sitemap.xml">Sitemap</a>
-    </nav>
-    <div class="seo-grid">
-      <section class="seo-card">
-        <h2>Features</h2>
-        <ul class="feature-list">
-          <li>Search LRCLIB, paste LRC lyrics, or use a YouTube link as a reference preview.</li>
-          <li>Edit lyric timing, word animation, format presets, and background media in the browser.</li>
-          <li>Save snapshots, export project JSON, and import preset libraries.</li>
-        </ul>
-      </section>
-      <section class="seo-card">
-        <h2>Export</h2>
-        <ul class="feature-list">
-          <li>MP4 or WebM exports can include mixed audio and multiple video layers when the required browser codecs are supported.</li>
-          <li>Use a multitrack timeline for local video, images, titles and audio; trim and arrange clips without uploading files.</li>
-          <li>YouTube links are reference previews only; imported local media stays in your browser.</li>
-        </ul>
-      </section>
-      <section class="seo-card">
-        <h2>Use it, just credit it</h2>
-        <p>Publish your videos, host it, change it or build on it, for paid work too. The only condition is to credit the project: <strong>Brat Animator by oakvx</strong> (<a class="text-link" href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC BY 4.0</a>).</p>
-      </section>
-      <section class="seo-card">
-        <h2>Frequently asked questions</h2>
-        <h3>Do I need to install anything?</h3>
-        <p>No. Brat Animator runs in your browser, with no download or sign-up needed to edit. You can publish the results, commercially too: just credit the project.</p>
-        <h3>Do my videos get uploaded to a server?</h3>
-        <p>No. Imported video, image and audio files stay in your browser while you edit and export. Optional account features are separate.</p>
-        <h3>Which formats can I export?</h3>
-        <p>MP4 or WebM, plus PNG images, depending on the codecs your browser and device support.</p>
-      </section>
-      <section class="seo-card">
-        <h2>Open the app</h2>
-        <p><a class="text-link" href="../?lang=en">Open Brat Animator in English</a></p>
-      </section>
-    </div>
+  <main id="landing" data-lines="your words|in time with music|become a video|type them below">
+    <section class="show">
+      <header class="top">
+        <h1>Brat Animator — Brat Video Editor Online</h1>
+        <nav class="tongues" aria-label="Languages">
+        <a href="../en/" hreflang="en" lang="en" aria-current="page">English</a>
+        <a href="../it/" hreflang="it" lang="it">Italiano</a>
+        <a href="../ru/" hreflang="ru" lang="ru">Русский</a>
+        <a href="../zh/" hreflang="zh-CN" lang="zh-CN">中文</a>
+        </nav>
+      </header>
+      <div class="stage is-flat">
+        <canvas aria-hidden="true"></canvas>
+        <div class="stage-type"><p aria-hidden="true">your words in time with music become a video</p></div>
+      </div>
+      <div class="keys" role="group" aria-label="Kind of video">
+        <button type="button" data-face="narrow" style="--g:#8ace00;--i:#000000" aria-pressed="true">Brat classic</button>
+        <button type="button" data-face="wide" style="--g:#dfe5e8;--i:#000000" aria-pressed="false">Liquid chrome</button>
+        <button type="button" data-face="block" style="--g:#ff4b1f;--i:#160500" aria-pressed="false">Giant words</button>
+        <button type="button" data-face="brush" style="--g:#f6f1e6;--i:#1d2430" aria-pressed="false">Handwritten</button>
+        <button type="button" data-face="block" style="--g:#f2c4d6;--i:#1d1730" aria-pressed="false">Falling letters</button>
+        <button type="button" data-face="marker" style="--g:#e8c11c;--i:#1b1b1b" aria-pressed="false">Cut-out letters</button>
+        <button type="button" data-face="block" style="--g:#f4efe4;--i:#1337c9" aria-pressed="false">Halftone</button>
+        <button type="button" data-face="groovy" style="--g:#e8892b;--i:#2a0a04" aria-pressed="false">Seventies</button>
+        <button type="button" data-face="block" style="--g:#0f0f10;--i:#d8ff2e" aria-pressed="false">Echo</button>
+      </div>
+      <div class="deck">
+        <form action="../" method="get">
+          <input type="hidden" name="lang" value="en" />
+          <label for="words">Type a line from your song</label>
+          <div class="deck-line">
+            <input id="words" type="text" maxlength="90" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="the lights are coming on so slow" />
+            <button class="slab" type="submit">Make it a video</button>
+          </div>
+        </form>
+        <div class="deck-side">
+          <div class="deck-play">
+            <button class="deck-listen" type="button" aria-pressed="false" data-play="Listen" data-stop="Stop"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span>Listen</span></button>
+            <button class="deck-hold" type="button" data-hold="Pause the video" data-go="Play the video" aria-label="Pause the video"></button>
+          </div>
+          <p>Brat Animator is a lyric video editor that opens in your browser. Add the song and the words, choose how they move, export an MP4.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wall" aria-labelledby="wallTitle">
+      <div class="wall-head">
+        <h2 id="wallTitle">31 kinds of video</h2>
+        <p>Pick one and the editor opens ready to go. All it needs is your song and your words.</p>
+      </div>
+      <div class="tiles">
+        <a class="tile" href="../?lang=en#new=cinematic" data-type="cinematic"><span class="tile-picture" style="--g:#7a1d4f"><img src="../assets/types/cinematic.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Cinematic</strong><span class="unseen">Big lyrics that glide up and fill with light as you hear them.</span></a>
+        <a class="tile" href="../?lang=en#new=brat" data-type="brat"><span class="tile-picture" style="--g:#8ACE00"><img src="../assets/types/brat.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Brat classic</strong><span class="unseen">Blurry black words on acid green.</span></a>
+        <a class="tile" href="../?lang=en#new=pen" data-type="pen"><span class="tile-picture" style="--g:#f6f1e6"><img src="../assets/types/pen.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Handwritten</strong><span class="unseen">Words written as you hear them, underlined and circled.</span></a>
+        <a class="tile" href="../?lang=en#new=editorial" data-type="editorial"><span class="tile-picture" style="--g:#f3eee6"><img src="../assets/types/editorial.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Magazine</strong><span class="unseen">White space, elegant type and one large word in each line.</span></a>
+        <a class="tile" href="../?lang=en#new=karaoke" data-type="karaoke"><span class="tile-picture" style="--g:#15131f"><img src="../assets/types/karaoke.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Karaoke</strong><span class="unseen">Centred lines, and the right word lights up.</span></a>
+        <a class="tile" href="../?lang=en#new=poster" data-type="poster"><span class="tile-picture" style="--g:#fdfdfd"><img src="../assets/types/poster.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Poster</strong><span class="unseen">Bold cards that change colour and lettering at every line.</span></a>
+        <a class="tile" href="../?lang=en#new=jazz" data-type="jazz"><span class="tile-picture" style="--g:#efe6d2"><img src="../assets/types/jazz.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Jazz sleeve</strong><span class="unseen">Flat colours, and bars that play like a keyboard.</span></a>
+        <a class="tile" href="../?lang=en#new=campfire" data-type="campfire"><span class="tile-picture" style="--g:#141f45"><img src="../assets/types/campfire.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Campfire</strong><span class="unseen">Two friends, a guitar and a fire in the woods at night.</span></a>
+        <a class="tile" href="../?lang=en#new=beach" data-type="beach"><span class="tile-picture" style="--g:#d8b886"><img src="../assets/types/beach.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Beach</strong><span class="unseen">A real beach: words written in the sand, and the wave that washes them away.</span></a>
+        <a class="tile" href="../?lang=en#new=glass" data-type="glass"><span class="tile-picture" style="--g:#6f849b"><img src="../assets/types/glass.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Foggy window</strong><span class="unseen">Words drawn with a finger on the glass, with the rain and the city behind.</span></a>
+        <a class="tile" href="../?lang=en#new=pond" data-type="pond"><span class="tile-picture" style="--g:#7fb7c9"><img src="../assets/types/pond.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Pond</strong><span class="unseen">The letters fall into the pond and splash, among ducks and koi.</span></a>
+        <a class="tile" href="../?lang=en#new=vinyl" data-type="vinyl"><span class="tile-picture" style="--g:#2a1512"><img src="../assets/types/vinyl.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Turntable</strong><span class="unseen">A record spinning in the lamplight, with the words beside it.</span></a>
+        <a class="tile" href="../?lang=en#new=gulf" data-type="gulf"><span class="tile-picture" style="--g:#1d3f6e"><img src="../assets/types/gulf.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Gulf</strong><span class="unseen">The sea at sunset, the volcano and the lights along the coast.</span></a>
+        <a class="tile" href="../?lang=en#new=silk" data-type="silk"><span class="tile-picture" style="--g:#8c1239"><img src="../assets/types/silk.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Silk</strong><span class="unseen">A silk cloth moving slowly under golden letters.</span></a>
+        <a class="tile" href="../?lang=en#new=stretch" data-type="stretch"><span class="tile-picture" style="--g:#ff4b1f"><img src="../assets/types/stretch.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Giant words</strong><span class="unseen">Nothing but type: each word pushes the others aside and fills the screen.</span></a>
+        <a class="tile" href="../?lang=en#new=cellar" data-type="cellar"><span class="tile-picture" style="--g:#0d0d0d"><img src="../assets/types/cellar.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Punk cellar</strong><span class="unseen">Drums, amps and strobes in a brick basement.</span></a>
+        <a class="tile" href="../?lang=en#new=collage" data-type="collage"><span class="tile-picture" style="--g:#1f46d8"><img src="../assets/types/collage.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Kinetic collage</strong><span class="unseen">Words lock together until they fill the whole screen.</span></a>
+        <a class="tile" href="../?lang=en#new=cutout" data-type="cutout"><span class="tile-picture" style="--g:#e8c11c"><img src="../assets/types/cutout.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Cut-out letters</strong><span class="unseen">Letters snipped from newspapers, like a punk flyer.</span></a>
+        <a class="tile" href="../?lang=en#new=elastic" data-type="elastic"><span class="tile-picture" style="--g:#ff4b2b"><img src="../assets/types/elastic.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Elastic</strong><span class="unseen">Crooked words that bounce in one by one.</span></a>
+        <a class="tile" href="../?lang=en#new=ferro" data-type="ferro"><span class="tile-picture" style="--g:#8ACE00"><img src="../assets/types/ferro.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Magnetic fluid</strong><span class="unseen">A black liquid that bristles with spikes on every hit.</span></a>
+        <a class="tile" href="../?lang=en#new=groovy" data-type="groovy"><span class="tile-picture" style="--g:#e8892b"><img src="../assets/types/groovy.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Seventies</strong><span class="unseen">Waves of colour that flow out of the words, like an old record sleeve.</span></a>
+        <a class="tile" href="../?lang=en#new=gravity" data-type="gravity"><span class="tile-picture" style="--g:#f2c4d6"><img src="../assets/types/gravity.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Falling letters</strong><span class="unseen">Each word drops and piles up at the bottom; the beat makes the pile jump.</span></a>
+        <a class="tile" href="../?lang=en#new=words" data-type="words"><span class="tile-picture" style="--g:#ffffff"><img src="../assets/types/words.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Colour words</strong><span class="unseen">The line builds up word by word, with flashes of colour.</span></a>
+        <a class="tile" href="../?lang=en#new=windows" data-type="windows"><span class="tile-picture" style="--g:#1b74c4"><img src="../assets/types/windows.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Flying windows</strong><span class="unseen">Old computer windows floating in the sky.</span></a>
+        <a class="tile" href="../?lang=en#new=dots" data-type="dots"><span class="tile-picture" style="--g:#f4efe4"><img src="../assets/types/dots.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Halftone</strong><span class="unseen">Dots that swell into words, with rings of sound around them.</span></a>
+        <a class="tile" href="../?lang=en#new=chrome" data-type="chrome"><span class="tile-picture" style="--g:#8ACE00"><img src="../assets/types/chrome.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Liquid chrome</strong><span class="unseen">Metal letters that melt and swell with the bass.</span></a>
+        <a class="tile" href="../?lang=en#new=drive" data-type="drive"><span class="tile-picture" style="--g:#0b0a1f"><img src="../assets/types/drive.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Night drive</strong><span class="unseen">A sports car, wet asphalt and the words lit like neon signs.</span></a>
+        <a class="tile" href="../?lang=en#new=echo" data-type="echo"><span class="tile-picture" style="--g:#0f0f10"><img src="../assets/types/echo.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Echo</strong><span class="unseen">The word repeated from edge to edge, one row for each sound.</span></a>
+        <a class="tile" href="../?lang=en#new=city" data-type="city"><span class="tile-picture" style="--g:#070a10"><img src="../assets/types/city.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Equalizer city</strong><span class="unseen">Skyscrapers that rise and fall with the music.</span></a>
+        <a class="tile" href="../?lang=en#new=tunnel" data-type="tunnel"><span class="tile-picture" style="--g:#050505"><img src="../assets/types/tunnel.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Light tunnel</strong><span class="unseen">Flying between beams that fire on the beat.</span></a>
+        <a class="tile" href="../?lang=en#new=particles" data-type="particles"><span class="tile-picture" style="--g:#050604"><img src="../assets/types/particles.webp" alt="" width="288" height="360" loading="lazy" decoding="async"></span><strong class="tile-name">Particles</strong><span class="unseen">Thousands of sparks that gather into words and burst.</span></a>
+        <a class="tile tile-blank" href="../?lang=en#new="><span class="tile-picture"></span><strong class="tile-name">Start from scratch</strong><span class="unseen">Opens the editor on an empty video.</span></a>
+      </div>
+    </section>
+
+    <section class="studio" aria-labelledby="studioTitle">
+      <h2 id="studioTitle">Four steps in a Windows 7 window</h2>
+      <div class="studio-body">
+        <ol class="steps">
+          <li><h3>Type</h3><p>Choose how the words move. Change your mind whenever you like: words and music stay.</p></li>
+          <li><h3>Words &amp; music</h3><p>Load the song, paste the lyrics (LRC too) or search by artist and title. The editor puts them in time, or you tap along.</p></li>
+          <li><h3>Style</h3><p>Change colours, typeface and background. Add photos, clips and other sounds on the multitrack timeline.</p></li>
+          <li><h3>Export</h3><p>MP4, WebM or a PNG picture, in the shape you need. The video is made on your device.</p></li>
+        </ol>
+        <picture class="studio-picture">
+          <source media="(max-width:820px)" srcset="../assets/landing/studio-en-small.webp" width="1024" height="724" />
+          <img src="../assets/landing/studio-en.webp" alt="The Brat Animator editor: the steps on the left, the video preview on the right." width="1994" height="1182" loading="lazy" decoding="async" />
+        </picture>
+      </div>
+    </section>
+
+    <section class="answers" aria-labelledby="answersTitle">
+      <h2 id="answersTitle">Before you start</h2>
+      <div class="asked">
+        <div><h3>Do I need to install anything?</h3><p>No. Brat Animator runs in your browser, with no download or sign-up needed to edit.</p></div>
+        <div><h3>Do my videos get uploaded to a server?</h3><p>No. Imported video, image and audio files stay in your browser while you edit and export. Accounts and lyrics search are separate services, used only if you want them.</p></div>
+        <div><h3>Can I make a video without lyrics?</h3><p>Yes. You can arrange clips, photos, titles and audio on several tracks without a single line of lyrics.</p></div>
+        <div><h3>Which formats can I export?</h3><p>MP4 or WebM, plus PNG images, depending on the codecs your browser and device support.</p></div>
+        <div><h3>Can I use a YouTube link?</h3><p>Only as a preview to follow while you work: the video is not downloaded and its audio is not extracted.</p></div>
+        <div><h3>Can I use it for work?</h3><p>Yes. Publish your videos, host the editor or change it, for paid work too. The only condition is to credit the project: <strong>Brat Animator by oakvx</strong> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC BY 4.0</a>). The details are in the <a href="../terms.html">terms of service</a>.</p></div>
+      </div>
+      <a class="open" href="../?lang=en"><span>Open Brat Animator</span></a>
+      <footer class="foot">
+        <nav aria-label="Languages">
+        <a href="../en/" hreflang="en" lang="en" aria-current="page">English</a>
+        <a href="../it/" hreflang="it" lang="it">Italiano</a>
+        <a href="../ru/" hreflang="ru" lang="ru">Русский</a>
+        <a href="../zh/" hreflang="zh-CN" lang="zh-CN">中文</a>
+        </nav>
+        <nav aria-label="Other pages">
+        <a href="../terms.html">Terms of service</a>
+        <a href="../privacy.html">Privacy</a>
+        <a href="../sitemap.xml">Sitemap</a>
+        </nav>
+      </footer>
+    </section>
   </main>
 </body>
 </html>
