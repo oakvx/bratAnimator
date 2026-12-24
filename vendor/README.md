@@ -7,11 +7,17 @@ reject duplicate keys and limit document size and nesting. The MIT license is
 included in `vendor/js-yaml.LICENSE.txt`. Source and published build:
 https://github.com/nodeca/js-yaml/tree/4.1.1/dist.
 
-`vendor/mp4-muxer.mjs` is the pinned browser ESM build of `mp4-muxer@5.2.2`.
+`vendor/mediabunny.min.js` is the pinned script build of `mediabunny@1.66.8`
+(`dist/bundles/mediabunny.min.cjs`, unchanged). It writes the exported MP4 and MOV
+files and is loaded at the first export. License: MPL-2.0, in
+`vendor/mediabunny.LICENSE.txt`. Source: https://github.com/Vanilagy/mediabunny.
 
-Brat Animator uses it only for the optional fast video-only MP4 export path with WebCodecs. Audio exports still use MediaRecorder real-time recording.
-
-`mp4-muxer` is MIT licensed and deprecated upstream in favor of Mediabunny, but this app keeps the existing `Muxer` / `ArrayBufferTarget` integration for the 3.0 release.
+`vendor/mediabunny-aac-encoder.min.js` is the pinned script build of
+`@mediabunny/aac-encoder@1.66.8`, unchanged. It is loaded only when a video with sound
+is exported in a browser that has no AAC encoder. License: MPL-2.0 (same text). It
+contains a WebAssembly build of FFmpeg's AAC encoder, LGPL-2.1-or-later, in
+`vendor/ffmpeg.LGPLv2.1.txt`. Sources and build steps are in the Mediabunny repository
+and at https://ffmpeg.org.
 
 `vendor/fflate.min.js` is the pinned UMD build of `fflate@0.8.2`, used for complete
 `.brat.zip` projects. It works with classic scripts, including a direct `file://`

@@ -2,7 +2,7 @@
    four typographic looks and a star mark. DOM-free and deterministic: the
    frame is a pure function of timeline, time, size, style, seed and palette.
    buildFrame() returns a display list that app.js executes on Canvas 2D,
-   so preview, PNG frames and MP4/WebM exports draw the same pixels.
+   so preview, PNG frames and MP4/MOV exports draw the same pixels.
 
    Timings and proportions were measured frame by frame (30 fps) on the
    reference clip: see docs/phase-18-poster-mode.md. */

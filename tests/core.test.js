@@ -202,9 +202,9 @@ test("infers media kinds and blocks YouTube as direct media", () => {
     assert.equal(media.mediaNameFromUrl("https://cdn.example.com/path/song%20file.mp3?token=1"), "song file.mp3");
 });
 
-test("export capability helpers require WebCodecs and muxer support", async () => {
-    assert.equal(exportHelpers.canAttemptFastExport({}), false);
-    assert.equal(await exportHelpers.hasMp4MuxerModule(), true);
-    assert.equal(await exportHelpers.canUseFastMp4Export(1080, 30, 1080, {}), false);
-    assert.equal(typeof exportHelpers.loadMp4MuxerModule, "function");
+test("a video needs WebCodecs, and the vendored library writes both MP4 and MOV", async () => {
+    assert.equal(exportHelpers.canMakeVideo({}), false);
+    assert.equal(exportHelpers.canMakeVideo({ VideoEncoder: class {}, VideoFrame: class {} }), true);
+    const library = await exportHelpers.loadMuxer();
+    for (const name of ["Output", "BufferTarget", "Mp4OutputFormat", "MovOutputFormat", "EncodedVideoPacketSource", "EncodedPacket", "AudioBufferSource"]) assert.equal(typeof library[name], "function", name);
 });

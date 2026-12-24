@@ -1,6 +1,6 @@
 /* Phase 7: non-blocking export preflight. It never uploads or changes project data.
  * Uses the same BratCore.parseLRC parser as the renderer; exportVideo remains
- * the final authority for codec, CORS, selected range and recording state.
+ * the final authority for codec, CORS and selected range.
  */
 (function (root, factory) {
     "use strict";
@@ -30,16 +30,12 @@
         } else {
             checks.push({ status: "ok", key: "pfWords", text: count + " timed lyric " + (count === 1 ? "line" : "lines") + " recognized." });
         }
-        const hasRecorder = Boolean(settings.hasRecorder);
-        const canFast = Boolean(settings.canFast);
-        if (!hasRecorder && !canFast) {
+        if (!settings.canMakeVideo) {
             checks.push({ status: "error", key: "pfNoVideo", text: "This browser has no supported video encoding pipeline." });
         } else {
-            checks.push({ status: "ok", key: "pfVideo", text: hasRecorder ? "Browser recording is available." : "Fast video encoding is available (codec support is checked when exporting)." });
+            checks.push({ status: "ok", key: "pfVideo", text: "Video encoding is available (codec support is checked when exporting)." });
         }
-        if (settings.audioSelected && settings.audioLoaded && !hasRecorder && !canFast) {
-            checks.push({ status: "error", key: "pfNoSoundCodec", text: "Audio export requires compatible AAC encoding or MediaRecorder support." });
-        } else if (settings.audioSelected && !settings.audioLoaded && !settings.hasTrackAudio) {
+        if (settings.audioSelected && !settings.audioLoaded && !settings.hasTrackAudio) {
             checks.push({ status: "warning", key: "pfSilent", text: "No audio is loaded. Export will be silent unless you import an audio/video file.", action: "timing" });
         } else if (settings.audioSelected && settings.audioLoaded) {
             checks.push({ status: "ok", key: "pfSong", text: "Legacy audio is ready; audio codec support will be verified during export." });
@@ -79,8 +75,7 @@
                 hasVisualClips: Boolean(win.BratComposer?.hasVisualClips(win.BratMultitrackHost?.snapshot?.())),
                 hasTrackAudio: Boolean(win.BratAudioMixer?.audible(win.BratMultitrackHost?.snapshot?.()).length),
                 startFromZero: $("startFromZeroCheckbox")?.checked,
-                hasRecorder: typeof win.MediaRecorder !== "undefined",
-                canFast: Boolean(win.BratExport?.canAttemptFastExport?.(win)),
+                canMakeVideo: Boolean(win.BratExport?.canMakeVideo(win)),
                 audioSelected: Boolean($("includeAudioInExportCheckbox")?.checked),
                 audioLoaded: Boolean($("includeAudioInExportCheckbox") && !$("includeAudioInExportCheckbox").disabled),
                 size: $("exportSizeSelect")?.value || "1080",

@@ -1,5 +1,7 @@
 # Fase 13 — Export Engine 2.0
 
+> **Aggiornamento, dicembre 2026.** La registrazione con `MediaRecorder` e `mp4-muxer` descritti sotto non ci sono più: escono solo MP4 e MOV, scritti da Mediabunny. Vedi «Export pipeline» nel [README](../README.md#export-pipeline).
+
 > PR unica: fasi 13–17, branch `feature/phases-13-17-multitrack-studio`. Le fasi 14–17 restano da implementare.
 
 ## Architettura

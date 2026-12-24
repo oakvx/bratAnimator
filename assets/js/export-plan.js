@@ -1,4 +1,4 @@
-/* Phase 13: immutable time-based export plans, shared by WebCodecs and MediaRecorder. */
+/* Phase 13: immutable time-based export plans. */
 (function (root, factory) {
     const api = factory();
     if (typeof module !== "undefined" && module.exports) module.exports = api;
@@ -27,7 +27,9 @@
         const height = Math.ceil(rawHeight / 2) * 2;
         const duration = end - start;
         const totalFrames = Math.ceil(duration * rawFps);
-        const bitrate = clamp(Math.round(width * height * Math.max(24, rawFps) * 0.095), 4_500_000, 80_000_000);
+        // The ceiling for scenes full of detail; flat ones stay far below by themselves.
+        // 4 Mbit/s for Full HD at 30: a bigger picture and more frames cost less than in proportion.
+        const bitrate = Math.round(clamp(4_000_000 * (width * height / (1920 * 1080)) ** 0.85 * (rawFps / 30) ** 0.5, 1_200_000, 40_000_000));
         return Object.freeze({ width, height, fps: rawFps, start, end, duration, totalFrames, bitrate });
     }
 
@@ -38,7 +40,7 @@
             index,
             sourceTime: plan.start + relativeTime,
             timestamp: Math.round(relativeTime * 1_000_000),
-            duration: Math.max(1, Math.round(Math.min(1 / plan.fps, plan.duration - relativeTime) * 1_000_000))
+            duration: Math.round(1_000_000 / plan.fps) // the last one too: a steady rate, no frame cut short
         });
     }
 

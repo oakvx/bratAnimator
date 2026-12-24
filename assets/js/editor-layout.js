@@ -205,7 +205,7 @@
     const exportButton = button("exportVideoBtn", "outButton", "export-big");
     const audioBox = parts.querySelector(".export-audio-option");
     const out = card("outTitle", "outNote", [
-        row(field("exportSizeSelect", "outQuality"), field("exportFpsSelect", "outFps")),
+        field("exportContainerSelect", "outFile"), row(field("exportSizeSelect", "outQuality"), field("exportFpsSelect", "outFps")),
         tick("includeAudioInExportCheckbox", "outSound"), exportButton, $("exportProgress"), $("exportStatus"), $("exportEstimate"),
         row(button("exportPngBtn", "outStill")),
         more("moreOptions", [$("exportRangeSettings"), field("formatPresetSelect", "outShape"), make("h4", "", "outAudio"), audioBox?.querySelector(".range-grid"), $("exportAudioNote"),

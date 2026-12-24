@@ -123,6 +123,7 @@ kbd { font:11px var(--font-mono); opacity:.7; }
   border:1px solid var(--line); background:#fff; cursor:crosshair; }
 .canvas-summary-grid,.compat-panel { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1px;
   margin-top:8px; border:1px solid var(--line); background:var(--line); }
+.compat-panel { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .canvas-summary-grid > div,.compat-item { min-width:0; padding:6px; background:#fff; }
 .canvas-summary-grid span,.compat-item span { display:block; color:var(--ink-muted); font-size:10px; }
 .canvas-summary-grid strong,.compat-item strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

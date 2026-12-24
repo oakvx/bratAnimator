@@ -137,7 +137,7 @@
         "square": "quadrato", "vertical": "verticale", "landscape": "orizzontale", "cover": "copertina", "current format": "formato attuale", "safe zones": "aree sicure", "recommended fps": "fps consigliati",
         "on": "attive", "off": "disattive", "preview zoom": "zoom anteprima", "format preset": "formato predefinito",
         "Square · 1080×1080": "Quadrato · 1080×1080", "Story · 1080×1920": "Storia · 1080×1920", "Landscape · 1920×1080": "Orizzontale · 1920×1080", "Cover PNG · 3000×3000": "Copertina PNG · 3000×3000",
-        "checking...": "verifica…", "volume": "volume", "export 3 preview frames": "esporta 3 fotogrammi di anteprima", "export 5s WebM preview": "esporta anteprima WebM di 5 s",
+        "checking...": "verifica…", "volume": "volume", "export 3 preview frames": "esporta 3 fotogrammi di anteprima", "export 5s preview": "esporta anteprima di 5 s",
         "export project JSON": "esporta progetto JSON", "import project JSON": "importa progetto JSON", "project tools": "strumenti progetto", "snapshot name": "nome della copia",
         "late-night lyric pass": "la mia versione del testo", "save snapshot": "salva una copia", "duplicate project": "duplica progetto", "copy share link": "copia link di condivisione", "copy project JSON": "copia progetto JSON",
         "snapshots stay in this browser": "le copie del progetto restano in questo browser", "clear autosave": "cancella salvataggio automatico", "preview": "anteprima", "export": "esporta",

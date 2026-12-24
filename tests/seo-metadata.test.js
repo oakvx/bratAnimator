@@ -72,7 +72,7 @@ test("JSON-LD describes genuine free browser editing and the credit condition", 
 test("PWA description remains truthful to supported output formats", () => {
     const manifest = JSON.parse(read("site.webmanifest"));
     assert.match(manifest.description, /Free browser-based Brat video editor/);
-    assert.match(manifest.description, /MP4 or WebM/);
+    assert.match(manifest.description, /MP4 or MOV/);
 });
 
 test("free keywords stay searchable but not in visible English or Italian headings", () => {

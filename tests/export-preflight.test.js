@@ -7,8 +7,7 @@ const { assess } = require("../assets/js/export-preflight.js");
 const parse = (source, fromZero) => core.parseLRC(source, fromZero);
 const base = {
     lyrics: "[00:01.20]First line\n[00:04.45]Second line",
-    hasRecorder: true,
-    canFast: false,
+    canMakeVideo: true,
     audioSelected: false,
     audioLoaded: false,
     size: "1080",
@@ -42,11 +41,10 @@ test("visual-only projects can export without LRC while empty projects remain bl
 });
 
 test("no browser video-encoding pipeline is reported as blocking", () => {
-    const result = assess({ ...base, hasRecorder: false, canFast: false }, parse);
+    const result = assess({ ...base, canMakeVideo: false }, parse);
     assert.equal(result.state, "blocked");
     assert.ok(result.checks.some(check => check.text.includes("video encoding pipeline")));
-    const fast = assess({ ...base, hasRecorder: false, canFast: true }, parse);
-    assert.equal(fast.errors, 0);
+    assert.equal(assess(base, parse).errors, 0);
 });
 
 test("missing audio is a warning and does not pretend to render a soundtrack", () => {
@@ -57,8 +55,8 @@ test("missing audio is a warning and does not pretend to render a soundtrack", (
     assert.match(result.checks.find(check => check.status === "warning").text, /silent/);
 });
 
-test("audio readiness does not block browsers with a potential fast AAC path", () => {
-    const result = assess({ ...base, hasRecorder: false, canFast: true, audioSelected: true, audioLoaded: true }, parse);
+test("a loaded song is ready wherever a video can be made", () => {
+    const result = assess({ ...base, audioSelected: true, audioLoaded: true }, parse);
     assert.equal(result.state, "ready");
     assert.ok(result.checks.some(check => check.text.includes("codec support")));
 });
