@@ -463,7 +463,7 @@
     }
 
     // From the gallery: the editor opens with that type on, at the words and music step.
-    async function createProject(type = null) {
+    async function createProject(type = null, words = "") {
         if (busy) return;
         busy = true;
         try {
@@ -473,6 +473,11 @@
             if (result?.temporary) notify("Libreria piena: stai lavorando nell'unico progetto temporaneo con autosave. Esporta un backup prima di chiudere il browser.");
             viewSwitch("editor");
             if (type) window.applyVideoType(type.id, { format: true });
+            if (words) {
+                const field = $("lyricsInput");
+                field.value = words;
+                field.dispatchEvent(new Event("input", { bubbles: true }));
+            }
             window.BratEditorNav?.openTab(type ? "text" : "type");
         } catch (error) {
             notify("Non è possibile creare il progetto: " + error.message + " Puoi esportare o eliminare un vecchio progetto.", true);
@@ -692,6 +697,8 @@
     // an explicit click. Remove the bearer code from the address bar after
     // reading it so it is not accidentally reused from browser history.
     const incomingHash = window.location.hash;
+    // A type and a few words chosen on a language page: they become a new project.
+    const startLink = window.BratStartLink?.read(incomingHash);
     if (incomingHash.startsWith("#bratcode=")) {
         const candidate = incomingHash.slice("#bratcode=".length);
         try {
@@ -703,6 +710,11 @@
             $("studioCodeMessage").textContent = "Il link BRATCODE non contiene un codice valido.";
         }
         window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    } else if (startLink) {
+        // The address is cleaned, or loading the page again would make another project.
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        viewSwitch("home");
+        createProject(window.BratVideoTypes?.get(startLink.type) || null, startLink.words);
     } else {
         viewSwitch(incomingHash.startsWith("#project=") ? "editor" : "home");
     }

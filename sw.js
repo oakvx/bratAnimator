@@ -1,4 +1,4 @@
-const CACHE_NAME = "brat-animator-v50-wall";
+const CACHE_NAME = "brat-animator-v51-landing";
 const APP_ASSETS = [
   "./",
   "./index.html",
@@ -49,6 +49,7 @@ const APP_ASSETS = [
   "./assets/js/video-types.js",
   "./assets/js/demo-song.js",
   "./assets/js/home-hero.js",
+  "./assets/js/start-link.js",
   "./assets/fonts/scene3d/Unbounded-Latin.woff2",
   "./assets/fonts/scene3d/Unbounded-Cyrillic.woff2",
   "./assets/fonts/scene3d/Anton-Latin.woff2",

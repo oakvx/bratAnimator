@@ -256,7 +256,7 @@ Setup: [supabase/README.md](supabase/README.md) · [docs/supabase-tiktok-setup.m
 
 ## Naming & SEO
 
-Primary search focus: **Free Brat Video Editor Online** (English) and **Editor Video Brat Gratis Online** (Italian) — with substantive localized pages, reciprocal `hreflang`, and structured `WebApplication` data. The "Free" marketing lives in metadata only: it is intentionally absent from the visible app and localized guide headings. SEO rules: each indexed page has exactly one descriptive `<h1>` (the home keeps a visually-hidden crawlable intro, while the dashboard heading is an `<h2>`), titles stay under 60 characters and never say "free", and descriptions are 100–170 characters (CJK: 45+). Localized pages carry a visible FAQ mirrored by `FAQPage` JSON-LD. `sitemap.xml` `lastmod` should be bumped whenever indexed pages change. These rules are enforced by `tests/seo-metadata.test.js`. Free usage does not override the publication/redistribution restrictions in the [terms](terms.html).
+Primary search focus: **Free Brat Video Editor Online** (English) and **Editor Video Brat Gratis Online** (Italian) — with substantive localized pages, reciprocal `hreflang`, and structured `WebApplication` data. The "Free" marketing lives in metadata only: it is intentionally absent from the visible app and localized guide headings. SEO rules: each indexed page has exactly one descriptive `<h1>` (the home keeps a visually-hidden crawlable intro, while the dashboard heading is an `<h2>`), titles stay under 60 characters and never say "free", and descriptions are 100–170 characters (CJK: 45+). Localized pages carry a visible FAQ mirrored by `FAQPage` JSON-LD. They are written by `node scripts/build_landing.mjs`: change the texts there, not in the HTML (`tests/landing.test.js` compares the two). Their first screen is a lyric video drawn by the editor's own engine with the words the visitor types; the button opens the editor with those words and that type through a `#new=<type>&words=<lines>` link, which always starts a new project. `sitemap.xml` `lastmod` should be bumped whenever indexed pages change. These rules are enforced by `tests/seo-metadata.test.js`. Free usage does not override the publication/redistribution restrictions in the [terms](terms.html).
 
 ## Development & testing
 
@@ -289,6 +289,8 @@ assets/js/flat/       types made of lettering alone, loaded when first used
 assets/models/        3D models and lights, with their credits
 assets/types/         moving previews of the type gallery
 assets/home/          large films at the top of the home page
+assets/landing/       pictures of the editor for the language pages
+en/ it/ ru/ zh/       language pages, written by scripts/build_landing.mjs
 assets/css/           editor CSS; isolated Win7 dashboard layout (studio-win7.css)
 vendor/               bundled third-party JS (mp4-muxer, fflate, js-yaml) and 7.css
 supabase/             migrations and Edge Function

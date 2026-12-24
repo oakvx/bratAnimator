@@ -495,6 +495,14 @@ try {
         assert.ok(overflow <= 3, item.locale + ' SEO landing page exceeds viewport by ' + overflow);
         await seoPage.screenshot({ path: path.join(output, 'seo-' + item.locale + '.png'), fullPage: true });
     }
+    // The words typed on a language page arrive in the editor, on the type chosen there.
+    await seoPage.goto('http://127.0.0.1:' + server.address().port + '/it/', { waitUntil: 'load' });
+    await seoPage.locator('.keys button', { hasText: 'Parole giganti' }).click();
+    await seoPage.locator('#words').fill('sotto la pioggia ti ho aspettato fino a tardi');
+    await seoPage.locator('.deck .slab').click();
+    await seoPage.waitForFunction(() => window.BratStudio?.getView() === 'editor' && document.getElementById('lyricsInput')?.value, null, { timeout: 20000 });
+    assert.deepEqual(await seoPage.evaluate(() => [lyricsInput.value, BratVideoTypes.match(state.style), location.hash]),
+        ['sotto la pioggia\nti ho aspettato\nfino a tardi', 'stretch', ''], 'the words typed on the language page are lost');
     await seoContext.close();
     console.log('LAYOUT AUDIT PASS: ' + (summary.length + 18) +
         ' screenshots, Aero dashboard and onboarding, 180-clip virtualization, localized SEO, no horizontal clipping and functional tabs.');
