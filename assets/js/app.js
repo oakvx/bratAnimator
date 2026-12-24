@@ -818,14 +818,14 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             }
         }
 
-        function setSyncMediaSource(src, mediaKind) {
+        // Of a video only the sound is wanted here: its pictures stay out of the song.
+        function setSyncMediaSource(src) {
             if (!syncMediaMount) return;
             clearSyncMediaSource();
-            const element = mediaKind === "video" ? document.createElement("video") : document.createElement("audio");
+            const element = document.createElement("audio");
             element.controls = true;
             element.preload = "metadata";
-            element.playsInline = true;
-            element.className = mediaKind === "video" ? "sync-media-player is-video" : "sync-media-player";
+            element.className = "sync-media-player";
             element.src = src;
             bindSyncMediaEvents(element);
             syncAudio = element;
@@ -4293,7 +4293,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 state.audio = { ...state.audio, source: "local", url: "", assetId, name: file.name, mediaKind };
                 if (state.audioObjectUrl) URL.revokeObjectURL(state.audioObjectUrl);
                 state.audioObjectUrl = URL.createObjectURL(file);
-                setSyncMediaSource(state.audioObjectUrl, mediaKind);
+                setSyncMediaSource(state.audioObjectUrl);
                 drawWaveform();
 
                 updateAudioStatus(
@@ -4360,7 +4360,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 state.audio = { ...state.audio, source: "url", url, assetId: "", name, mediaKind };
                 if (state.audioObjectUrl) URL.revokeObjectURL(state.audioObjectUrl);
                 state.audioObjectUrl = URL.createObjectURL(blob);
-                setSyncMediaSource(state.audioObjectUrl, mediaKind);
+                setSyncMediaSource(state.audioObjectUrl);
                 drawWaveform();
 
                 updateAudioStatus(
@@ -4720,7 +4720,8 @@ async function updateExportEstimate() {
         });
 
         audioFileInput.addEventListener("change", async () => {
-            await processAudioFile(audioFileInput.files?.[0] || null);
+            // A video without sound must not take away the song already there.
+            await processAudioFile(audioFileInput.files?.[0] || null, { preserveOnError: true });
         });
         loadAudioUrlBtn?.addEventListener("click", () => processAudioUrl(audioUrlInput?.value || ""));
         audioUrlInput?.addEventListener("keydown", (event) => {
@@ -5133,7 +5134,7 @@ async function updateExportEstimate() {
                 audioFileInput.click();
                 return;
             }
-            processAudioFile(file);
+            processAudioFile(file, { preserveOnError: true });
         });
 
         clearSavedBtn?.addEventListener("click", clearSavedProject);

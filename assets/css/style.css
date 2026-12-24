@@ -118,8 +118,7 @@ kbd { font:11px var(--font-mono); opacity:.7; }
 .lrc-row .lrc-time { font-family:var(--font-mono); }
 .lrc-row .remove-row { color:var(--danger); }
 .sync-media-mount { margin-top:8px; }
-.sync-media-player { display:block; width:100%; max-height:220px; background:#111; }
-.sync-media-player:not(.is-video) { max-height:55px; }
+.sync-media-player { display:block; width:100%; max-height:55px; background:#111; }
 .waveform-canvas,.timeline-canvas { display:block; width:100%; height:auto; margin-top:8px;
   border:1px solid var(--line); background:#fff; cursor:crosshair; }
 .canvas-summary-grid,.compat-panel { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1px;

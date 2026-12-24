@@ -1,4 +1,4 @@
-const CACHE_NAME = "brat-animator-v51-landing";
+const CACHE_NAME = "brat-animator-v52-song-from-video";
 const APP_ASSETS = [
   "./",
   "./index.html",

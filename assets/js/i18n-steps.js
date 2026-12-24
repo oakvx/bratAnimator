@@ -40,8 +40,8 @@
         typeNote: ["Pick one: you can change it whenever you like, your words and music stay.", "Scegline uno: puoi cambiarlo quando vuoi, parole e musica restano.", "Выберите один: его можно сменить в любой момент, текст и музыка останутся.", "选一个：随时可以更换，歌词和音乐都会保留。"],
         // step 2
         musicTitle: ["Music", "Musica", "Музыка", "音乐"],
-        musicNote: ["The song makes the video move. It stays on your device.", "La canzone fa muovere il video. Resta sul tuo dispositivo.", "Песня приводит видео в движение. Она остаётся на вашем устройстве.", "歌曲会带动画面。文件只留在你的设备上。"],
-        musicDrop: ["Choose the song, or drag it here", "Scegli la canzone o trascinala qui", "Выберите песню или перетащите её сюда", "选择歌曲，或拖到这里"],
+        musicNote: ["The song makes the video move. From a video, only its song is taken. Everything stays on your device.", "La canzone fa muovere il video. Se carichi un video, ne prende solo la canzone. Resta tutto sul tuo dispositivo.", "Песня приводит видео в движение. Из видеофайла берётся только песня. Всё остаётся на вашем устройстве.", "歌曲会带动画面。如果上传视频，只提取其中的歌曲。文件只留在你的设备上。"],
+        musicDrop: ["Choose the song or a video, or drag it here", "Scegli la canzone o un video, o trascinali qui", "Выберите песню или видео либо перетащите сюда", "选择歌曲或视频，或拖到这里"],
         musicLink: ["Link to an audio or video file", "Link a un file audio o video", "Ссылка на аудио- или видеофайл", "音频或视频文件链接"],
         musicLinkLoad: ["Load", "Carica", "Загрузить", "加载"],
         wordsTitle: ["Words", "Parole", "Слова", "歌词"],
