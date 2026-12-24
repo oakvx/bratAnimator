@@ -9,9 +9,8 @@ La finestra di esportazione deve segnalare i problemi più frequenti **prima** c
 Il modulo `assets/js/export-preflight.js` offre una funzione pura `assess(settings, parse)` e un piccolo adattatore DOM. Il controllo verifica:
 
 - presenza di almeno una riga LRC valida con lo **stesso parser BratCore.parseLRC** del motore;
-- disponibilità iniziale di MediaRecorder oppure di una pipeline WebCodecs per l'export video;
+- disponibilità iniziale di WebCodecs per l'export video;
 - audio caricato e selezionato, con segnalazione esplicita del caso in cui il file venga esportato senza audio;
-- necessità di MediaRecorder per l'esportazione con audio;
 - configurazioni potenzialmente pesanti: risoluzione base da 1440 o 60 fps.
 
 Stato `blocked` indica un errore rilevato, `warning` uno o più avvisi e `ready` un controllo preventivo riuscito. Le verifiche **non disabilitano** l'esportazione e non mutano lo stato del progetto: il motore conserva le proprie verifiche finali su codec, URL CORS, formato, intervallo e permessi media.

@@ -73,12 +73,13 @@ Run these checks before tagging a release or pushing to GitHub Pages.
 
 ## Export
 
-- Export fast MP4 with no audio enabled.
-- Export WebM fallback if fast MP4 is unavailable.
-- Export with loaded audio enabled and confirm MediaRecorder realtime export includes volume/fade.
+- Export MP4 and MOV with no audio enabled.
+- Export both with loaded audio and confirm volume and fades. Repeat in Firefox and Safari, where the AAC encoder may be the vendored one.
+- Upload a Full HD MP4 to TikTok; open a MOV in QuickTime or iMovie.
+- In a browser without an H.264 encoder, confirm the message and that no file is saved.
 - Export PNG frame and preview frames.
 - Set an export interval, use playhead-to-start/end, and check timeline markers. Reject empty/out-of-duration intervals beside the controls. With the interval disabled, confirm full export.
-- Export MP4/WebM clips with audio, video background and a removed intro: compare original timeline frames, audio offset, exact clip duration and boundary fades. PNG should use the same renderer as preview.
+- Export MP4/MOV clips with audio, video background and a removed intro: compare original timeline frames, audio offset, exact clip duration and boundary fades. PNG should use the same renderer as preview.
 - Import old v2/v3/v4 JSON and snapshots; confirm v5 state, unchanged existing settings and new effects disabled.
 
 ## Project Tools
@@ -116,9 +117,9 @@ Le seguenti verifiche **non** sono sostituite dai test automatici e richiedono a
 ### Browser, media e backup
 
 - [ ] Chrome desktop, Firefox desktop, Safari iPhone: creare un progetto, importare file LRC/TTML e audio locale, verificare anteprima e riproduzione.
-- [ ] Esportare MP4/WebM + PNG e verificare effettiva riproducibilità, risoluzione, audio/silenzio e durata.
+- [ ] Esportare MP4/MOV + PNG e verificare effettiva riproducibilità, risoluzione, audio/silenzio e durata.
 - [ ] Esportare e reimportare `.brat.zip`; verificare la presenza dei file binari e la separazione dei loro ID locali.
-- [ ] Testare configurazioni 720, 1080, 1440 e 60 fps su device compatibili, con fallback esplicito se codec indisponibili.
+- [ ] Testare configurazioni 720, 1080, 1440 e 60 fps su device compatibili, con un messaggio chiaro se il codec manca.
 - [ ] Verificare l'archivio 20+1, il recupero temporaneo e l'assenza di sovrascritture durante importazioni e cambi account.
 - [ ] Su 320/390px verificare topbar, pulsante Impostazioni stage, schede, menu Start, tastiera e scrolling senza overlay nascosti.
 - [ ] Installare la PWA, creare contenuti offline, aggiornare la cache e verificare che non siano cancellati i progetti locali.

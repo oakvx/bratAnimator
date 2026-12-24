@@ -1,7 +1,7 @@
 /* Phase 16 — shared audio mixer for the project timeline.
  * Decode local, user-provided audio (including decodable soundtracks embedded in
  * video containers) once; produce the same AudioBufferSourceNode plan for
- * live monitoring and the existing MP4/WebM export engine.
+ * live monitoring and the existing MP4/MOV export engine.
  */
 (function (root, factory) {
     const api = factory(root);

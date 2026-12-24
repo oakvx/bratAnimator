@@ -63,7 +63,8 @@ jobs:
           test -f assets/js/app.js
           test -f assets/js/i18n.js
           test -f sw.js
-          test -f vendor/mp4-muxer.mjs
+          test -f vendor/mediabunny.min.js
+          test -f vendor/mediabunny-aac-encoder.min.js
           test -f sitemap.xml
           test -f robots.txt
 

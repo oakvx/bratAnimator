@@ -1,6 +1,8 @@
 /* Brat Animator phase 13 — time-indexed, multi-source export engine.
  * No UI, project database or lyric dependencies. The host supplies drawFrame(t).
- * Works with the existing mp4-muxer; WebCodecs/AAC are probed before use.
+ * WebCodecs makes the H.264 pictures, Mediabunny writes them in a real MP4 or MOV:
+ * index at the front, steady frame rate, AAC sound. Sites such as TikTok refuse
+ * the recordings a browser makes by itself, so there is no other way out of here.
  */
 (function (root, factory) {
     const api = factory(root);
@@ -13,6 +15,9 @@
     const aborted = signal => { if (signal?.aborted) throw new DOMException("Export cancelled", "AbortError"); };
     const hasAudio = (clips = []) => clips.some(clip => clip && clip.buffer && !clip.muted && clip.volume !== 0);
 
+    // Marks a fault of the encoder itself: only those are worth another try.
+    const blame = error => { try { error.encoder = true; } catch (_) { /* a frozen error stays as it is */ } return error; };
+
     // Keep the encoder pipeline fed without forcing a full codec flush every
     // few frames. Bound waiting so a stalled codec cannot hang export forever.
     async function waitForCapacity(encoder, limit, signal, getFailure) {
@@ -21,8 +26,8 @@
             aborted(signal);
             const failure = getFailure();
             if (failure) throw failure;
-            if (encoder.state === "closed") throw new Error("Encoder closed while draining its queue.");
-            if (Date.now() >= deadline) throw new Error("Encoder queue stalled.");
+            if (encoder.state === "closed") throw blame(new Error("Encoder closed while draining its queue."));
+            if (Date.now() >= deadline) throw blame(new Error("Encoder queue stalled."));
             await wait(4);
         }
         aborted(signal);
@@ -30,43 +35,39 @@
         if (failure) throw failure;
     }
 
-    async function probe({ plan, audioClips = [], loadMuxer, environment = scope }) {
-        const audio = hasAudio(audioClips);
-        const fallback = typeof environment.MediaRecorder === "function";
-        if (typeof environment.VideoEncoder !== "function" || typeof environment.VideoFrame !== "function" || typeof loadMuxer !== "function") {
-            return { fast: false, fallback, reason: "WebCodecs video or MP4 muxer unavailable" };
+    // H.264 levels: [name in the codec string, 16×16 blocks per second, blocks per picture].
+    // A level too low for the picture is refused by every encoder.
+    const LEVELS = [["1f", 108000, 3600], ["20", 216000, 5120], ["28", 245760, 8192], ["2a", 522240, 8704],
+        ["32", 589824, 22080], ["33", 983040, 36864], ["34", 2073600, 36864], ["3c", 4177920, 139264], ["3d", 8355840, 139264]];
+    const PROFILES = ["6400", "4d00", "42e0"]; // High, Main, Baseline: the first ones look better at the same weight
+
+    function videoConfigs(plan) {
+        const blocks = Math.ceil(plan.width / 16) * Math.ceil(plan.height / 16);
+        const level = (LEVELS.find(([, speed, size]) => blocks <= size && blocks * plan.fps <= speed) || LEVELS.at(-1))[0];
+        return PROFILES.flatMap(profile => {
+            const config = { codec: "avc1." + profile + level, width: plan.width, height: plan.height, bitrate: plan.bitrate,
+                bitrateMode: "variable", framerate: plan.fps, avc: { format: "avc" } };
+            // The graphics card first, it is much faster; then the processor; then whatever the browser likes.
+            return [{ ...config, hardwareAcceleration: "prefer-hardware" }, { ...config, hardwareAcceleration: "prefer-software" }, config];
+        });
+    }
+
+    // Which encoders this device really has for this picture, best first.
+    async function probe({ plan, environment = scope }) {
+        if (typeof environment.VideoEncoder !== "function" || typeof environment.VideoFrame !== "function") {
+            return { ready: false, reason: "no-encoder", videoConfigs: [] };
         }
-        try {
-            // Prefer a supported hardware path for expensive full-video exports,
-            // but preserve normal software encoding on browsers/GPUs that reject it.
-            const standardConfig = videoConfig(plan);
-            const hardwareConfig = { ...standardConfig, hardwareAcceleration: "prefer-hardware" };
-            let videoConfigSupported = standardConfig;
-            let hardwareSupported = false;
-            try {
-                const hardware = await environment.VideoEncoder.isConfigSupported(hardwareConfig);
-                hardwareSupported = Boolean(hardware?.supported);
-            } catch (_) { /* Unsupported hint: retry without it. */ }
-            if (hardwareSupported) videoConfigSupported = hardwareConfig;
-            else {
-                const software = await environment.VideoEncoder.isConfigSupported(standardConfig);
-                if (!software?.supported) return { fast: false, fallback, reason: "H.264 encoder unavailable" };
-            }
-            if (audio) {
-                if (typeof environment.AudioEncoder !== "function" || typeof environment.AudioData !== "function" ||
-                    typeof environment.OfflineAudioContext !== "function") {
-                    return { fast: false, fallback, reason: "AAC encoder or offline audio mixer unavailable" };
-                }
-                const supported = await environment.AudioEncoder.isConfigSupported({
-                    codec: "mp4a.40.2", sampleRate: 48000, numberOfChannels: 2, bitrate: 192000
-                });
-                if (!supported?.supported) return { fast: false, fallback, reason: "AAC encoding unsupported" };
-            }
-            await loadMuxer();
-            return { fast: true, fallback, reason: null, videoConfig: videoConfigSupported };
-        } catch (error) {
-            return { fast: false, fallback, reason: error?.message || "Codec probe failed" };
+        const supported = async config => {
+            try { return Boolean((await environment.VideoEncoder.isConfigSupported(config))?.supported); }
+            catch (_) { return false; } // an unknown hint: the next one goes without
+        };
+        const found = [];
+        for (const config of videoConfigs(plan)) if (await supported(config)) found.push(config);
+        if (found.length) return { ready: true, reason: null, videoConfigs: found };
+        for (const config of videoConfigs({ ...plan, width: 1280, height: 720, fps: 30 })) {
+            if (await supported(config)) return { ready: false, reason: "too-big", videoConfigs: [] };
         }
+        return { ready: false, reason: "no-encoder", videoConfigs: [] };
     }
 
     function gainAt(clip, t) {
@@ -75,8 +76,7 @@
         return clip.volume * Math.max(0, Math.min(1, fadeInFactor, fadeOutFactor));
     }
 
-    // A shared scheduling model guarantees the same clip trim, crop and fade semantics
-    // for the offline AAC encoder and the live MediaRecorder fallback.
+    // Clip trim, crop and fades, on the timeline of the piece being mixed.
     function scheduleAudio(context, destination, clips, plan, anchor = 0) {
         const sources = [];
         for (const clip of clips) {
@@ -105,98 +105,50 @@
     }
 
     async function mixOffline({ plan, audioClips, environment = scope, sampleRate = 48000 }) {
-        const frames = Math.ceil(plan.duration * sampleRate);
-        if (frames > sampleRate * 60 * 60) throw new RangeError("Offline audio export is limited to 60 minutes.");
-        // WebAudio allocates a stereo Float32 PCM buffer up front. Avoid an
-        // expensive allocation that will crash constrained devices; exportTimeline
-        // will fall back to MediaRecorder when that capability is available.
-        const pcmBytes = frames * 2 * Float32Array.BYTES_PER_ELEMENT;
-        if (pcmBytes > 512 * 1024 * 1024) {
-            throw new RangeError("Offline audio requires over 512 MiB of raw PCM memory; use real-time recording.");
-        }
+        const frames = Math.ceil(plan.duration * sampleRate - 1e-6);
         const context = new environment.OfflineAudioContext(2, Math.max(1, frames), sampleRate);
         scheduleAudio(context, context.destination, audioClips, plan);
         return context.startRendering();
     }
 
-    function videoConfig(plan) {
-        return { codec: "avc1.42001f", width: plan.width, height: plan.height, bitrate: plan.bitrate,
-            bitrateMode: "variable", framerate: plan.fps, avc: { format: "annexb" } };
-    }
-
-    async function encodeAudio(muxer, audioBuffer, environment, signal) {
-        let failure = null;
-        const encoder = new environment.AudioEncoder({
-            output(chunk, metadata) { try { muxer.addAudioChunk(chunk, metadata); } catch (error) { failure = error; } },
-            error(error) { failure = error; }
-        });
-        try {
-            encoder.configure({ codec: "mp4a.40.2", sampleRate: audioBuffer.sampleRate,
-                numberOfChannels: 2, bitrate: 192000 });
-            const channel0 = audioBuffer.getChannelData(0);
-            const channel1 = audioBuffer.getChannelData(1);
-            const chunkSize = 1024;
-            for (let offset = 0; offset < audioBuffer.length; offset += chunkSize) {
-                aborted(signal);
-                if (failure) throw failure;
-                const count = Math.min(chunkSize, audioBuffer.length - offset);
-                const pcm = new Float32Array(count * 2);
-                pcm.set(channel0.subarray(offset, offset + count), 0);
-                pcm.set(channel1.subarray(offset, offset + count), count);
-                const frame = new environment.AudioData({
-                    format: "f32-planar", sampleRate: audioBuffer.sampleRate, numberOfFrames: count,
-                    numberOfChannels: 2, timestamp: Math.round(offset / audioBuffer.sampleRate * 1_000_000), data: pcm
-                });
-                try { encoder.encode(frame); } finally { frame.close(); }
-                if (encoder.encodeQueueSize > 16) await waitForCapacity(encoder, 16, signal, () => failure);
-            }
-            await encoder.flush();
-            aborted(signal);
-            if (failure) throw failure;
-        } finally {
-            if (encoder.state !== "closed") encoder.close();
+    // Raw sound is heavy: a long video is mixed five minutes at a time.
+    async function* mixPieces({ plan, audioClips, environment = scope, piece = 300 }) {
+        for (let from = 0; from < plan.duration; from += piece) {
+            const duration = Math.min(piece, plan.duration - from), start = plan.start + from;
+            yield await mixOffline({ plan: { ...plan, start, duration, end: start + duration }, audioClips, environment });
         }
     }
 
-    async function renderFast({ plan, canvas, context, renderFrame, prepareFrame, audioClips = [],
-        loadMuxer, onProgress = () => {}, signal, environment = scope, videoEncoderConfig = null,
-        getFrameKey = null }) {
-        const { Muxer, ArrayBufferTarget } = await loadMuxer();
-        const withAudio = hasAudio(audioClips);
-        const target = new ArrayBufferTarget();
-        const muxerOptions = {
-            target, fastStart: "in-memory", firstTimestampBehavior: "offset",
-            video: { codec: "avc", width: plan.width, height: plan.height }
-        };
-        if (withAudio) muxerOptions.audio = { codec: "aac", sampleRate: 48000, numberOfChannels: 2 };
-        const muxer = new Muxer(muxerOptions);
-        let failure = null;
-        const createEncoder = () => new environment.VideoEncoder({
-            output(chunk, metadata) { try { muxer.addVideoChunk(chunk, metadata); } catch (error) { failure = error; } },
-            error(error) { failure = error; }
+    async function render({ plan, canvas, context, renderFrame, prepareFrame, audioClips = [], format = "mp4",
+        loadMuxer, onProgress = () => {}, signal, environment = scope, videoConfig, getFrameKey = null }) {
+        const withAudio = hasAudio(audioClips), mov = format === "mov";
+        const library = await loadMuxer({ sound: withAudio });
+        const options = { fastStart: "in-memory" }, target = new library.BufferTarget();
+        const output = new library.Output({ target, format: mov ? new library.MovOutputFormat(options) : new library.Mp4OutputFormat(options) });
+        const pictures = new library.EncodedVideoPacketSource("avc");
+        output.addVideoTrack(pictures, { frameRate: plan.fps });
+        const sound = withAudio ? new library.AudioBufferSource({ codec: "aac", bitrate: 192000 }) : null;
+        if (sound) output.addAudioTrack(sound);
+        let failure = null, written = Promise.resolve();
+        const encoder = new environment.VideoEncoder({
+            output(chunk, metadata) {
+                written = written.then(() => pictures.add(library.EncodedPacket.fromEncodedChunk(chunk), metadata)).catch(error => { failure ||= error; });
+            },
+            error(error) { failure ||= blame(error); }
         });
-        aborted(signal);
-        let encoder = createEncoder();
-        let renderedFrames = 0;
+        let renderedFrames = 0, finished = false;
         try {
-            try {
-                encoder.configure(videoEncoderConfig || videoConfig(plan));
-            } catch (error) {
-                if (videoEncoderConfig?.hardwareAcceleration !== "prefer-hardware") throw error;
-                // The probe is advisory: allocation may still fail at configure().
-                // Retry the default codec path before mixing audio or drawing frames.
-                if (encoder.state !== "closed") encoder.close();
-                failure = null;
-                encoder = createEncoder();
-                encoder.configure(videoConfig(plan));
-            }
-            if (withAudio) {
-                aborted(signal);
-                onProgress({ mode: "fast", stage: "mixing-audio", percent: 0 });
-                const mixed = await mixOffline({ plan, audioClips, environment });
-                aborted(signal);
-                await encodeAudio(muxer, mixed, environment, signal);
-                onProgress({ mode: "fast", stage: "encoding-video", percent: 0 });
+            aborted(signal);
+            try { encoder.configure(videoConfig); } catch (error) { throw blame(error); }
+            await output.start();
+            if (sound) {
+                onProgress({ stage: "mixing-audio", percent: 0 });
+                for await (const piece of mixPieces({ plan, audioClips, environment })) {
+                    aborted(signal);
+                    await sound.add(piece);
+                }
+                sound.close();
+                onProgress({ stage: "encoding-video", percent: 0 });
             }
             let previousKey = null;
             for (let index = 0; index < plan.totalFrames; index++) {
@@ -220,143 +172,48 @@
                 });
                 try {
                     encoder.encode(frame, { keyFrame: index === 0 || index % Math.max(plan.fps * 2, 1) === 0 });
-                } finally { frame.close(); }
+                } catch (error) { throw failure || blame(error); }
+                finally { frame.close(); }
                 if (encoder.encodeQueueSize > 12) await waitForCapacity(encoder, 12, signal, () => failure);
                 if (index % Math.max(1, Math.floor(plan.fps / 2)) === 0 || index === plan.totalFrames - 1) {
-                    onProgress({ mode: "fast", stage: "encoding-video", percent: (index + 1) / plan.totalFrames * 100 });
+                    onProgress({ stage: "encoding-video", percent: (index + 1) / plan.totalFrames * 100 });
                     await wait(0);
                 }
             }
-            await encoder.flush();
+            await encoder.flush().catch(error => { throw failure || blame(error); });
+            await written;
             aborted(signal);
             if (failure) throw failure;
+            await output.finalize();
+            finished = true;
         } finally {
             if (encoder.state !== "closed") encoder.close();
+            if (!finished) await output.cancel().catch(() => {});
         }
-        muxer.finalize();
-        return { blob: new Blob([target.buffer], { type: "video/mp4" }), extension: "mp4", mode: "fast",
+        return { blob: new Blob([target.buffer], { type: mov ? "video/quicktime" : "video/mp4" }), extension: mov ? "mov" : "mp4",
             renderedFrames, reusedFrames: plan.totalFrames - renderedFrames };
     }
 
-    function chooseMime(environment, withAudio) {
-        if (!environment.MediaRecorder?.isTypeSupported) return "";
-        const types = withAudio
-            ? ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
-            : ["video/mp4;codecs=avc1.42E01E", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
-        return types.find(type => environment.MediaRecorder.isTypeSupported(type)) || "";
-    }
-
-    async function renderRealtime({ plan, canvas, context, renderFrame, prepareFrame, audioClips = [],
-        onProgress = () => {}, signal, environment = scope }) {
-        if (typeof environment.MediaRecorder !== "function" || typeof canvas.captureStream !== "function") {
-            throw new Error("MediaRecorder fallback is unavailable in this browser.");
-        }
-        const withAudio = hasAudio(audioClips);
-        await prepareFrame?.(plan.start);
-        await renderFrame(context, canvas.width, canvas.height, plan.start);
-        const stream = canvas.captureStream(plan.fps);
-        let audioContext = null;
-        let sources = [];
-        let recorder = null;
-        const chunks = [];
-        try {
-            if (withAudio) {
-                const AudioContext = environment.AudioContext || environment.webkitAudioContext;
-                if (!AudioContext) throw new Error("Web Audio is required for exporting audio.");
-                audioContext = new AudioContext();
-                if (audioContext.state === "suspended") {
-                    // Background exports and automated browsers can lack a user activation.
-                    // Never await a permanently suspended context without a timeout.
-                    let resumeTimer;
-                    try {
-                        await Promise.race([
-                            audioContext.resume(),
-                            new Promise((_, reject) => {
-                                resumeTimer = setTimeout(
-                                    () => reject(new Error("Audio playback is blocked by the browser. Click Export again after interacting with the page.")),
-                                    3000
-                                );
-                            })
-                        ]);
-                    } finally { clearTimeout(resumeTimer); }
-                    if (audioContext.state !== "running") throw new Error("Audio context could not start.");
-                }
-                const destination = audioContext.createMediaStreamDestination();
-                for (const track of destination.stream.getAudioTracks()) stream.addTrack(track);
-                // Source nodes are scheduled only after MediaRecorder begins.
-                sources = [{ destination }];
-            }
-            const mimeType = chooseMime(environment, withAudio);
-            const options = { videoBitsPerSecond: plan.bitrate };
-            if (mimeType) options.mimeType = mimeType;
-            if (withAudio) options.audioBitsPerSecond = 192_000;
-            try { recorder = new environment.MediaRecorder(stream, options); }
-            catch (_) { recorder = new environment.MediaRecorder(stream); }
-            recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
-            const ended = new Promise((resolve, reject) => {
-                recorder.onstop = resolve;
-                recorder.onerror = event => reject(event.error || new Error("MediaRecorder export failed."));
-            });
-            recorder.start(1000);
-            if (audioContext) {
-                const destination = sources[0].destination;
-                sources = scheduleAudio(audioContext, destination, audioClips, plan, audioContext.currentTime + 0.03);
-            }
-            const began = performance.now();
-            const last = plan.totalFrames - 1, half = Math.max(1, Math.floor(plan.fps / 2));
-            // The sound keeps going while a slow computer draws: frames that are
-            // already late are skipped, so the picture stays with the music.
-            for (let index = 0, told = -half; index <= last;) {
-                aborted(signal);
-                const frameInfo = Plan.frameAt(plan, index);
-                await prepareFrame?.(frameInfo.sourceTime);
-                await renderFrame(context, canvas.width, canvas.height, frameInfo.sourceTime);
-                if (index - told >= half || index === last) {
-                    told = index;
-                    onProgress({ mode: "realtime", stage: "recording", percent: (index + 1) / plan.totalFrames * 100 });
-                }
-                await wait(Math.max(0, began + Math.min(plan.duration, (index + 1) / plan.fps) * 1000 - performance.now()));
-                const due = Math.floor((performance.now() - began) / 1000 * plan.fps);
-                index = index === last ? last + 1 : Math.min(last, Math.max(index + 1, due));
-            }
-            await wait(120);
-            recorder.stop();
-            await ended;
-            const type = recorder.mimeType || mimeType || "video/webm";
-            const extension = type.toLowerCase().includes("mp4") ? "mp4" : "webm";
-            return { blob: new Blob(chunks, { type }), extension, mode: "realtime" };
-        } finally {
-            if (recorder && recorder.state !== "inactive") {
-                try { recorder.stop(); } catch (_) {}
-            }
-            for (const source of sources) { try { source.stop?.(); } catch (_) {} }
-            stream.getTracks().forEach(track => track.stop());
-            if (audioContext) await audioContext.close().catch(() => {});
-        }
-    }
-
     async function exportTimeline(options) {
-        const { plan, audioClips = [], onProgress = () => {}, onWarning = () => {}, environment = scope } = options;
+        const { plan, onWarning = () => {}, environment = scope } = options;
         if (!Plan || !plan || !options.canvas || !options.context || typeof options.renderFrame !== "function") {
             throw new TypeError("An export plan, canvas and renderFrame callback are required.");
         }
         if (options.canvas.width !== plan.width || options.canvas.height !== plan.height) {
             throw new RangeError("Export canvas dimensions do not match the plan.");
         }
-        const capability = await probe({ plan, audioClips, loadMuxer: options.loadMuxer, environment });
-        if (capability.fast) {
-            try { return await renderFast({ ...options, videoEncoderConfig: capability.videoConfig }); }
+        const capability = await probe({ plan, environment });
+        if (!capability.ready) throw Object.assign(new Error("No H.264 encoder for this video: " + capability.reason), { reason: capability.reason });
+        // An encoder can say yes and still fail once at work (often the graphics
+        // card's): the video starts again with the next one.
+        for (const [at, videoConfig] of capability.videoConfigs.entries()) {
+            try { return await render({ ...options, videoConfig }); }
             catch (error) {
-                if (error?.name === "AbortError" || !capability.fallback) throw error;
-                onWarning("Fast MP4 export failed; falling back to real-time recording: " + error.message);
+                if (options.signal?.aborted || !error?.encoder || at === capability.videoConfigs.length - 1) throw error;
+                onWarning(videoConfig.codec + " failed, trying the next encoder: " + error.message);
             }
-        } else {
-            onWarning(capability.reason);
         }
-        if (!capability.fallback) throw new Error(capability.reason || "No compatible video export path.");
-        return renderRealtime(options);
     }
 
-    return Object.freeze({ probe, gainAt, scheduleAudio, mixOffline, chooseMime,
-        renderFast, renderRealtime, exportTimeline });
+    return Object.freeze({ videoConfigs, probe, gainAt, scheduleAudio, mixOffline, mixPieces, render, exportTimeline });
 });

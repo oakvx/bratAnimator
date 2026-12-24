@@ -11,7 +11,7 @@
     const SAFE_FIELDS = [
         "version", "lyricRows", "seed", "fonts", "beatEffects", "exportRange",
         "lyrics", "plainLyrics", "lyricsProvider", "useAudioTiming",
-        "timing", "startFromZero", "exportSize", "exportFps",
+        "timing", "startFromZero", "exportSize", "exportFps", "exportFormat",
         "includeAudioInExport", "audio", "metadata", "background",
         "formatPreset", "theme", "animationMode", "style", "language"
     ];

@@ -64,6 +64,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         const exportVideoBtn = document.getElementById("exportVideoBtn");
         const exportPngBtn = document.getElementById("exportPngBtn");
         const exportSizeSelect = document.getElementById("exportSizeSelect");
+        const exportContainerSelect = document.getElementById("exportContainerSelect");
         const exportFpsSelect = document.getElementById("exportFpsSelect");
         const includeAudioInExportCheckbox = document.getElementById("includeAudioInExportCheckbox");
         const exportAudioVolumeInput = document.getElementById("exportAudioVolumeInput");
@@ -79,7 +80,6 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         const audioDropZone = document.getElementById("audioDropZone");
         const exportProgress = document.getElementById("exportProgress");
         const compatFastMp4 = document.getElementById("compatFastMp4");
-        const compatMediaRecorder = document.getElementById("compatMediaRecorder");
         const compatRecommendation = document.getElementById("compatRecommendation");
         const langButtons = document.querySelectorAll(".lang-btn");
         const stageWrap = document.querySelector(".stage-wrap");
@@ -818,14 +818,14 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             }
         }
 
-        function setSyncMediaSource(src, mediaKind) {
+        // Of a video only the sound is wanted here: its pictures stay out of the song.
+        function setSyncMediaSource(src) {
             if (!syncMediaMount) return;
             clearSyncMediaSource();
-            const element = mediaKind === "video" ? document.createElement("video") : document.createElement("audio");
+            const element = document.createElement("audio");
             element.controls = true;
             element.preload = "metadata";
-            element.playsInline = true;
-            element.className = mediaKind === "video" ? "sync-media-player is-video" : "sync-media-player";
+            element.className = "sync-media-player";
             element.src = src;
             bindSyncMediaEvents(element);
             syncAudio = element;
@@ -1435,7 +1435,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         }
 
         // Kinetic collage is drawn through the same scene function as normal preview,
-        // PNG captures and MP4/WebM exports. No CSS text overlays are involved.
+        // PNG captures and MP4/MOV exports. No CSS text overlays are involved.
         function drawKineticScene(ctx, width, height, timeSec, options = {}) {
             const demo = typeDemo(), timeline = demo ? demo.timeline : state.timeline;
             if (demo) timeSec %= demo.length;
@@ -2412,34 +2412,6 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             setTimeout(() => URL.revokeObjectURL(url), 1000);
         }
 
-        function pickVideoMimeType(includeAudio = false) {
-            if (typeof MediaRecorder === "undefined") return null;
-
-            const candidates = includeAudio ? [
-                "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-                "video/mp4",
-                "video/webm;codecs=vp9,opus",
-                "video/webm;codecs=vp8,opus",
-                "video/webm;codecs=vp9",
-                "video/webm;codecs=vp8",
-                "video/webm"
-            ] : [
-                "video/mp4;codecs=avc1.42E01E",
-                "video/mp4",
-                "video/webm;codecs=vp9",
-                "video/webm;codecs=vp8",
-                "video/webm"
-            ];
-
-            for (const type of candidates) {
-                if (MediaRecorder.isTypeSupported(type)) {
-                    return type;
-                }
-            }
-
-            return "";
-        }
-
         function hasLoadedExportAudio() {
             return Boolean(state.audioBuffer && Number.isFinite(state.audioBuffer.duration));
         }
@@ -2474,114 +2446,6 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             );
         }
 
-        async function createAudioExportSource(exportWindow = null) {
-            if (!shouldIncludeAudioInExport()) return null;
-
-            const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
-            if (!AudioContextCtor) {
-                throw new Error("audio export requires Web Audio support");
-            }
-
-            const audioContext = new AudioContextCtor();
-            const destination = audioContext.createMediaStreamDestination();
-            const source = audioContext.createBufferSource();
-            const gain = audioContext.createGain();
-            const audio = getAudioSettingsFromControls();
-            const offset = getAudioTimelineOffset() + (exportWindow?.start || 0);
-            const duration = Math.max(0.001, exportWindow?.duration ?? getAudioExportDuration());
-            const volume = clamp(audio.volume ?? 1, 0, 2);
-            const fadeIn = clamp(audio.fadeIn ?? 0, 0, duration);
-            const fadeOut = clamp(audio.fadeOut ?? 0, 0, duration);
-            source.buffer = state.audioBuffer;
-            source.connect(gain);
-            gain.connect(destination);
-
-            let started = false;
-
-            return {
-                stream: destination.stream,
-                async start() {
-                    if (audioContext.state === "suspended") {
-                        await audioContext.resume();
-                    }
-                    const now = audioContext.currentTime;
-                    gain.gain.cancelScheduledValues(now);
-                    gain.gain.setValueAtTime(fadeIn > 0 ? 0 : volume, now);
-                    if (fadeIn > 0) {
-                        gain.gain.linearRampToValueAtTime(volume, now + fadeIn);
-                    }
-                    if (fadeOut > 0) {
-                        const fadeStart = now + Math.max(0, duration - fadeOut);
-                        gain.gain.setValueAtTime(volume, fadeStart);
-                        gain.gain.linearRampToValueAtTime(0, now + duration);
-                    }
-                    if (offset < source.buffer.duration) {
-                        source.start(0, offset, Math.min(duration, source.buffer.duration - offset));
-                        started = true;
-                    }
-                },
-                stop() {
-                    try {
-                        if (started) source.stop();
-                    } catch (_) {}
-
-                    destination.stream.getTracks().forEach(track => track.stop());
-
-                    try {
-                        audioContext.close?.();
-                    } catch (_) {}
-                }
-            };
-        }
-
-        function canAttemptFastExport() {
-            if (BratExport.canAttemptFastExport) return BratExport.canAttemptFastExport(window);
-            return typeof VideoEncoder !== "undefined" && typeof VideoFrame !== "undefined";
-        }
-
-        async function loadMp4MuxerModule() {
-            if (BratExport.loadMp4MuxerModule) return BratExport.loadMp4MuxerModule();
-            return import("../../vendor/mp4-muxer.mjs");
-        }
-
-        async function hasMp4MuxerModule() {
-            if (BratExport.hasMp4MuxerModule) return BratExport.hasMp4MuxerModule();
-            try {
-                await loadMp4MuxerModule();
-                return true;
-            } catch (error) {
-                return false;
-            }
-        }
-
-        async function canUseFastMp4Export(width, fps, height = width) {
-            if (BratExport.canUseFastMp4Export) return BratExport.canUseFastMp4Export(width, fps, height, window);
-            if (!canAttemptFastExport() || typeof VideoEncoder.isConfigSupported !== "function") {
-                return false;
-            }
-
-            const safeWidth = Math.max(16, Math.round(width / 2) * 2);
-            const safeHeight = Math.max(16, Math.round(height / 2) * 2);
-
-            try {
-                const support = await VideoEncoder.isConfigSupported({
-                    codec: "avc1.42001f",
-                    width: safeWidth,
-                    height: safeHeight,
-                    bitrate: Math.max(4_000_000, Math.round(safeWidth * safeHeight * Math.max(24, fps) * 0.09)),
-                    bitrateMode: "variable",
-                    framerate: fps,
-                    avc: {
-                        format: "annexb"
-                    }
-                });
-
-                return Boolean(support && support.supported);
-            } catch (error) {
-                return false;
-            }
-        }
-
         function wait(ms) {
             return new Promise(resolve => setTimeout(resolve, ms));
         }
@@ -2599,16 +2463,17 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             return `${minutes}:${String(seconds).padStart(2, "0")}`;
         }
 
-        function estimateExportSeconds(durationSec, size, fps, fastMode = false) {
-            if (fastMode) {
-                const sizeFactor = size >= 1440 ? 1.38 : size >= 1080 ? 1 : 0.78;
-                const fpsFactor = fps >= 60 ? 1.65 : fps >= 30 ? 1 : 0.82;
-                return Math.max(4, durationSec * 0.075 * sizeFactor * fpsFactor + 3.5);
-            }
+        function estimateExportSeconds(durationSec, size, fps) {
+            const sizeFactor = size >= 1440 ? 1.38 : size >= 1080 ? 1 : 0.78;
+            const fpsFactor = fps >= 60 ? 1.65 : fps >= 30 ? 1 : 0.82;
+            return Math.max(4, durationSec * 0.075 * sizeFactor * fpsFactor + 3.5);
+        }
 
-            const sizePenalty = size >= 1440 ? 0.16 : size >= 1080 ? 0.07 : 0.02;
-            const fpsPenalty = fps >= 60 ? 0.16 : fps >= 30 ? 0.05 : 0.01;
-            return Math.max(durationSec + 1, durationSec * (1 + sizePenalty + fpsPenalty) + 1.2);
+        // Why the video was not made, in the words of the user.
+        function exportFault(error) {
+            if (error?.reason === "too-big") return translateUi("exTooBig");
+            if (error?.reason === "no-encoder") return translateUi("exNoVideo");
+            return translateUi("exFailed").replace("{why}", error?.message || "");
         }
 
         
@@ -3966,6 +3831,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 startFromZero: startFromZeroCheckbox.checked,
                 exportSize: exportSizeSelect.value,
                 exportFps: exportFpsSelect.value,
+                exportFormat: exportContainerSelect.value,
                 includeAudioInExport: includeAudioInExportCheckbox?.checked !== false,
                 audio: state.audio,
                 metadata: state.metadata,
@@ -3998,10 +3864,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
 
         async function exportPreviewClip() {
             await prepareDisplayMode({ tell: true });
-            if (typeof MediaRecorder === "undefined") {
-                alert(translateUi("exNoVideo"));
-                return;
-            }
+            if (state.exportInProgress) return;
             const dims = getExportDimensions();
             const fps = Math.min(Number(exportFpsSelect.value) || 30, 30);
             const duration = Math.min(5, Math.max(getPlaybackDuration(), 1));
@@ -4009,22 +3872,28 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             clipCanvas.width = dims.width;
             clipCanvas.height = dims.height;
             const clipCtx = clipCanvas.getContext("2d", { alpha: false });
-            const stream = clipCanvas.captureStream(fps);
-            const chunks = [];
-            const recorder = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm" });
-            recorder.ondataavailable = event => event.data?.size && chunks.push(event.data);
-            const done = new Promise(resolve => recorder.onstop = resolve);
-            recorder.start();
-            for (let frame = 0; frame <= duration * fps; frame += 1) {
-                await prepareComposerFrame(frame / fps);
-                drawScene(clipCtx, dims.width, dims.height, frame / fps, { guides: false });
-                await wait(1000 / fps);
+            stopPlayback(true);
+            state.exportInProgress = true;
+            exportVideoBtn.disabled = true;
+            try {
+                const output = await BratExportEngine.exportTimeline({
+                    plan: BratExportPlan.create({ width: dims.width, height: dims.height, fps, start: 0, end: duration }),
+                    canvas: clipCanvas, context: clipCtx, format: exportContainerSelect?.value,
+                    loadMuxer: BratExport.loadMuxer, prepareFrame: prepareComposerFrame,
+                    renderFrame: (ctx, width, height, time) => drawScene(ctx, width, height, time, { guides: false }),
+                    onWarning: message => console.warn(message),
+                    onProgress: ({ percent }) => { exportStatus.textContent = translateUi("exMaking").replace("{n}", Math.round(percent)); }
+                });
+                downloadBlob(output.blob, `${buildExportFileBase()}-preview.${output.extension}`);
+                exportStatus.textContent = translateUi("exClip");
+            } catch (error) {
+                console.error(error);
+                exportStatus.textContent = exportFault(error);
+            } finally {
+                state.exportInProgress = false;
+                exportVideoBtn.disabled = false;
+                renderPreviewAt(state.pausedElapsedSec);
             }
-            recorder.stop();
-            await done;
-            stream.getTracks().forEach(track => track.stop());
-            downloadBlob(new Blob(chunks, { type: "video/webm" }), `${buildExportFileBase()}-preview.webm`);
-            exportStatus.textContent = translateUi("exClip");
         }
 
         function setExportProgress(percent, visible = true) {
@@ -4038,25 +3907,14 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
         }
 
         async function updateCompatibilityPanel() {
-            if (!compatFastMp4 || !compatMediaRecorder || !compatRecommendation) return;
+            if (!compatFastMp4 || !compatRecommendation) return;
             const dims = getExportDimensions();
             const fps = Number(exportFpsSelect.value) || 30;
-            const includeAudio = shouldIncludeAudioInExport();
-            let status;
+            let ready = false;
             try {
-                const plan = BratExportPlan.create({
-                    width: dims.width, height: dims.height, fps, start: 0, end: 1
-                });
-                status = await BratExportEngine.probe({
-                    plan, audioClips: includeAudio ? [{ buffer: state.audioBuffer }] : [],
-                    loadMuxer: loadMp4MuxerModule
-                });
-            } catch (error) {
-                status = { fast: false, fallback: typeof MediaRecorder !== "undefined", reason: error.message };
-            }
-            compatFastMp4.textContent = status.fast ? "supported" : "not supported";
-            compatFastMp4.title = status.reason || "";
-            compatMediaRecorder.textContent = status.fallback ? "supported" : "not supported";
+                ready = (await BratExportEngine.probe({ plan: BratExportPlan.create({ width: dims.width, height: dims.height, fps, start: 0, end: 1 }) })).ready;
+            } catch (_) {}
+            compatFastMp4.textContent = ready ? "supported" : "not supported";
             compatRecommendation.textContent = dims.width + "×" + dims.height + " · " + fps + " fps";
         }
 
@@ -4119,6 +3977,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             writeTimingControls(payload.timing);
             if (payload.exportSize) exportSizeSelect.value = payload.exportSize;
             if (payload.exportFps) exportFpsSelect.value = payload.exportFps;
+            exportContainerSelect.value = payload.exportFormat === "mov" ? "mov" : "mp4";
             state.audio = payload.audio;
             writeAudioControls(payload.audio);
             if (audioUrlInput) audioUrlInput.value = payload.audio?.url || "";
@@ -4182,6 +4041,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
             writeTimingControls();
             exportSizeSelect.value = "1080";
             exportFpsSelect.value = "30";
+            exportContainerSelect.value = "mp4";
             if (includeAudioInExportCheckbox) includeAudioInExportCheckbox.checked = true;
             if (formatPresetSelect) formatPresetSelect.value = "square";
             if (plainLyricsInput) plainLyricsInput.value = "";
@@ -4293,7 +4153,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 state.audio = { ...state.audio, source: "local", url: "", assetId, name: file.name, mediaKind };
                 if (state.audioObjectUrl) URL.revokeObjectURL(state.audioObjectUrl);
                 state.audioObjectUrl = URL.createObjectURL(file);
-                setSyncMediaSource(state.audioObjectUrl, mediaKind);
+                setSyncMediaSource(state.audioObjectUrl);
                 drawWaveform();
 
                 updateAudioStatus(
@@ -4360,7 +4220,7 @@ const LINE_TIMESTAMP_RE = /\[(\d+):(\d{2}(?:[.,]\d{1,3})?)\]/g;
                 state.audio = { ...state.audio, source: "url", url, assetId: "", name, mediaKind };
                 if (state.audioObjectUrl) URL.revokeObjectURL(state.audioObjectUrl);
                 state.audioObjectUrl = URL.createObjectURL(blob);
-                setSyncMediaSource(state.audioObjectUrl, mediaKind);
+                setSyncMediaSource(state.audioObjectUrl);
                 drawWaveform();
 
                 updateAudioStatus(
@@ -4466,18 +4326,20 @@ async function updateExportEstimate() {
             const baseDuration = Math.max(1, parsed.reduce((end, line) => Math.max(end, line.displayEnd), 0) + 0.6);
             const duration = Math.max(baseDuration, BratTracks.endTimeNormalized(state.multitrack), includeAudio ? getAudioExportDuration(parsed) : 0);
 
-            let fast = false;
+            let plan, capability;
             try {
-                const plan = BratExportPlan.create({ width: dims.width, height: dims.height, fps, start: 0, end: duration });
-                const capability = await BratExportEngine.probe({
-                    plan, audioClips: includeAudio ? [{ buffer: state.audioBuffer }] : [],
-                    loadMuxer: loadMp4MuxerModule
-                });
-                fast = capability.fast;
-            } catch (_) {}
-            const estimated = estimateExportSeconds(duration, size, fps, fast);
-            exportEstimate.textContent = translateUi(fast ? "estFast" : "estSlow", "about {t}").replace("{t}", formatClock(fast ? estimated : Math.max(estimated, duration)));
-
+                plan = BratExportPlan.create({ width: dims.width, height: dims.height, fps, start: 0, end: duration });
+                capability = await BratExportEngine.probe({ plan });
+            } catch (_) { return; }
+            if (!capability.ready) {
+                exportEstimate.textContent = exportFault(capability);
+                return;
+            }
+            let made = duration;
+            try { made = window.BratMotion?.resolveExportRange(state.exportRange, duration).duration ?? duration; } catch (_) {}
+            const megabytes = Math.max(1, Math.ceil(made * (plan.bitrate + (includeAudio ? 192_000 : 0)) / 8e6));
+            exportEstimate.textContent = translateUi("estFast", "about {t}").replace("{t}", formatClock(estimateExportSeconds(made, size, fps)))
+                + " " + translateUi("estWeight", "{n} MB at most").replace("{n}", megabytes);
         }
 
         function setPlayerOpenState(isOpen) {
@@ -4513,7 +4375,7 @@ async function updateExportEstimate() {
                 return;
             }
 
-            if (typeof MediaRecorder === "undefined" && !canAttemptFastExport()) {
+            if (!BratExport.canMakeVideo()) {
                 alert(translateUi("exNoVideo"));
                 return;
             }
@@ -4593,14 +4455,13 @@ async function updateExportEstimate() {
                     });
                 }
                 if (mix.warnings.length) updateTrackAudioStatus(mix.warnings.join(" "), true);
-                let warning = "";
                 let exportStarted = 0;
                 let preparedVisual = null;
                 let keyTimeline = null;
                 let timelineRevision = 0;
                 const output = await BratExportEngine.exportTimeline({
-                    plan, canvas: exportCanvas, context: exportCtx, audioClips,
-                    loadMuxer: loadMp4MuxerModule,
+                    plan, canvas: exportCanvas, context: exportCtx, audioClips, format: exportContainerSelect?.value,
+                    loadMuxer: BratExport.loadMuxer,
                     prepareFrame: async time => {
                         const graph = state.multitrack;
                         const frame = await prepareComposerFrame(time);
@@ -4628,16 +4489,13 @@ async function updateExportEstimate() {
                             ? preparedVisual.frame : null;
                         drawScene(ctx, width, height, time, { guides: false, visualFrame });
                     },
-                    onWarning: message => {
-                        warning = String(message || "");
-                        if (warning) { console.warn(warning); exportStatus.textContent = translateUi("exSlow"); }
-                    },
-                    onProgress: ({ mode, stage, percent }) => {
+                    onWarning: message => console.warn(message),
+                    onProgress: ({ stage, percent }) => {
                         if (stage === "mixing-audio") exportStatus.textContent = translateUi("exSound");
                         else {
                             if (percent <= 0 || !exportStarted) exportStarted = performance.now();
                             const left = (performance.now() - exportStarted) / 1000 * (100 - percent) / Math.max(1, percent);
-                            exportStatus.textContent = translateUi(mode === "fast" ? "exMaking" : "exRecording").replace("{n}", Math.round(percent))
+                            exportStatus.textContent = translateUi("exMaking").replace("{n}", Math.round(percent))
                                 + (percent > 4 && percent < 100 ? " · " + translateUi("exLeft").replace("{t}", formatClock(Math.ceil(left))) : "");
                         }
                         setExportProgress(percent, true);
@@ -4647,7 +4505,7 @@ async function updateExportEstimate() {
                 exportStatus.textContent = translateUi("exDone").replace("{type}", output.extension.toUpperCase()) + (mix.warnings.length ? " " + translateUi("exLostSound") : "");
             } catch (error) {
                 console.error(error);
-                exportStatus.textContent = translateUi("exFailed").replace("{why}", error?.message || "");
+                exportStatus.textContent = exportFault(error);
             } finally {
                 restoreUIState();
             }
@@ -4720,7 +4578,8 @@ async function updateExportEstimate() {
         });
 
         audioFileInput.addEventListener("change", async () => {
-            await processAudioFile(audioFileInput.files?.[0] || null);
+            // A video without sound must not take away the song already there.
+            await processAudioFile(audioFileInput.files?.[0] || null, { preserveOnError: true });
         });
         loadAudioUrlBtn?.addEventListener("click", () => processAudioUrl(audioUrlInput?.value || ""));
         audioUrlInput?.addEventListener("keydown", (event) => {
@@ -4855,6 +4714,7 @@ async function updateExportEstimate() {
             updateCompatibilityPanel();
             saveProjectSettings();
         });
+        exportContainerSelect.addEventListener("change", saveProjectSettings);
         exportFpsSelect.addEventListener("change", () => {
             updateExportEstimate();
             updateCompatibilityPanel();
@@ -5133,7 +4993,7 @@ async function updateExportEstimate() {
                 audioFileInput.click();
                 return;
             }
-            processAudioFile(file);
+            processAudioFile(file, { preserveOnError: true });
         });
 
         clearSavedBtn?.addEventListener("click", clearSavedProject);

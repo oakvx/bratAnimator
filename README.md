@@ -73,7 +73,7 @@ No `npm install`. No bundler. No Node server. Open the page and you're in the st
 - **Thirty-one kinds of video.** Fifteen scenes that move with the music (campfire, a real beach, pond, turntable, night drive, liquid chrome…) and sixteen made of type alone (giant words, cut-out letters, handwriting, echo, falling letters…), chosen from a gallery of moving previews.
 - **Four steps.** Type → Words & music → Style → Export. Each step shows the essentials; the rest is under *More options*.
 - **Deterministic to the frame.** Geometry is a pure function of project state, media timestamp and a persisted seed. No accumulated animation state — preview and export produce identical frames from the same compositor.
-- **Real MP4, zero upload.** WebCodecs H.264 (+ optional AAC) encoded in the browser, mixed offline via Web Audio, muxed with vendored `mp4-muxer`. MediaRecorder as the compatibility path. PNG frames on demand.
+- **Real MP4, zero upload.** WebCodecs H.264 (+ AAC) encoded in the browser, mixed offline via Web Audio, written as MP4 or MOV by the vendored Mediabunny. PNG frames on demand.
 - **Multitrack timeline.** Video, overlays, lyrics and audio on a versioned clip/track graph — trim, split, move, snap, per-clip transforms, embedded-audio mixing, gesture-level undo.
 - **Local-first.** Snapshots and media blobs live in IndexedDB; portable `.brat.zip` archives via fflate; guest and authenticated libraries stay logically separate.
 - **The shell is Windows 7.** Vendored 7.css, a searchable Start menu, a five-step guided tour on <kbd>F1</kbd> — and a control panel to retheme the whole desktop.
@@ -86,8 +86,8 @@ No `npm install`. No bundler. No Node server. Open the page and you're in the st
 | Runtime | Browser-native ECMAScript (ES2022+), HTML5, CSS3 |
 | UI | Vanilla DOM; 7.css v0.21.0 (MIT, bundled locally); ARIA tabs |
 | Rendering | Canvas 2D compositor; WebGL2 and vendored three.js for the 3D scenes; timestamp-driven evaluation |
-| Media | Web Audio API, HTMLMediaElement, MediaRecorder, WebCodecs (`VideoEncoder`) |
-| Export | MP4 via vendored `mp4-muxer`; WebM / local recording; PNG frames |
+| Media | Web Audio API, HTMLMediaElement, WebCodecs (`VideoEncoder`) |
+| Export | MP4 and MOV via vendored Mediabunny; PNG frames |
 | Persistence | IndexedDB (project snapshots, media blobs); `localStorage` (preferences, fallback) |
 | Interchange | Versioned JSON snapshots; `.brat.zip` archives via vendored `fflate` |
 | Auth (optional) | Supabase Auth: email/password, email OTP, Google OAuth, TikTok Login Kit |
@@ -147,29 +147,26 @@ Canvas layout and source timestamps are independent of dashboard effects. Dashbo
 
 ## Export pipeline
 
-Three ways out. All client-side.
+MP4 or MOV for videos, PNG for pictures. All client-side, nothing else comes out.
 
-| Path | Mechanism | Notes |
+| File | Mechanism | Notes |
 | --- | --- | --- |
-| Fast MP4 | WebCodecs H.264 video + optional AAC audio, mixed offline via Web Audio, multiplexed with local `mp4-muxer` | Enabled only after runtime codec/capability probes (phase 13) |
-| Recording fallback | Canvas capture + Web Audio mixer + `MediaRecorder` | Real-time; late frames are skipped so the picture stays with the sound; container and codecs depend on the browser |
-| Frames | PNG export | |
+| MP4, MOV | WebCodecs H.264 + AAC, mixed offline via Web Audio, written by the vendored [Mediabunny](https://mediabunny.dev) | Index at the front, steady frame rate, one piece: what TikTok and the other sites ask for |
+| PNG | Canvas export | |
 
-The fast path is gated by `VideoEncoder.isConfigSupported()` (see `assets/js/export.js`):
+There is no `MediaRecorder` path. Browser recordings (WebM, or MP4 in fragments with an uneven frame rate) are refused by some sites, so a browser with no H.264 encoder gets a clear message instead of a file that cannot be used.
 
-- width and height are rounded to even values, minimum 16 px;
-- bitrate = `max(4 Mbps, w × h × max(24, fps) × 0.09)`;
-- if `VideoEncoder` / `VideoFrame` or the muxer module is missing, the path is reported as unavailable — never half-works.
+- `BratExportEngine.probe()` picks the H.264 level from size and frame rate, then tries High, Main and Baseline on the graphics card and on the processor. If an encoder fails at work, the export starts again with the next one.
+- Browsers without an AAC encoder (Firefox, older Safari, Linux) load Mediabunny's own, only when a video with sound is exported.
+- The bitrate ceiling is 4 Mbit/s for Full HD at 30 fps and grows more slowly than pixels and frames; flat scenes stay far below. The export step shows the largest size the file can have.
+- Width and height are rounded to even values, minimum 16 px.
 
 Phase 13 introduced `assets/js/export-plan.js` and `assets/js/export-engine.js`: all exports run on a shared absolute timeline, with engine-level support for multiple independently trimmed audio sources. Multitrack audio and video composition landed through phases 14–16 (see [Timeline & multitrack](#timeline--multitrack)) — all shipped as [one incremental PR](https://github.com/oakvx/bratAnimator/pull/20). Details: [phase 13 design and limits](docs/phase-13-export-engine.md).
 
 > [!NOTE]
-> Fast MP4 with AAC requires a browser that ships the needed WebCodecs audio/video
-> encoders — probed at runtime, never assumed. Everywhere else, MediaRecorder is the
-> compatibility path. Large exports can fail on mobile; preflight flags heavy
-> settings (1440p+ at 60 fps).
+> Large exports can fail on mobile; preflight flags heavy settings (1440p+ at 60 fps).
 
-`export-preflight.js` adds a non-blocking readiness checklist built from the real LRC parser and the current media and browser settings. It flags missing or malformed timestamps, absent encoding capability, audio-recording limits and heavy settings. It does **not** replace the exporter's final codec and CORS validation.
+`export-preflight.js` adds a non-blocking readiness checklist built from the real LRC parser and the current media and browser settings. It flags missing or malformed timestamps, absent encoding capability and heavy settings. It does **not** replace the exporter's final codec and CORS validation.
 
 ## The Windows 7 shell
 
@@ -189,9 +186,9 @@ Yes, the UI is a Windows 7 desktop. It's not a joke, and it's not a skin: it's t
 
 **Tracks (phase 14).** A versioned clip/track graph (`assets/js/multitrack.js` + `multitrack-ui.js`): trim, split, move, duplicate, ordering, mute/visibility, locking, stable asset references. The graph is included in IndexedDB saves, project JSON and `.brat.zip` archives, with project format **v5** retained for backward compatibility. Foundation: [phase 14 docs](docs/phase-14-multitrack-core.md).
 
-**Video composer (phase 15).** Local video/image/text clips render in the preview and in PNG/MP4/WebM exports — including video-only projects with no LRC at all. The Tracks panel imports multiple local videos and images and controls per-clip X/Y, size, rotation, fit and opacity. Track order defines the visual stack around the legacy lyrics layer. Details: [phase 15 docs](docs/phase-15-video-composer.md).
+**Video composer (phase 15).** Local video/image/text clips render in the preview and in PNG/MP4/MOV exports — including video-only projects with no LRC at all. The Tracks panel imports multiple local videos and images and controls per-clip X/Y, size, rotation, fit and opacity. Track order defines the visual stack around the legacy lyrics layer. Details: [phase 15 docs](docs/phase-15-video-composer.md).
 
-**Audio mixer (phase 16).** Decodable soundtracks from imported video clips are mixed with independent music and SFX tracks in the preview and in exported MP4/WebM. Embedded video elements stay muted to prevent duplicate sound. Volume, per-track mute, fades and playback speed live in Tracks. Codec support depends on the browser. Details: [phase 16 docs](docs/phase-16-audio-mixer.md).
+**Audio mixer (phase 16).** Decodable soundtracks from imported video clips are mixed with independent music and SFX tracks in the preview and in exported MP4/MOV. Embedded video elements stay muted to prevent duplicate sound. Volume, per-track mute, fades and playback speed live in Tracks. Codec support depends on the browser. Details: [phase 16 docs](docs/phase-16-audio-mixer.md).
 
 [Playwright layout and interaction tests](tests/editor-layout-playwright.mjs) cover desktop and mobile editor panels, clip dragging, history, zoom, the localized English/Italian landing pages and 180-clip virtualization. Browser-specific manual QA remains appropriate before production publishing.
 
@@ -292,7 +289,7 @@ assets/home/          large films at the top of the home page
 assets/landing/       pictures of the editor for the language pages
 en/ it/ ru/ zh/       language pages, written by scripts/build_landing.mjs
 assets/css/           editor CSS; isolated Win7 dashboard layout (studio-win7.css)
-vendor/               bundled third-party JS (mp4-muxer, fflate, js-yaml) and 7.css
+vendor/               bundled third-party JS (Mediabunny, fflate, js-yaml) and 7.css
 supabase/             migrations and Edge Function
 tests/                Node unit tests and browser automation
 docs/                 design notes and rollout plans
@@ -303,7 +300,7 @@ sw.js                 service worker
 
 ## Constraints
 
-- Browser storage retention, device memory and codec support bound what a project can do. Large exports can fail on mobile. Phase 13's offline audio mix and in-memory MP4 muxer have particular memory costs.
+- Browser storage retention, device memory and codec support bound what a project can do. Large exports can fail on mobile. The finished MP4 or MOV is held in memory until it is saved.
 - Browser-held data is not encrypted by the app and is not an archive.
 - Server-side authentication and sharing must enforce authorization, expiry, rate limits and payload limits independently of the UI.
 - Importers are responsible for the rights to the media they import or publish.

@@ -503,6 +503,29 @@ try {
     await seoPage.waitForFunction(() => window.BratStudio?.getView() === 'editor' && document.getElementById('lyricsInput')?.value, null, { timeout: 20000 });
     assert.deepEqual(await seoPage.evaluate(() => [lyricsInput.value, BratVideoTypes.match(state.style), location.hash]),
         ['sotto la pioggia\nti ho aspettato\nfino a tardi', 'stretch', ''], 'the words typed on the language page are lost');
+    // A video given as the song leaves its song only; one without sound changes nothing.
+    const clips = await seoPage.evaluate(async () => {
+        const record = async sound => {
+            const canvas = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), brush = canvas.getContext('2d'), stream = canvas.captureStream(20), audio = new AudioContext();
+            const tone = audio.createOscillator(), out = audio.createMediaStreamDestination(); tone.connect(out); tone.start();
+            if (sound) stream.addTrack(out.stream.getAudioTracks()[0]);
+            const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' }), parts = []; recorder.ondataavailable = event => parts.push(event.data);
+            const done = new Promise(resolve => { recorder.onstop = resolve; }); recorder.start();
+            for (let n = 0; n < 20; n++) { brush.fillStyle = n % 2 ? '#f0f' : '#0ff'; brush.fillRect(0, 0, 64, 64); await new Promise(resolve => setTimeout(resolve, 50)); }
+            recorder.stop(); await done; await audio.close();
+            return new File(parts, sound ? 'concerto.webm' : 'muto.webm', { type: 'video/webm' });
+        };
+        const give = async file => {
+            const list = new DataTransfer(); list.items.add(file); audioStatus.textContent = ''; audioFileInput.files = list.files; audioFileInput.dispatchEvent(new Event('change'));
+            const from = performance.now(); let seen = '', still = 0;
+            while (performance.now() - from < 10000 && still < 10) { await new Promise(resolve => setTimeout(resolve, 100)); still = audioStatus.textContent && audioStatus.textContent === seen ? still + 1 : 0; seen = audioStatus.textContent; }
+            return { name: state.audio.name, length: state.audioBuffer?.duration || 0, players: [...syncMediaMount.children].map(node => node.tagName), background: state.background.kind };
+        };
+        return [await give(await record(true)), await give(await record(false))];
+    });
+    assert.ok(clips[0].length > 0.5, 'no song was taken from the video');
+    assert.deepEqual({ ...clips[0], length: 0 }, { name: 'concerto.webm', length: 0, players: ['AUDIO'], background: 'none' }, 'more than the song was taken from the video');
+    assert.deepEqual(clips[1], clips[0], 'a video without sound took the song away');
     await seoContext.close();
     console.log('LAYOUT AUDIT PASS: ' + (summary.length + 18) +
         ' screenshots, Aero dashboard and onboarding, 180-clip virtualization, localized SEO, no horizontal clipping and functional tabs.');

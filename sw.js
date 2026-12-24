@@ -1,4 +1,4 @@
-const CACHE_NAME = "brat-animator-v51-landing";
+const CACHE_NAME = "brat-animator-v53-mp4-mov";
 const APP_ASSETS = [
   "./",
   "./index.html",
@@ -88,7 +88,7 @@ const APP_ASSETS = [
   "./assets/js/export-preflight.js",
   "./assets/js/editor-tabs.js",
   "./assets/js/editor-window.js",
-  "./vendor/mp4-muxer.mjs",
+  "./vendor/mediabunny.min.js",
   "./vendor/fflate.min.js",
   "./favicon.svg",
   "./icon-192.png",

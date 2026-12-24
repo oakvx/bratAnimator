@@ -196,10 +196,10 @@ try {
         auditAssert(selected.label === `${selected.dimensions.width}×${selected.dimensions.height}`, JSON.stringify(selected));
         return selected;
     }));
-    await test('vertical WebM preview has actual selected dimensions', () => evaluate(async () => {
+    await test('vertical 5-second preview is an MP4 and has actual selected dimensions', () => evaluate(async () => {
         auditSelect('vertical', 720);
         const output = await auditExport('preview');
-        auditAssert(output.type === 'video/webm' && output.width === 720 && output.height === 1280, JSON.stringify(output));
+        auditAssert(output.type === 'video/mp4' && output.filename.endsWith('.mp4') && output.width === 720 && output.height === 1280, JSON.stringify(output));
         return output;
     }));
     await test('cover PNG is always 3000 by 3000', () => evaluate(async () => {
@@ -223,20 +223,25 @@ try {
         await ctx.close();
         state.audioBuffer = buffer;
         includeAudioInExportCheckbox.checked = true;
-        const plan = BratExportPlan.create({ width: 720, height: 720, fps: 24, start: 0, end: 1 });
-        const support = await BratExportEngine.probe({
-            plan, audioClips: [{ buffer }], loadMuxer: () => BratExport.loadMp4MuxerModule()
-        });
+        const results = [];
         try {
-            const output = await auditExport('video');
-            auditAssert(output.width === 720 && output.height === 720, 'unexpected output dimensions');
-            auditAssert(['video/mp4', 'video/webm'].some(type => output.type.startsWith(type)), output.type);
-            const bytes = await auditLastExportBlob.arrayBuffer();
-            const content = new TextDecoder('latin1').decode(bytes);
-            auditAssert(content.includes('soun') || content.includes('A_OPUS') || content.includes('A_AAC'), 'missing encoded audio track');
-            if (support.fast) auditAssert(output.filename.endsWith('.mp4'), 'fast AAC path did not produce MP4');
-            return { type: output.type, width: output.width, height: output.height, encoder: support.fast ? 'webcodecs' : 'recording' };
+            // What a site such as TikTok wants: index first, one piece, H.264 with its description, AAC sound.
+            for (const [format, type, brand] of [['mp4', 'video/mp4', 'isom'], ['mov', 'video/quicktime', 'qt  ']]) {
+                exportContainerSelect.value = format;
+                const output = await auditExport('video');
+                auditAssert(output.width === 720 && output.height === 720, 'unexpected output dimensions');
+                auditAssert(output.type === type && output.filename.endsWith('.' + format), JSON.stringify(output));
+                const content = new TextDecoder('latin1').decode(await auditLastExportBlob.arrayBuffer());
+                const at = name => content.indexOf(name), size = name => [0, 1, 2, 3].reduce((sum, i) => sum * 256 + content.charCodeAt(at(name) - 4 + i), 0);
+                auditAssert(content.slice(8, 12) === brand, 'wrong brand ' + content.slice(8, 12));
+                auditAssert(at('moov') > 0 && at('moov') < at('mdat') && at('moof') < 0, 'the index is not at the front in one piece');
+                auditAssert(at('avc1') > 0 && size('avcC') > 20, 'H.264 description missing');
+                auditAssert(at('mp4a') > 0 && at('esds') > 0, 'AAC sound missing');
+                results.push(output);
+            }
+            return results;
         } finally {
+            exportContainerSelect.value = 'mp4';
             state.audioBuffer = null;
             includeAudioInExportCheckbox.checked = false;
         }
@@ -258,7 +263,7 @@ try {
         const bluePlan = BratExportPlan.create({ width: 96, height: 96, fps: 12, start: 0, end: .5 });
         const blueVideo = await BratExportEngine.exportTimeline({
             plan: bluePlan, canvas: blueCanvas, context: blueCtx,
-            audioClips: [], loadMuxer: () => BratExport.loadMp4MuxerModule(),
+            audioClips: [], loadMuxer: BratExport.loadMuxer,
             renderFrame(context) { context.fillStyle = '#00bbff'; context.fillRect(0, 0, 96, 96); }
         });
         auditAssert(blueVideo.extension === 'mp4', 'secondary video must use MP4 in this browser');
@@ -323,7 +328,7 @@ try {
             plan: BratExportPlan.create({ width: 96, height: 96, fps: 12, start: 0, end: 1 }),
             canvas, context: canvas.getContext('2d'),
             audioClips: [{ buffer: embedded, start: 0, duration: 1, volume: 1 }],
-            loadMuxer: () => BratExport.loadMp4MuxerModule(),
+            loadMuxer: BratExport.loadMuxer,
             renderFrame(ctx) { ctx.fillStyle = '#4275ef'; ctx.fillRect(0, 0, 96, 96); }
         });
         await context.close();
